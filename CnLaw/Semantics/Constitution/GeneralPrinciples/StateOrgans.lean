@@ -115,28 +115,45 @@ open CnLaw.Semantics.Shared.ActionVocabulary (Action)
 /-! ### 第1条第1款：同一国家主体的四项性质 -/
 
 /-- 人的集合类别；不向内核的组织身份类型加入虚构的组织。 -/
-inductive StateNatureCollectiveKind where
+@[legal_model, legal_non_action] inductive StateNatureCollectiveKind where
   | socialClass | alliance
   deriving DecidableEq, Repr
 
-structure StateNatureCollective where
-  key : String
-  kind : StateNatureCollectiveKind
+@[legal_model, legal_non_action] inductive StateNatureCollective where
+  | workerClass | workerPeasantAlliance
   deriving DecidableEq, Repr
 
-inductive StateNatureIdeology where
+@[legal_model] def StateNatureCollective.kind : StateNatureCollective → StateNatureCollectiveKind
+  | .workerClass => .socialClass
+  | .workerPeasantAlliance => .alliance
+
+/-- 有别于 OrgId 的成员谓词。不要求成员可判定、有限或已知。 -/
+@[legal_auxiliary "通用成员谓词，不规定任何人的成员资格"] abbrev PersonCollection (Person : Type) := Person → Prop
+
+/-- 本款不决定成员资格；实例由另有依据的解释或事实提供。
+工农联盟不自动等同于工人和农民集合的并集。 -/
+@[legal_auxiliary "外部成员事实的输入类型，不授予成员身份"] structure StateNaturePopulation (Person : Type) where
+  workerClassMembers : PersonCollection Person
+  workerPeasantAllianceMembers : PersonCollection Person
+
+@[legal_auxiliary "仅选择已提供的成员集合，不推定成员资格"] def StateNatureCollective.members {Person : Type}
+    (population : StateNaturePopulation Person) : StateNatureCollective → PersonCollection Person
+  | .workerClass => population.workerClassMembers
+  | .workerPeasantAlliance => population.workerPeasantAllianceMembers
+
+@[legal_model, legal_non_action] inductive StateNatureIdeology where
   | socialism
   deriving DecidableEq, Repr
 
-inductive StateNatureSystem where
+@[legal_model, legal_non_action] inductive StateNatureSystem where
   | peoplesDemocraticDictatorship
   deriving DecidableEq, Repr
 
-inductive StateNatureQualifier where
+@[legal_model, legal_non_action] inductive StateNatureQualifier where
   | foundation
   deriving DecidableEq, Repr
 
-inductive StateNatureProperty where
+@[legal_model, legal_non_action] inductive StateNatureProperty where
   | leadership (group : StateNatureCollective) (act : Action)
   | basedOn (group : StateNatureCollective) (qualifier : StateNatureQualifier)
   | politicalSystem (system : StateNatureSystem)
@@ -151,16 +168,16 @@ inductive StateNatureProperty where
   deriving DecidableEq
 
 /-- 既有的 OrgId / OrgType 不变。国家类别不算成第五项性质。 -/
-structure StateNature where
+@[legal_model] structure StateNature where
   subject : OrgId
   organizationType : OrgType
   properties : List StateNatureProperty
 
-inductive StateNatureComponent where
+@[legal_model, legal_non_action] inductive StateNatureComponent where
   | organization (id : OrgId)
   | propertyPredication (subject : OrgId)
   | organizationType (tag : OrgType)
-  | collective (group : StateNatureCollective)
+  | collective (group : StateNatureCollective) (kind : StateNatureCollectiveKind) (valid : group.kind = kind)
   | action (act : Action)
   | basisFrame
   | qualifier (qualifier : StateNatureQualifier)
@@ -171,18 +188,18 @@ inductive StateNatureComponent where
   | sentenceEnd
   deriving DecidableEq
 
-def prcOrgId : OrgId := ⟨"cn-prc"⟩
-def stateOrgType : OrgType := ⟨"state"⟩
-def workerClass : StateNatureCollective := ⟨"worker-class", .socialClass⟩
-def workerPeasantAlliance : StateNatureCollective := ⟨"worker-peasant-alliance", .alliance⟩
+@[legal_model] def prcOrgId : OrgId := ⟨"cn-prc"⟩
+@[legal_model] def stateOrgType : OrgType := ⟨"state"⟩
+@[legal_model] def workerClass : StateNatureCollective := .workerClass
+@[legal_model] def workerPeasantAlliance : StateNatureCollective := .workerPeasantAlliance
 
-def workerLeadershipProperty : StateNatureProperty := .leadership workerClass .lead
-def workerPeasantBasisProperty : StateNatureProperty := .basedOn workerPeasantAlliance .foundation
-def peoplesDemocraticSystemProperty : StateNatureProperty :=
+@[legal_model] def workerLeadershipProperty : StateNatureProperty := .leadership workerClass .lead
+@[legal_model] def workerPeasantBasisProperty : StateNatureProperty := .basedOn workerPeasantAlliance .foundation
+@[legal_model] def peoplesDemocraticSystemProperty : StateNatureProperty :=
   .politicalSystem .peoplesDemocraticDictatorship
-def socialistIdeologyProperty : StateNatureProperty := .ideology .socialism
+@[legal_model] def socialistIdeologyProperty : StateNatureProperty := .ideology .socialism
 
-def stateNatureArticle1 : StateNature :=
+@[legal_model] def stateNatureArticle1 : StateNature :=
   ⟨prcOrgId, stateOrgType, [workerLeadershipProperty, workerPeasantBasisProperty,
     peoplesDemocraticSystemProperty, socialistIdeologyProperty]⟩
 
@@ -193,17 +210,31 @@ def stateNatureArticle1 : StateNature :=
      scopeNote := "工人阶级和工农联盟是人的集合，不作机构识别；本款不直接授予任何机关具体职权。" },
     stateNatureArticle1.properties.map .stateNatureProperty⟩
 
+/-- 现有组织名称接口的两个只读视图，沿用整款的同一个 Reading，
+不新增独立引文、解释或生效日期。 -/
+@[legal_model] def prcIdentityView : LegalModel OrgId :=
+  ⟨constitutionalStateNature.reading, prcOrgId⟩
+
+@[legal_model, legal_organization] def prcIdentityNames : IdentityNames prcIdentityView :=
+  ⟨["中华人民共和国"], by decide, by decide, by decide, true, []⟩
+
+@[legal_model] def stateOrgTypeView : LegalModel OrgType :=
+  ⟨constitutionalStateNature.reading, stateOrgType⟩
+
+@[legal_model, legal_organization] def stateOrgTypeNames : IdentityNames stateOrgTypeView :=
+  ⟨["国家"], by decide, by decide, by decide, false, []⟩
+
 @[legal_model] def constitutionalStateNatureComponents :
     OrderedSourceMapping constitutionalStateNature StateNatureComponent :=
   { components := [
       ⟨"中华人民共和国", "organization", "被赋予类别及四项性质的同一组织。", .organization stateNatureArticle1.subject⟩,
       ⟨"是", "relation", "将国家类别和四项性质赋予该组织。", .propertyPredication stateNatureArticle1.subject⟩,
-      ⟨"工人阶级", "collective", "人的集合，类别是阶级，不是组织。", .collective workerClass⟩,
+      ⟨"工人阶级", "collective", "人的集合，由成员谓词表示，类别是阶级，不是组织。", .collective workerClass .socialClass rfl⟩,
       ⟨"领导", "action", "复用共享动作；领导者是工人阶级。", .action .lead⟩,
       ⟨"的", "modification", "把工人阶级领导标记为同一国家的性质。", .modifies workerLeadershipProperty stateNatureArticle1.subject⟩,
       ⟨"、", "coordination", "构成并列关系：连接领导性质和基础性质，两项指向同一主体。", .coordinates workerLeadershipProperty workerPeasantBasisProperty stateNatureArticle1.subject⟩,
       ⟨"以", "relation", "引出「以……为基础」的关系，后接作为基础的对象。", .basisFrame⟩,
-      ⟨"工农联盟", "collective", "人的集合，类别是联盟；本款不赋予其组织身份。", .collective workerPeasantAlliance⟩,
+      ⟨"工农联盟", "collective", "人的集合，由独立的成员谓词表示，类别是联盟，不是组织。", .collective workerPeasantAlliance .alliance rfl⟩,
       ⟨"为", "relation", "与「以」配对，连接工农联盟和基础限定。", .basisFrame⟩,
       ⟨"基础", "qualifier", "限定工农联盟与国家的关系。", .qualifier .foundation⟩,
       ⟨"的", "modification", "把工农联盟为基础标记为同一国家的性质。", .modifies workerPeasantBasisProperty stateNatureArticle1.subject⟩,
@@ -220,7 +251,7 @@ def stateNatureArticle1 : StateNature :=
       constitutionalStateNature.expected)] }
 
 /-- 对照从 Norm 取得的完整谓语；必须与定序映射逐字一致才产生模型值。 -/
-def decodeStateNatureStatement (text : String) : Option (List StatePrinciple) :=
+@[legal_auxiliary "比较器的逐字解码，不另作法律判断"] def decodeStateNatureStatement (text : String) : Option (List StatePrinciple) :=
   let statement := String.join
     ((constitutionalStateNatureComponents.components.drop 1).dropLast.map SourceComponent.text)
   if text == statement then some constitutionalStateNature.expected else none
@@ -231,6 +262,15 @@ def decodeStateNatureStatement (text : String) : Option (List StatePrinciple) :=
 
 example : constitutionalStateNature.expected.length = 4 := by decide
 example : workerClass.kind ≠ workerPeasantAlliance.kind := by decide
+example {Person : Type} (population : StateNaturePopulation Person) (p : Person) :
+    workerClass.members population p ↔ population.workerClassMembers p := Iff.rfl
+example {Person : Type} (population : StateNaturePopulation Person) (p : Person) :
+    workerPeasantAlliance.members population p ↔ population.workerPeasantAllianceMembers p := Iff.rfl
+-- 集合的成员可以不同；一方成员事实不必传给另一方。
+example : (workerClass.members (Person := _root_.Unit) ⟨fun _ => True, fun _ => False⟩) () ∧
+    ¬(workerPeasantAlliance.members (Person := _root_.Unit) ⟨fun _ => True, fun _ => False⟩) () :=
+  ⟨True.intro, id⟩
+
 example : decodeStateNatureStatement
     "是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义国家" =
       some constitutionalStateNature.expected := by decide
