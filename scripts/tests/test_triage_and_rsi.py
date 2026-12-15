@@ -35,15 +35,34 @@ class CodeownersPolicyTests(unittest.TestCase):
         self.assertFalse(self.raw.startswith(b"\xef\xbb\xbf"))
         self.assertNotIn(b"\r\n", self.raw)
 
-    def test_no_global_wildcard_and_crazywoola_only_reviews_actions(self) -> None:
+    def test_no_global_wildcard_and_community_lead_anti_flood(self) -> None:
         patterns = [pattern for pattern, _ in self.rules]
         self.assertNotIn("*", patterns)
-        routes = {"/.github/workflows/", "/.github/actions/"}
-        self.assertEqual({p for p, owners in self.rules if "@crazywoola" in owners}, routes)
+        expected_crazywoola_routes = {
+            "/AGENTS.md",
+            "/GOVERNANCE.md",
+            "/LICENSE",
+            "/docs/decisions.md",
+            "/docs/ROADMAP.md",
+            "/docs/en/ROADMAP.md",
+            "/.github/",
+            "/.github/workflows/",
+            "/.github/actions/",
+            "/.agents/skills/",
+        }
+        self.assertEqual(
+            {p for p, owners in self.rules if "@crazywoola" in owners},
+            expected_crazywoola_routes,
+        )
         rules = dict(self.rules)
-        for route in routes:
+        for route in ("/.github/workflows/", "/.github/actions/"):
             self.assertGreater(patterns.index(route), patterns.index("/.github/"))
-            self.assertEqual(set(rules[route]), set(rules["/.github/"]) | {"@crazywoola"})
+            self.assertTrue(
+                set(rules["/.github/"]).issubset(set(rules[route])),
+                f"{route} must preserve all /.github/ governance reviewers",
+            )
+            self.assertIn("@crazywoola", rules[route])
+            self.assertIn("@Acfufu", rules[route])
 
     def test_owner_yinkaiyu_only_on_governance_paths(self) -> None:
         expected = {
