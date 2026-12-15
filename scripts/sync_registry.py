@@ -736,14 +736,14 @@ def normverify_article_progress(metrics: dict, lang: str) -> str:
 def normverify_article_detail(metrics: dict, lang: str) -> str:
     result = metrics.get("normverify_article_coverage")
     if not result:
-        return ("待首次完整核验；仅计原文映射与已选结构化投影完整覆盖的编号条文。" if lang == "zh" else
-                "Awaiting the first full run; count only numbered articles with complete text mapping and selected structured projections.")
-    n,t,rev,observed = (result[k] for k in ("covered","total","revision","observedConclusions"))
+        return ("待首次完整核验（仅计逐条原文对照与规则核验完整通过的现行法条）。" if lang == "zh" else
+                "Awaiting the first full run (counting only numbered articles that pass full verbatim text-to-rule verification).")
+    n, t, _rev, observed = (result[k] for k in ("covered", "total", "revision", "observedConclusions"))
     if lang == "zh":
-        return (f"上次机器核验快照 {rev[:8]}：**{n:,} / {t:,}** 条原文映射与已选结构化投影完整覆盖，"
-                f"已检查 {observed:,} 个条文/版别组；部分或证据不足不计，不代表全部法律判断已核验。")
-    return (f"Last machine verification snapshot {rev[:8]}: **{n:,} / {t:,}** numbered articles "
-            f"with complete text mapping and selected structured projections; {observed:,} article/edition groups examined; partial or uncertain excluded. This does not verify every legal judgment.")
+        return (f"已完成 **{n:,} / {t:,}** 条现行法条的逐条原文对照与规则核验"
+                f"（已检视 {observed:,} 组条文；仅计完整通过项，不含部分通过或待确认条文）。")
+    return (f"**{n:,} / {t:,}** active numbered articles passed full verbatim text-to-rule machine verification "
+            f"({observed:,} article groups checked; partial or uncertain items excluded).")
 
 
 def collect_live_metrics(root: Path = ROOT) -> dict[str, Any]:
@@ -1206,12 +1206,12 @@ def semantic_detail(p: dict[str, Any], *, lang: str, markdown: bool = False) -> 
         tally = f"**{tally}**"
     if lang == "zh":
         return (
-            f"{tally} 部全国性法律已有至少一个专题的规则模型与数学证明，"
+            f"{tally} 部全国性法律已有至少一个专题的规则模型与数学证明（每部法律只计一次），"
             f"另覆盖 {p['distinct_ji_count']} 件司法解释、{p['distinct_admin_reg_count']} 部行政法规与"
             f" {p['distinct_dept_local_count']} 件部门规章与地方细则，累计 {p['audited_theorems']:,} 项公开 Lean 证明。"
         )
     return (
-        f"{tally} national laws have a rule model and proof for at least one topic, plus "
+        f"{tally} national laws have a rule model and proof for at least one topic (each law counts once), plus "
         f"{p['distinct_ji_count']} judicial interpretations, {p['distinct_admin_reg_count']} administrative regulations, "
         f"and {p['distinct_dept_local_count']} departmental and local rules ({p['audited_theorems']:,} public Lean proofs in total)."
     )
@@ -1249,10 +1249,11 @@ def render_readme_summary_zh(m: dict[str, Any]) -> str:
     )
 
     rows = [
-        "| 核心维度 | 当前进度 | 概览 |",
+        "| 核心维度 | 当前进度 | 说明 |",
         "|---|---|---|",
         f"| **全国 {p['live_laws']} 部法律基础形式化** | {baseline_bar} | {baseline_detail} |",
         f"| **专题深度建模（Lean 4）** | {deep_bar} | {deep_detail} |",
+        f"| **逐条机器对齐核验** | {normverify_article_progress(m, 'zh')} | {normverify_article_detail(m, 'zh')} |",
         f"| **疑似漏洞发现与人工复核** | {review_bar} | {review_detail} |",
     ]
     return "\n".join(rows)
@@ -1294,6 +1295,7 @@ def render_readme_summary_en(m: dict[str, Any]) -> str:
         "|---|---|---|",
         f"| **{p['live_laws']} National Laws: Baseline Formalization** | {baseline_bar} | {baseline_detail} |",
         f"| **Topic-Level Modeling (Lean 4)** | {deep_bar} | {deep_detail} |",
+        f"| **Article-Level Machine Verification** | {normverify_article_progress(m, 'en')} | {normverify_article_detail(m, 'en')} |",
         f"| **Defect Discovery & Human Legal Review** | {review_bar} | {review_detail} |",
     ]
     return "\n".join(rows)
@@ -1407,6 +1409,19 @@ def render_portal_progress_html(m: dict[str, Any], *, lang: str) -> str:
                 '<a href="defects/index.html">Defect Review Center →</a>',
             )
         )
+
+    snapshot = m.get("normverify_article_coverage")
+    width = 100 * snapshot["covered"] / snapshot["total"] if snapshot and snapshot["total"] else 0.0
+    rows.insert(
+        2,
+        (
+            "逐条机器对齐核验" if lang == "zh" else "Article-Level Machine Verification",
+            normverify_article_rate(m, lang),
+            width,
+            "is-teal",
+            normverify_article_detail(m, lang).replace("**", ""),
+        ),
+    )
 
     out = ['      <div class="progress-ledger">']
     for label, pct_label, width_num, cls, detail in rows:

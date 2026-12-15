@@ -2,7 +2,7 @@
 
 # Formal Verification and Legislative Analysis of PRC Law
 
-[**Online Portal**](https://lean-cn-law.com/en/) | [**About Lean**](https://lean-cn-law.com/en/docs/about-lean.html) | [**Public Reports**](https://lean-cn-law.com/en/public/index.html) | [**Research Reports**](https://lean-cn-law.com/en/research/index.html) | [**简体中文**](README.md)
+[**Online Portal**](https://lean-cn-law.com/en/) | [**Progress Dashboard**](https://lean-cn-law.com/en/docs/dashboard.html) | [**Defect Review Center**](https://lean-cn-law.com/en/defects/index.html) | [**About Lean**](https://lean-cn-law.com/en/docs/about-lean.html) | [**Public Reports**](https://lean-cn-law.com/en/public/index.html) | [**Research Reports**](https://lean-cn-law.com/en/research/index.html) | [**Roadmap**](https://lean-cn-law.com/en/docs/roadmap.html) | [**简体中文**](README.md)
 
 [![CI](https://img.shields.io/github/actions/workflow/status/lean-cn-law/lean-cn-law/ci.yml?branch=main&label=CI&labelColor=181830)](https://github.com/lean-cn-law/lean-cn-law/actions/workflows/ci.yml)
 [![Pages](https://img.shields.io/github/actions/workflow/status/lean-cn-law/lean-cn-law.github.io/pages.yml?branch=main&label=Pages&labelColor=181830)](https://lean-cn-law.com/en/)
@@ -28,7 +28,8 @@ Current progress at a glance (full breakdowns on the [Progress Dashboard](https:
 | Dimension | Progress | Overview |
 |---|---|---|
 | **300 National Laws: Baseline Formalization** | `██████████` **100%** | All **300 / 300** active national laws structured and screened (**23,256** articles, **48,546** rules), plus **584** State Council administrative regulations |
-| **Topic-Level Modeling (Lean 4)** | `████████░░` **82.0%** | **246 / 300** national laws have a rule model and proof for at least one topic, plus 36 judicial interpretations, 17 administrative regulations, and 38 departmental and local rules (14,318 public Lean proofs in total). |
+| **Topic-Level Modeling (Lean 4)** | `████████░░` **82.0%** | **246 / 300** national laws have a rule model and proof for at least one topic (each law counts once), plus 36 judicial interpretations, 17 administrative regulations, and 38 departmental and local rules (14,318 public Lean proofs in total). |
+| **Article-Level Machine Verification** | `█░░░░░░░░░` **0.35%** | **82 / 23,249** active numbered articles passed full verbatim text-to-rule machine verification (96 article groups checked; partial or uncertain items excluded). |
 | **Defect Discovery & Human Legal Review** | `█░░░░░░░░░` **2.2%** | **16** confirmed by legal review · **711** machine-screened candidates awaiting review (**501** backed by Lean 4 proofs) |
 <!-- status-summary:end -->
 
@@ -36,19 +37,21 @@ Current progress at a glance (full breakdowns on the [Progress Dashboard](https:
 
 ## 1. What Is Lean & Legal Formalization—and Why Now?
 
-- **What Lean 4 Is**: Lean 4 is an **interactive theorem prover** at the frontier of mathematics and verification—vividly demonstrated in late 2026 when mathematician Levent Alpöge and Claude produced a ~17-million-line Lean 4 formal proof of the Riemann Hypothesis independently verified within days. Unlike conventional testing (which only checks samples) or standalone LLMs (which remain prone to hallucination), Lean proves properties across **all possible inputs**—or pinpoints exact counterexamples hiding at a 1 RMB boundary.
-- **Legal Formalization and Its Boundary**: We translate rigid statutory mechanics—formulas, caps, thresholds, priority orders, and cross-references—into unambiguous mathematical models checked by Lean. Clauses that require human judgment (such as "serious circumstances" or "reasonable period") stay explicit human inputs; the machine never replaces judges.
-- **Why Now (LLMs × Lean 4)**: For centuries, formalizing an entire national statute book by hand was prohibitively expensive. Large language models break that manual cost barrier, while Lean 4's kernel eliminates LLM hallucination with 100% mathematical certainty—making nationwide statutory health checks and pre-enactment legislative stress-testing practical for the first time. Read the full interactive guide: [What Is Lean](https://lean-cn-law.com/en/docs/about-lean.html).
+- **What Lean 4 Is**: Lean 4 is an **interactive theorem prover** at the frontier of mathematics and verification—vividly demonstrated in late 2026 when mathematician Levent Alpöge and Claude produced a ~17-million-line Lean 4 formal proof of the **Riemann Hypothesis and Generalized Riemann Hypothesis** independently verified within days, before advancing AI-assisted formalization toward the **abc conjecture**. Unlike conventional testing (which only checks samples) or standalone LLMs (which remain prone to hallucination), Lean proves properties across **all possible inputs**—or pinpoints exact counterexamples hiding at a 1 RMB boundary.
+- **Legal Formalization with Restraint**: We translate rigid statutory mechanics—formulas, caps, thresholds, priority orders, and cross-references—into unambiguous mathematical models checked by Lean. Evaluative clauses (such as "serious circumstances" or "reasonable period") stay explicit human inputs; the machine never replaces judges.
+- **Four-Layer Verification Architecture**: (1) **Verified Official Text Layer** pinning verbatim official statutes against tampering; (2) **Baseline Structure & Nationwide Screening Layer** checking contiguous article numbering and live cross-references across all 300 active national laws; (3) **Deep Modeling & Multi-Interpretation Layer** replacing floating-point math with exact integers and fractions while separating competing legal readings and statutory hierarchy levels to test both loopholes and draft amendments; and (4) **Pure-Kernel Axiom Audit Layer** running pure Lean 4.36.0 with zero external math-library dependencies, zero unproven placeholders, and automated axiom checks across every public proof.
+- **Why Now (LLMs × Lean 4)**: For centuries, formalizing an entire national statute book by hand was prohibitively expensive. Large language models break that manual cost barrier, while Lean 4's kernel eliminates LLM hallucination with 100% mathematical certainty—making nationwide statutory health checks and pre-enactment legislative stress-testing practical for the first time. Read the full interactive guide: [What Is Lean: Principles, Architecture & Vision](https://lean-cn-law.com/en/docs/about-lean.html).
 
 ---
 
 ## 2. What Can This Project Do?
 
-In plain terms, we translate the rigid rules of active PRC statutes into machine-checkable logic to do three things:
+In plain terms, we translate the rigid rules of active PRC statutes into machine-checkable logic to do four things:
 
-- **Health-check active statutes**: Automatically catch stale cross-references, hierarchy conflicts, procedural deadlocks, and "earn 1 RMB more, lose hundreds of thousands" arithmetic cliffs.
-- **Pre-flight test draft amendments**: Mathematically verify whether a proposed revision or judicial interpretation genuinely closes a loophole without breaking normal edge cases.
-- **Build a deterministic backbone for Legal AI**: Keep rigid rules cleanly separated from judicial discretion so future Legal AI calculates accurately, cites accurately, and never drops statutory provisos.
+- **Health-check active statutes**: Automatically verify article numbering, catch stale cross-references and hierarchy conflicts, and check eligibility rules, priority waterfalls, voting thresholds, and tax or severance formulas across all inputs to expose procedural deadlocks and "earn 1 RMB more, lose hundreds of thousands" cliffs.
+- **Pre-flight test draft amendments**: Mathematically verify whether a proposed statutory revision or judicial interpretation genuinely closes a loophole without breaking settled cases.
+- **Build a zero-hallucination backbone for Legal AI**: Keep rigid rules cleanly separated from judicial discretion so future Legal AI calculates accurately, cites accurately, and never drops statutory provisos.
+- **Power a separate derivative ecosystem of practical tools**: Tools for lawyers and the public (such as MCP servers and workflow skills) are incubated in separate derivative repositories under the `lean-cn-law` organization consuming this verified kernel, keeping the main repository strictly pure and research-grade.
 
 ### A Real Example: Unsecured Creditors Unanimously Vote "No," Yet a Bankruptcy Resolution Passes at "150%"
 
@@ -66,6 +69,7 @@ Suppose all five eligible creditors attend a vote on a property realization plan
 
 Using Lean 4, we proved this divergence under the active 2006 Act and pre-flight tested **Article 81 of the August 2026 Second-Reading Revision Draft**:
 
+- **Exact logical divergence**: Proved that the two readings inevitably produce opposite outcomes on the exact same ballot.
 - **Draft fix verified with zero regression**: Draft Article 81 aligns the denominator with total claims eligible to vote on that motion; Lean 4 proves the approval ratio can never exceed 100% and agrees with the 2006 Act whenever no secured creditors vote.
 - **New boundary uncovered in advance**: Adding one absent creditor holding RMB 10 million flips the outcome depending on whether that absent creditor is eligible to vote on the motion (denominator 25M vs. 35M).
 
@@ -81,7 +85,7 @@ All reports and interactive tools are available directly on the [**Online Portal
 - **Public Reports** (accessible, example-driven essays): [Phase 1: Three Everyday Statutes](https://lean-cn-law.com/en/public/phase-1.html) · [Phase 2: Mathematical Health Check of 300 National Laws](https://lean-cn-law.com/en/public/phase-2.html)
 - **Research Reports** (for legal scholars & lawmakers, with proofs and draft amendments): [Phase 1](https://lean-cn-law.com/en/research/phase-1.html) · [Phase 2 (Civil Code, Commercial & Criminal Law)](https://lean-cn-law.com/en/research/phase-2.html) · [Phase 3 (Nationwide 300-Statute Extension)](https://lean-cn-law.com/en/research/phase-3.html)
 - **Live Progress & Review**: [Progress Dashboard](https://lean-cn-law.com/en/docs/dashboard.html) · [Defect Review Center](https://lean-cn-law.com/en/defects/index.html)
-- **Roadmap & Guide**: [Evolution Roadmap](https://lean-cn-law.com/en/docs/roadmap.html) · [Contributing Guide](CONTRIBUTING_EN.md)
+- **Roadmap & Audit Log**: [Evolution Roadmap](https://lean-cn-law.com/en/docs/roadmap.html) · [Independent Audit Log](https://lean-cn-law.com/en/docs/audit-log.html) · [Contributing Guide](CONTRIBUTING_EN.md)
 
 ---
 
@@ -91,8 +95,8 @@ Legal scholars, lawmakers, practitioners, and developers are all welcome to part
 
 ### Option 1: No-Code Legal Review or Defect Leads
 
-- **No coding or GitHub account needed**: Open the [Online Review Page](https://lean-cn-law.com/en/review.html), search for a statute you know, and note one real-world exception, missing premise, or judicial interpretation—you choose how to be credited.
-- **On GitHub**: Submit leads, review notes, or statute nominations via [Issue Templates](https://github.com/lean-cn-law/lean-cn-law/issues/new/choose), or join architectural conversations in [Discussions](https://github.com/lean-cn-law/lean-cn-law/discussions).
+- **No coding or GitHub account needed**: Open [Review by Question](https://lean-cn-law.com/en/review.html) or [Try Three Questions](https://lean-cn-law.com/en/pilot.html), search for a statute you know, and note one real-world exception, missing premise, or judicial interpretation—you choose how to be credited; if you already use a legal AI or knowledge base, your assistant can [prepare a batch](docs/en/developer-guide.md) for your review.
+- **On GitHub**: Submit leads, legal reviews, or statute nominations via [Issue Templates](https://github.com/lean-cn-law/lean-cn-law/issues/new/choose), claim tracks on the [Projects Board](https://github.com/orgs/lean-cn-law/projects/1), or join discussions in [Discussions](https://github.com/lean-cn-law/lean-cn-law/discussions).
 
 ### Option 2: Three-Sentence Prompt — Contribute with an AI Assistant
 
@@ -104,7 +108,7 @@ Check the roadmap and community work for overlap, then complete and verify one s
 Ask when you need my judgment and confirm before publishing on my behalf.
 ```
 
-The repository's official skills adapt automatically to your setup: coding agents check for overlap, implement, and verify, while browser-only readers can review legal questions directly.
+The repository's [six official skills](.agents/skills/README.md) adapt automatically to your setup: coding agents check for overlap, implement, and verify, while browser-only readers can review legal questions directly.
 
 ### Option 3: Join the Community WeChat Group
 
@@ -155,7 +159,7 @@ For general inquiries and doctrinal review, email [`hello@lean-cn-law.com`](mail
 
 ### Chinese & Greater China Formal-Law Ecosystem
 
-We follow and respect peer efforts across the Chinese and Greater China computational-law community:
+We follow and respect peer efforts across the Chinese and Greater China computational-law community (full MIT attribution in [`NOTICE`](NOTICE)):
 
 - **[`lexifina/china-law`](https://github.com/lexifina/china-law)**: Archives historical revisions of PRC statutes in Git; our batch loader stays data-compatible with its repository layout.
 - **[`vespertinewater/PRCLaw`](https://github.com/vespertinewater/PRCLaw)** (MIT): Models Civil Code movable-security priority rules; re-engineered and integrated under MIT attribution.
@@ -172,35 +176,51 @@ We follow and respect peer efforts across the Chinese and Greater China computat
 
 ## 6. Frequently Asked Questions (Q&A)
 
-**Q1: How can a machine handle vague terms like "public order and good morals" or "serious circumstances"—and can this automatically decide cases?**
+**Q1: How can a machine handle vague concepts like "public order and good morals" or "serious circumstances"—and don't ordinary words also turn ambiguous in new cases?**
 
-No, and we never try to decide real cases. Court decisions involve evidence, fact-finding, and judicial discretion that belong strictly to human judges. Evaluative terms stay open human inputs in our models; once a human supplies that judgment, Lean strictly checks whether the downstream rules, priorities, and formulas stay logically consistent.
+We never ask a machine to decide what violates "public order and good morals." In our models, those flexible judgments stay open inputs for human judges; once a human supplies a "yes" or "no" determination, Lean strictly checks whether the downstream consequences (invalidity, restitution, clause interactions) stay logically consistent. Even ordinary words can turn ambiguous in unforeseen edge cases (such as the famous dispute over whether a tomato counts as a vegetable for tariff purposes), so real-world classification always stays an external human input while the machine verifies the reasoning and math that follow.
 
-**Q2: How do you ensure the Lean code matches natural-language statutes and avoid false positives?**
+**Q2: How do you ensure the Lean code faithfully reflects natural-language statutes and avoid false positives?**
 
-We use a funnel of AI cross-checks, reproducible counterexamples, and open legal review. Every candidate finding publishes its exact statutory basis, model assumptions, and reproducible counterexample so lawyers and scholars can quickly judge whether a statute truly needs revision or our model missed an implicit premise or judicial interpretation—as community reviews promptly corrected on *Civil Code* Article 1121 and *Company Law* forfeiture voting rules.
+We use a funnel of **AI cross-checks, reproducible counterexamples, and open legal review**. Every candidate finding publishes its exact statutory basis, model assumptions, and reproducible counterexample so lawyers and scholars can judge directly whether a statute truly needs revision or our model missed an implicit premise or judicial interpretation—as community reviews promptly corrected on *Civil Code* Article 1121 and *Company Law* forfeiture voting rules, shaping our multi-interpretation framework to avoid false positives from single literal readings.
 
-**Q3: Why use Lean 4 instead of plain Python scripts?**
+**Q3: Can this project automatically decide cases or grade past court judgments?**
 
-Scripts can only run finite sample tests—even ten thousand test cases can miss a cliff hiding at an unexpected boundary. Lean 4 is a mathematical theorem prover: it proves that a legislative fix eliminates a defect across **all possible valid inputs**, checks thousands of cross-statute references at compile time, and separates statutory hierarchy levels in its type system.
+No, and we never try to. Real court decisions involve evidence, fact-finding, fairness, and judicial discretion that belong strictly to human judges. This project focuses on the **statutory text itself**—checking for logical contradictions, missing branches, arithmetic cliffs, and outdated citations to support better lawmaking and research, while using guiding cases and anonymized judgments to calibrate our models against over-rigid false positives.
 
-**Q4: Legal expert systems in the 1980s largely failed. What is different today?**
+**Q4: Does this only work for civil-law countries like China, or can it work in common-law systems too?**
 
-Earlier expert systems hit three walls: hand-coding took years, brittle `if-else` trees missed edge cases, and attempts to automate value judgments failed. Today, LLMs compress years of initial modeling into days, Lean 4 eliminates LLM hallucinations with universal proofs, and human judicial discretion is explicitly preserved outside the machine.
+Wherever there are written statutes, formal verification works—only the scope differs. Legal reasoning has two steps: first, *does this rule apply to this case?* and second, *if it applies, what follows?* Even when common-law precedent governs step one, step two can still be rigorously verified by a theorem prover—in fact, this project was directly inspired by `lexifina/lean-us-law` for U.S. federal law.
 
-**Q5: Won't publishing statutory loopholes invite bad actors to exploit them?**
+**Q5: Can it also check conflicts between the Constitution, national laws, administrative regulations, and local rules?**
 
-On the contrary. Sophisticated actors already exploit statutory gaps quietly through information asymmetry. Publishing reproducible boundary cliffs and procedural traps protects ordinary workers, taxpayers, and small parties while giving lawmakers clear evidence to close those gaps promptly.
+Yes—very naturally. The hierarchy of laws in China's *Legislation Law* is a clear tiered rule system that fits formal logic well. Basic hierarchy checks are already in our core library, and we are expanding coverage across multi-tier regulations for cross-level conflict checks.
 
 **Q6: Can I contribute without knowing Lean, coding, or law?**
 
-Yes. Legal practitioners can review questions directly online with zero code; engineers and mathematicians can write models and proofs; and anyone can paste the three-sentence prompt in Section 4 into an AI assistant to get started.
+Absolutely. Legal practitioners can review questions, spot false positives, and nominate statutes online with zero code; engineers and mathematicians can write models and proofs; and anyone can paste the three-sentence prompt in Section 4 into an AI assistant or read the [Contributing Guide](CONTRIBUTING_EN.md) to get started.
+
+**Q7: Legal expert systems in the 1980s largely failed. What is fundamentally different today?**
+
+Earlier expert systems hit three walls: hand-coding statutes took years, brittle `if-else` trees missed edge cases, and attempts to automate value judgments failed. Today, LLMs compress years of initial modeling into days behind verbatim-quote and citation checks, Lean 4 proves universal properties over infinitely many inputs, and human judicial discretion is explicitly preserved outside the machine.
+
+**Q8: Why use Lean 4 instead of writing plain Python scripts?**
+
+Scripts only run finite sample tests—even ten thousand test cases can miss a cliff hiding at an unexpected salary, shareholding, or voting threshold. Lean 4 is a mathematical theorem prover: it proves that a legislative fix eliminates a defect across **all possible valid inputs**, checks thousands of cross-statute references at compile time, and separates binding laws, administrative regulations, judicial interpretations, and non-binding notes in its type system.
+
+**Q9: Isn't legal practice mostly about human execution and judicial discretion? What practical value does statutory formalization bring?**
+
+Statutory formalization never replaces judicial discretion, advocacy, or human enforcement. Instead, it supplies a **zero-hallucination deterministic rule backbone** for the rigid mechanics of the law. Standalone LLMs routinely contradict themselves, miscalculate tax or severance formulas, drop statutory provisos, or fabricate citations; grounding legal tools in a theorem-prover-verified kernel eliminates those failures whenever checking claims, limitation periods, priority waterfalls, or statutory formulas.
+
+**Q10: Won't publishing statutory loopholes publicly invite bad actors to exploit them?**
+
+On the contrary. Sophisticated actors already exploit statutory gaps quietly through information asymmetry. Publishing reproducible boundary cliffs, procedural deadlocks, and penalty inversions protects ordinary workers, taxpayers, and small parties while giving lawmakers clear evidence to close those gaps promptly.
 
 ---
 
 ## 7. Contributors, License & Disclaimer
 
-Whether you submit code, review a legal question, or leave a helpful suggestion, you are a valued contributor. Thank you to everyone who takes part!
+One commit, a single comment, a discussion reply, or a legal review counts—listed alphabetically by GitHub handle. Thank you to everyone who takes part!
 
 <a id="contributors"></a>
 

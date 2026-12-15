@@ -402,13 +402,17 @@ end Outer
                     metrics = sync_registry.collect_live_metrics(root)
                     self.assertEqual(metrics["historical_refs"], count)
 
-    def test_normverify_dashboard_helpers_use_verified_snapshot(self) -> None:
+    def test_normverify_readme_progress_bar_uses_verified_snapshot(self) -> None:
         snapshot = {"covered": 51, "total": 23249, "observedConclusions": 96, "revision": "fixture1"}
         metrics = sync_registry.collect_live_metrics(ROOT)
         metrics["normverify_article_coverage"] = snapshot
-        for lang in ("zh", "en"):
-            self.assertEqual(sync_registry.normverify_article_progress(metrics, lang), "`█░░░░░░░░░` **0.22%**")
-            self.assertIn("**51 / 23,249**", sync_registry.normverify_article_detail(metrics, lang))
+        for lang, label, render in (
+            ("zh", "逐条机器对齐核验", sync_registry.render_readme_summary_zh),
+            ("en", "Article-Level Machine Verification", sync_registry.render_readme_summary_en),
+        ):
+            row = next(line for line in render(metrics).splitlines() if label in line)
+            self.assertIn("`█░░░░░░░░░` **0.22%**", row)
+            self.assertIn("**51 / 23,249**", row)
         for lang, pending in (("zh", "待核验"), ("en", "Pending")):
             self.assertEqual(sync_registry.normverify_article_progress({}, lang), f"**{pending}**")
             self.assertEqual(sync_registry.normverify_article_progress(
@@ -439,12 +443,14 @@ end Outer
         # Public README and portal ledgers use plain language for general readers (zero internal jargon).
         self.assertIn("全国 300 部法律基础形式化", zh_block)
         self.assertIn("专题深度建模（Lean 4）", zh_block)
+        self.assertIn("逐条机器对齐核验", zh_block)
         self.assertIn("疑似漏洞发现与人工复核", zh_block)
         self.assertIn("至少一个专题", zh_block)
         self.assertIn("详细进度仪表盘", zh_portal)
         self.assertIn("疑似漏洞复核中心", zh_portal)
         self.assertIn("300 National Laws: Baseline Formalization", en_block)
         self.assertIn("Topic-Level Modeling (Lean 4)", en_block)
+        self.assertIn("Article-Level Machine Verification", en_block)
         self.assertIn("Defect Discovery & Human Legal Review", en_block)
         self.assertIn("at least one topic", en_block)
         self.assertIn("Progress Dashboard", en_portal)
