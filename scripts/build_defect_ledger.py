@@ -177,10 +177,22 @@ def _fmt_unit_value(val: Any, unit: str) -> str:
         frac = Fraction(s) * 100
         if frac.denominator == 1:
             return f"{int(frac)}%"
-        return f"{float(frac):.2f}%".rstrip("0").rstrip(".") + "%"
+        return f"{float(frac):.2f}".rstrip("0").rstrip(".") + "%"
     if unit == "yuan":
         return _fmt_exact_yuan(Fraction(s))
     return f"{s} {unit}".strip()
+
+
+def _parse_z3_witness(raw: Any) -> Any:
+    if isinstance(raw, dict) and raw:
+        return raw
+    if isinstance(raw, str) and raw.strip():
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            return raw.strip()
+        return parsed
+    return None
 
 
 def _format_z3_witness_zh(witness: dict[str, Any], raw_kind: str = "") -> str:
@@ -195,12 +207,6 @@ def _format_z3_witness_zh(witness: dict[str, Any], raw_kind: str = "") -> str:
         hi_lo = _fmt_fen(witness["heavier_or_high_floor_fen"])
         hi_hi = _fmt_fen(witness["heavier_or_high_ceil_fen"])
         subkind = str(witness.get("subkind", ""))
-        if subkind == "zero_fallback_inversion":
-            low_lbl, high_lbl = "无基数兜底定额档", "有基数按比例/倍数计罚档"
-        elif subkind == "severity_tier_inversion":
-            low_lbl, high_lbl = "较轻情形档", "较重情形档"
-        else:
-            low_lbl, high_lbl = "低档", "高档"
         if witness.get("complete_interval_inversion"):
             inv_note = "（区间整体倒挂：高档或较重档上限反低于低档或较轻档下限）"
         elif witness.get("ceiling_inversion") and witness.get("floor_inversion"):
@@ -211,37 +217,52 @@ def _format_z3_witness_zh(witness: dict[str, Any], raw_kind: str = "") -> str:
             inv_note = "（法定罚款下限倒挂）"
         else:
             inv_note = ""
-        text = (
-            f"反例情景：取计算基数 {base}时，{low_lbl}法定罚款幅度为 {lo_lo}至 {lo_hi}，"
-            f"而{high_lbl}法定罚款幅度反为 {hi_lo}至 {hi_hi}{inv_note}。"
-        )
+        if subkind == "zero_fallback_inversion":
+            text = (
+                f"反例情景：无基数（0 元）时兜底定额档法定罚款幅度为 {lo_lo}至 {lo_hi}，"
+                f"而计算基数仅为 {base}时，按比例/倍数计罚档反为 {hi_lo}至 {hi_hi}{inv_note}。"
+            )
+        elif subkind == "severity_tier_inversion":
+            text = (
+                f"反例情景：取计算基数 {base}时，较轻情形档法定罚款幅度为 {lo_lo}至 {lo_hi}，"
+                f"而较重情形档法定罚款幅度反为 {hi_lo}至 {hi_hi}{inv_note}。"
+            )
+        else:
+            text = (
+                f"反例情景：基数低于 {base}时的低档法定罚款幅度为 {lo_lo}至 {lo_hi}，"
+                f"而基数增至 {base}时切换为高档，法定罚款幅度反为 {hi_lo}至 {hi_hi}{inv_note}。"
+            )
         aggr = witness.get("aggravated_zero_fallback")
         if isinstance(aggr, list) and aggr:
             raws = [str(x.get("fix_raw", "")).strip() for x in aggr if isinstance(x, dict) and x.get("fix_raw")]
             if raws:
-                text += f" 同条加重情形的无基数兜底另规定为“{'；'.join(raws)}”。"
+                text += f"同条加重情形的无基数兜底另规定为“{'；'.join(raws)}”。"
         return text
 
     if "admin_reconsideration_law_days" in witness:
         law_d = witness["admin_reconsideration_law_days"]
+        is_admin_reg = "special_reg_days" in witness or witness.get("norm_level") == "adminRegulation"
         spec_d = witness.get("special_reg_days", witness.get("special_law_days"))
         mn = witness["min_conflict_day"]
         mx = witness["max_conflict_day"]
         win = witness["conflict_window_days"]
+        ref_law = "上位法" if is_admin_reg else "《行政复议法》"
         return (
             f"反例情景：本条复议期限为 {spec_d} 日，而《行政复议法》基准期限为 {law_d} 日；"
-            f"当事人在第 {mn} 至第 {mx} 日（共 {win} 天窗口期）申请复议时，本条判定已超期，上位法仍允许受理。"
+            f"当事人在第 {mn} 至第 {mx} 日（共 {win} 天窗口期）申请复议时，本条判定已超期，{ref_law}仍允许受理。"
         )
 
     if "admin_litigation_law_floor_days" in witness:
         law_d = witness["admin_litigation_law_floor_days"]
+        is_admin_reg = "special_reg_days" in witness or witness.get("norm_level") == "adminRegulation"
         spec_d = witness.get("special_reg_days", witness.get("special_law_days"))
         mn = witness["min_conflict_day"]
         mx = witness["max_conflict_day"]
         win = witness["conflict_window_days"]
+        ref_law = "上位法" if is_admin_reg else "《行政诉讼法》"
         return (
             f"反例情景：本条直接起诉期限为 {spec_d} 日，而《行政诉讼法》法定起诉期限为 6 个月（保守按 {law_d} 日计）；"
-            f"当事人在第 {mn} 至第 {mx} 日（共 {win} 天窗口期）起诉时，本条判定已超期，上位法判定有效。"
+            f"当事人在第 {mn} 至第 {mx} 日（共 {win} 天窗口期）起诉时，本条判定已超期，{ref_law}判定有效。"
         )
 
     if isinstance(witness.get("overlaps"), list) and witness["overlaps"]:
@@ -1333,10 +1354,12 @@ def build_ledger(root: Path = ROOT, *, include_source_proofs: bool = False) -> d
             title_zh = expl_zh.split("。")[0].strip() if expl_zh else cit
             if len(title_zh) > 88:
                 title_zh = title_zh[:85].rstrip("，、：；") + "…"
-            witness = row.get("z3_witness")
+            witness_obj = _parse_z3_witness(row.get("z3_witness"))
             counter_zh = ""
-            if isinstance(witness, dict) and witness:
-                counter_zh = _format_z3_witness_zh(witness, raw_kind)
+            if isinstance(witness_obj, dict) and witness_obj:
+                counter_zh = _format_z3_witness_zh(witness_obj, raw_kind)
+            elif isinstance(witness_obj, str) and witness_obj:
+                counter_zh = f"反例情景：{witness_obj}"
 
             inc = {
                 "source_channel": "national_z3_300",
@@ -1517,15 +1540,7 @@ def build_ledger(root: Path = ROOT, *, include_source_proofs: bool = False) -> d
             if len(title_zh) > 88:
                 title_zh = title_zh[:85].rstrip("，、：；") + "…"
 
-            witness_raw = row.get("z3_witness")
-            witness_obj: Any = None
-            if isinstance(witness_raw, str) and witness_raw.strip():
-                try:
-                    witness_obj = json.loads(witness_raw)
-                except json.JSONDecodeError:
-                    witness_obj = witness_raw.strip()
-            elif isinstance(witness_raw, dict) and witness_raw:
-                witness_obj = witness_raw
+            witness_obj = _parse_z3_witness(row.get("z3_witness"))
             counter_zh = ""
             if isinstance(witness_obj, dict) and witness_obj:
                 counter_zh = _format_z3_witness_zh(witness_obj, raw_kind)
