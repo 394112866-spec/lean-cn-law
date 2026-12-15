@@ -399,6 +399,35 @@ def attach_review_validity(root, data):
     attach_retained_start(root, data, editions, provisions)
 
 
+def attach_review_items(root, data):
+    """Restore exact list-item lines from the already pinned corpus text."""
+    cache = {}
+    corpus = (root / "corpus").resolve()
+    for group in data["groups"]:
+        source = group.get("source")
+        if not source or not source.get("file") or source.get("url"):
+            continue
+        file = (root / source["file"]).resolve()
+        if not file.is_relative_to(corpus) or not file.is_file():
+            continue
+        loc = group["location"]
+        key = file, source["sha256"], loc["law"]
+        if key not in cache:
+            raw = file.read_bytes()
+            if sha256(raw).hexdigest() != source["sha256"]:
+                raise ValueError(f"Review source digest mismatch: {source['file']}")
+            articles = parse_single_markdown(loc["law"], file, source["file"], source_bytes=raw)
+            cache[key] = {(str(a.article_no),0) if isinstance(a.article_no, ArticleId) and a.article_no.dot
+                          else article_parts(a.article_no): a for a in articles}
+        article = cache[key].get((loc["article"], loc["suffix"]))
+        if article is None:
+            continue
+        paragraphs = {(str(p.para_no),p.text):p.items for p in article.paragraphs}
+        for p in source.get("paragraphs", []):
+            if items := paragraphs.get((p["number"],p["text"])):
+                p["items"] = items
+
+
 def attach_retained_start(root, data, editions, provisions):
     path = root / "docs/review/formalization-retention.json"
     if not path.is_file():
@@ -406,7 +435,15 @@ def attach_retained_start(root, data, editions, provisions):
     evidence = json.loads(path.read_bytes())
     aliases = {r["declaration"]:r["parent"] for r in evidence if r["kind"] == "alias"}
     source_fields = (*LEGAL_ID, "paragraph", "quotation")
-    index = defaultdict(set)
+    index = defaultdict(dict)
+
+    def window_for(loc):
+        candidates = provisions.get(tuple(loc[k] for k in LEGAL_ID), [])
+        matching = [p for p in candidates if not p["path"] or
+                    ".".join(map(str,p["path"])) == loc["paragraph"]]
+        return max(matching, key=lambda p:len(p["path"]), default=None) or editions.get(
+            (loc["law"], loc["edition"]))
+
     for group in (r for r in evidence if r["kind"] == "retained"):
         # Only an ISO-date family order has a chronological interpretation here.
         keys = group["familyKeys"]
@@ -421,22 +458,42 @@ def attach_retained_start(root, data, editions, provisions):
             j = i
             while j and family[j-1] in versions:
                 j -= 1
+            k = i
+            while k+1 < len(family) and family[k+1] in versions:
+                k += 1
             earliest = versions[family[j]]
-            candidates = provisions.get(tuple(earliest[k] for k in LEGAL_ID), [])
-            matching = [p for p in candidates if not p["path"] or
-                        ".".join(map(str,p["path"])) == earliest["paragraph"]]
-            window = max(matching, key=lambda p:len(p["path"]), default=None) or editions.get(
-                (earliest["law"], earliest["edition"]))
-            identity = (group["declaration"], *(loc[k] for k in source_fields))
-            index[identity].add((family[j], tuple(family[j:i+1]), window["firstDay"] if window else None))
+            window = window_for(earliest)
+            chain = family[j:k+1]
+            windows = [dict(w, edition=edition) for edition in chain if (w := window_for(versions[edition]))]
+            identity = (group["declaration"], *(loc[f] for f in source_fields))
+            row = dict(edition=family[j], editions=chain, firstDay=window["firstDay"] if window else None,
+                       windows=windows, model=group["declaration"])
+            index[identity][canonical(row)] = row
     for group in data["groups"]:
+        group.pop("provisionRetention", None)
         for r in group.get("readings", []):
+            r.pop("retainedStart", None)
             parent = aliases.get(r["declaration"],r["declaration"])
             loc = r["source"]
-            matches = index.get((parent, *(loc[k] for k in source_fields)), set())
+            matches = index.get((parent, *(loc[k] for k in source_fields)), {})
             if len(matches)==1:
-                first, chain, date = next(iter(matches))
-                r["retainedStart"] = dict(edition=first, editions=list(chain), firstDay=date, model=parent)
+                r["retainedStart"] = next(iter(matches.values()))
+        # A retained phrase cannot establish retention of the whole article.
+        # Every independently pinned paragraph must have the same full chain.
+        paragraphs = (group.get("source") or {}).get("paragraphs") or []
+        common = None
+        for p in paragraphs:
+            choices = {}
+            whole = "\n".join([p["text"], *p.get("items", [])])
+            for r in group.get("readings", []):
+                loc, chain = r["source"], r.get("retainedStart")
+                if not chain or loc["paragraph"] != p["number"] or loc["quotation"] != whole:
+                    continue
+                row = {k:v for k,v in chain.items() if k!="model"}
+                choices[canonical(row)] = row
+            common = choices if common is None else {k:v for k,v in common.items() if k in choices}
+        if common and len(common)==1:
+            group["provisionRetention"] = next(iter(common.values()))
 
 
 def render_outputs(root=ROOT, destination=None, snapshot_path=None):
@@ -447,6 +504,7 @@ def render_outputs(root=ROOT, destination=None, snapshot_path=None):
     if data.get("schema") != SCHEMA:
         raise ValueError("Unexpected formalization review snapshot schema")
     attach_field_provenance(root, data)
+    attach_review_items(root, data)
     attach_review_validity(root, data)
     home = destination or root / "site"
     for en in (False, True):

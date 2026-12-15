@@ -7,10 +7,22 @@ from tempfile import TemporaryDirectory
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from formalization_review import ROOT, SNAPSHOT, anchors_for, attach_field_provenance, canonical, render_outputs, unique_span
-from formalization_review import attach_retained_start, attach_review_validity
+from formalization_review import attach_retained_start, attach_review_validity, attach_review_items
 
 
 class FormalizationReviewTest(unittest.TestCase):
+    def test_numbered_items_are_read_from_digest_checked_source(self):
+        file = "corpus/constitution-history/edition-2018.txt"
+        from hashlib import sha256
+        digest = sha256((ROOT/file).read_bytes()).hexdigest()
+        loc = {"law":"cn_01_001","edition":"2018-03-11","article":67,"suffix":0}
+        first = {"number":"1","text":"全国人民代表大会常务委员会行使下列职权："}
+        attach_review_items(ROOT,{"groups":[{"location":loc,"source":{
+            "file":file,"sha256":digest,"paragraphs":[first]}}]})
+        self.assertEqual(len(first["items"]),22)
+        self.assertTrue(first["items"][0].startswith("（一）"))
+        self.assertTrue(first["items"][-1].startswith("（二十二）"))
+
     def test_retained_start_uses_compiled_group_and_leaves_unrecorded_date_empty(self):
         data = json.loads((ROOT / SNAPSHOT).read_bytes())
         attach_review_validity(ROOT, data)
@@ -18,6 +30,13 @@ class FormalizationReviewTest(unittest.TestCase):
         retained = next(r for r in rows if r["declaration"].endswith(".cultureBinding"))
         self.assertEqual(retained["retainedStart"]["edition"], "1982-12-04")
         self.assertIsNone(retained["retainedStart"]["firstDay"])
+        old = next(g for g in data["groups"] if g["location"]==
+                   {"law":"cn_01_001","edition":"2004-03-14","article":119,"suffix":0})
+        self.assertIn("2018-03-11", [w["edition"] for w in old["provisionRetention"]["windows"]])
+        self.assertIsNone(old["provisionRetention"]["firstDay"])
+        old["source"]["paragraphs"][0]["text"] += "changed"
+        attach_review_validity(ROOT,data)
+        self.assertNotIn("provisionRetention",old)
         separate = next(r for r in rows if r["declaration"].endswith(".autonomousManagementActionTerms"))
         self.assertNotIn("retainedStart", separate)
 
