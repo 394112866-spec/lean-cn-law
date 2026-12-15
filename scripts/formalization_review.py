@@ -22,7 +22,7 @@ TEMPLATE = """<!doctype html>
 <title>{title}</title>
 {style}
 <main id="formalization-review">
-<header class="fr-header"><h1>{title}</h1><nav><a href="review.html">{back}</a> | <a href="{other}">{language}</a>{download}</nav></header>
+<header class="fr-header"><div class="fr-brand"><span>LEAN-CHINA-LAW</span><h1>{title}</h1></div><nav><a href="review.html">{back}</a> <a href="{other}">{language}</a>{download}</nav></header>
 <p id="review-scope"></p>
 <div class="fr-columns"><aside class="fr-index"><label for="provision">{select}</label> <select id="provision"></select><div id="question-list"></div></aside><section id="statute"></section><section id="model" aria-live="polite"></section></div>
 <noscript>{noscript}</noscript>
