@@ -973,6 +973,7 @@ import CnLaw.Semantics.Shared.FixedFine
 import CnLaw.Semantics.Shared.LookupProvisionGenerated
 import CnLaw.Semantics.Shared.NumericBounds
 import CnLaw.Semantics.Shared.OpenEnumeration
+import CnLaw.Semantics.Shared.PoliticalConcepts
 import CnLaw.Semantics.Shared.PublicAffairs
 import CnLaw.Semantics.Shared.QuantityCriteria
 import CnLaw.Semantics.Shared.Relations
