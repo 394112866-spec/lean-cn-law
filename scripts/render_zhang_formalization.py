@@ -63,7 +63,12 @@ def render_zhang(root, data, en):
     payload = '<script type="application/json" id="formalization-data">' + safe(data) + '</script>'
     bridge = '<script type="application/json" id="formalization-cross-index">' + safe(index) + '</script>'
     urls_prefix = "../" if en else ""
-    scripts = (f'<link rel="stylesheet" href="{urls_prefix}assets/formalization-cross.css">'
-               f'<script src="{urls_prefix}assets/formalization-cross.js"></script>'
-               f'<script src="{urls_prefix}assets/formalization-review.js"></script>')
+    def asset(name):
+        path = Path("assets") / name
+        revision = sha256((root / "site" / path).read_text(encoding="utf-8").encode()).hexdigest()[:12]
+        return f"{urls_prefix}{path.as_posix()}?v={revision}"
+
+    scripts = (f'<link rel="stylesheet" href="{asset("formalization-cross.css")}">'
+               f'<script src="{asset("formalization-cross.js")}"></script>'
+               f'<script src="{asset("formalization-review.js")}"></script>')
     return html.replace("</body>", payload + bridge + scripts + "</body>", 1)
