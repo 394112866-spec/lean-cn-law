@@ -166,7 +166,7 @@ inductive StateNatureComponent where
   | qualifier (qualifier : StateNatureQualifier)
   | system (system : StateNatureSystem)
   | ideology (ideology : StateNatureIdeology)
-  | attaches (property : StateNatureProperty) (subject : OrgId)
+  | modifies (property : StateNatureProperty) (subject : OrgId)
   | coordinates (previous next : StateNatureProperty) (subject : OrgId)
   | sentenceEnd
   deriving DecidableEq
@@ -200,15 +200,15 @@ def stateNatureArticle1 : StateNature :=
       ⟨"是", "relation", "将国家类别和四项性质赋予该组织。", .propertyPredication stateNatureArticle1.subject⟩,
       ⟨"工人阶级", "collective", "人的集合，类别是阶级，不是组织。", .collective workerClass⟩,
       ⟨"领导", "action", "复用共享动作；领导者是工人阶级。", .action .lead⟩,
-      ⟨"的", "connector", "把工人阶级领导标记为同一国家的性质。", .attaches workerLeadershipProperty stateNatureArticle1.subject⟩,
+      ⟨"的", "modification", "把工人阶级领导标记为同一国家的性质。", .modifies workerLeadershipProperty stateNatureArticle1.subject⟩,
       ⟨"、", "coordination", "构成并列关系：连接领导性质和基础性质，两项指向同一主体。", .coordinates workerLeadershipProperty workerPeasantBasisProperty stateNatureArticle1.subject⟩,
       ⟨"以", "relation", "引出「以……为基础」的关系，后接作为基础的对象。", .basisFrame⟩,
       ⟨"工农联盟", "collective", "人的集合，类别是联盟；本款不赋予其组织身份。", .collective workerPeasantAlliance⟩,
       ⟨"为", "relation", "与「以」配对，连接工农联盟和基础限定。", .basisFrame⟩,
       ⟨"基础", "qualifier", "限定工农联盟与国家的关系。", .qualifier .foundation⟩,
-      ⟨"的", "connector", "把工农联盟为基础标记为同一国家的性质。", .attaches workerPeasantBasisProperty stateNatureArticle1.subject⟩,
+      ⟨"的", "modification", "把工农联盟为基础标记为同一国家的性质。", .modifies workerPeasantBasisProperty stateNatureArticle1.subject⟩,
       ⟨"人民民主专政", "system", "对象类别是政治制度。", .system .peoplesDemocraticDictatorship⟩,
-      ⟨"的", "connector", "把人民民主专政制度标记为同一国家的性质。", .attaches peoplesDemocraticSystemProperty stateNatureArticle1.subject⟩,
+      ⟨"的", "modification", "把人民民主专政制度标记为同一国家的性质。", .modifies peoplesDemocraticSystemProperty stateNatureArticle1.subject⟩,
       ⟨"社会主义", "ideology", "对象类别是主义；作为第四项性质直接修饰「国家」。", .ideology .socialism⟩,
       ⟨"国家", "organizationType", "组织类别标签，不是另一组织，也不是第五项性质。", .organizationType stateNatureArticle1.organizationType⟩,
       ⟨"。", "punctuation", "结束同一性质陈述。", .sentenceEnd⟩] }
