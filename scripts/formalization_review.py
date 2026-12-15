@@ -26,7 +26,7 @@ TEMPLATE = """<!doctype html>
 <main id="formalization-review">
 <header class="fr-header"><div class="fr-brand"><span>LEAN-CHINA-LAW</span><h1>{title}</h1></div><nav><a href="review.html">{back}</a> <a href="{other}">{language}</a>{download}</nav></header>
 <p id="review-scope"></p>
-<div class="fr-columns"><aside class="fr-index"><label for="provision">{select}</label> <select id="provision"></select><div id="question-list"></div></aside><section id="statute"></section><section id="model" aria-live="polite"></section></div>
+<div class="fr-columns"><aside class="fr-index"><label for="provision">{select}</label> <select id="provision"></select><div id="question-list"></div></aside><section><div id="article-heading"></div><div id="article-status"></div><div id="statute"></div></section><section id="model" aria-live="polite"></section></div>
 <noscript>{noscript}</noscript>
 </main>
 <script type="application/json" id="formalization-data">{payload}</script>
