@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 from urllib.parse import quote as urlquote
 import re
+import tomllib
 
 from parsers import ArticleId, article_parts, parse_single_markdown
 
@@ -337,6 +338,29 @@ def make_preview(root, packet, source_ref, mirror=None):
                     str(g["location"]["article"]).zfill(6), g["location"]["edition"])))
 
 
+def attach_field_provenance(root, data):
+    path = root / "docs/review/formalization-field-provenance.toml"
+    if not path.is_file():
+        return
+    entries = {}
+    for row in tomllib.loads(path.read_text(encoding="utf-8")).get("ai", []):
+        key = row["module"], row["declaration"], row["field"]
+        if (key in entries or row["field"] not in {"expectedExpression"}
+                or not re.fullmatch(r"[a-f0-9]{40}", row["commit"])
+                or not re.fullmatch(r"[a-f0-9]{64}", row["sha256"])):
+            raise ValueError(f"Invalid or duplicate reviewed field provenance: {key}")
+        entries[key] = row
+    for group in data["groups"]:
+        for reading in group["readings"]:
+            # Ignore packet-supplied attribution: only the reviewed sidecar can attach a badge.
+            reading.pop("fieldProvenance", None)
+            field = "expectedExpression"
+            row = entries.get((reading["module"], reading["declaration"], field))
+            value = reading.get(field)
+            if row and isinstance(value, str) and sha256(value.encode()).hexdigest() == row["sha256"]:
+                reading["fieldProvenance"] = {field: {"kind": "ai", "commit": row["commit"]}}
+
+
 def render_outputs(root=ROOT, destination=None, snapshot_path=None):
     snapshot = snapshot_path or root / SNAPSHOT
     if not snapshot.is_file():
@@ -344,6 +368,7 @@ def render_outputs(root=ROOT, destination=None, snapshot_path=None):
     data = json.loads(snapshot.read_bytes())
     if data.get("schema") != SCHEMA:
         raise ValueError("Unexpected formalization review snapshot schema")
+    attach_field_provenance(root, data)
     home = destination or root / "site"
     for en in (False, True):
         prefix = "../" if en else ""

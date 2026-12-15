@@ -5,10 +5,23 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from formalization_review import ROOT, SNAPSHOT, anchors_for, canonical, render_outputs, unique_span
+from formalization_review import ROOT, SNAPSHOT, anchors_for, attach_field_provenance, canonical, render_outputs, unique_span
 
 
 class FormalizationReviewTest(unittest.TestCase):
+    def test_ai_provenance_requires_exact_field_value(self):
+        data = json.loads((ROOT / SNAPSHOT).read_bytes())
+        rows = [r for group in data["groups"] for r in group["readings"]]
+        candidates = [r for r in rows if r["declaration"].endswith("autonomousManagementActionTerms")]
+        candidate = candidates[0]
+        candidate["fieldProvenance"] = {"conclusion": {"kind": "ai"}}
+        attach_field_provenance(ROOT, data)
+        self.assertEqual(set(candidate["fieldProvenance"]), {"expectedExpression"})
+        self.assertEqual(candidate["fieldProvenance"]["expectedExpression"]["kind"], "ai")
+        candidate["expectedExpression"] += "changed"
+        attach_field_provenance(ROOT, data)
+        self.assertNotIn("fieldProvenance", candidate)
+
     def test_repeated_terms_only_map_within_unique_enclosing_quote(self):
         term = "批准"
         reading = {"declaration": "A", "source": {
