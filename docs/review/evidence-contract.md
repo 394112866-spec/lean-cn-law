@@ -140,7 +140,7 @@ T01 严格检查字段集合，不接受额外的审阅目标、证明或授权�
 
 ### 换版实验：原题、争点和意见分别核对
 
-对比 #2152 的 [A 版](https://github.com/lean-cn-law/lean-cn-law/blob/37a0b0fc8474f34ba190597d4d515896e869300d/docs/review/formalization-preview.json)与 [B 版](https://github.com/lean-cn-law/lean-cn-law/blob/05c888abf3743147b77de3fc362370a211982dee/docs/review/formalization-preview.json)。两版 `sourceRef` 相同，导出内容不同。B 版[第 105 条第 2 款](https://github.com/lean-cn-law/lean-cn-law/blob/05c888abf3743147b77de3fc362370a211982dee/docs/review/formalization-preview.json#L3720-L3760)已增加一题，询问 Norm 的结构化字段是否忠实于原文；本组唯一的模型读法仍属于第 1 款。**有第二款的 Norm 题，不等于有第二款的 Semantics 读法。**
+对比 [#2152](https://github.com/lean-cn-law/lean-cn-law/pull/2152) 的 [A 版](https://github.com/lean-cn-law/lean-cn-law/blob/37a0b0fc8474f34ba190597d4d515896e869300d/docs/review/formalization-preview.json)与 [B 版](https://github.com/lean-cn-law/lean-cn-law/blob/05c888abf3743147b77de3fc362370a211982dee/docs/review/formalization-preview.json)。两版 `sourceRef` 相同，导出内容不同。B 版[第 105 条第 2 款](https://github.com/lean-cn-law/lean-cn-law/blob/05c888abf3743147b77de3fc362370a211982dee/docs/review/formalization-preview.json#L3720-L3760)已增加一题，询问 Norm 的结构化字段是否忠实于原文；本组唯一的模型读法仍属于第 1 款。**有第二款的 Norm 题，不等于有第二款的 Semantics 读法。**
 
 固定两份公开预览，只取题面、清单和争点键。每个旧争点在内存中配一条 `unknown` 模拟记录，保持原记录不变，依次对照 A、B、A。每次使用目标版本自己的清单，避免把“旧清单被拒”误当成“已检查旧意见”。不写入磁盘文件、不提交意见，不把模拟记录当作模型实测或人工批注。
 

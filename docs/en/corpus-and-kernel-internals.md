@@ -2,7 +2,7 @@
 
 > **Document Role**: This reference collects the specialist corpus-reconciliation, dated-edition lookup, law-agnostic kernel primitives (organizations, territories, calendar/time limits, rational waterfalls), and `NormVerify` incremental gate rules split out of [`developer-guide.md`](developer-guide.md) for progressive disclosure. First-time developers should start with [`developer-guide.md`](developer-guide.md) and consult this reference only when modifying corpus parsers, shared kernel primitives, or `NormVerify` tooling. [简体中文参考](../corpus-and-kernel-internals.md)
 
-### Reproducing the 12 March 2026 national statute catalogue
+## Reproducing the 12 March 2026 national statute catalogue
 
 The NPC catalogue records the Constitution and eight departments with 56, 24, 81, 68, 30, 36, 4 and 10 entries respectively, for 310 instruments. Appendices and constitutional amendments stay with their parent. The supplementary table supplies effective dates, including dates after the catalogue cutoff. The repeal footnote for environmental entries 27–36 is recorded by title, with 15 August 2026 confirmed by Article 1242 of the Ecological and Environmental Code. Membership, commencement and the text available in the December mirror are independent facts. [NPC catalogue](https://www.npc.gov.cn/c2/c30834/202603/P020260316580245162685.pdf) · [Government republication with dates](https://www.yjx.gov.cn/yjxzfxxgk/yjxwhlygdhtyjzfwj/20260424/1659706.html)
 
@@ -10,7 +10,7 @@ Run `python3 scripts/statute_catalog.py --check` to reproduce the [catalogue and
 
 To check actual file bytes, check out mirror commit `8cfb75cfc5f3fb8a27e225d57c8d5203f5c9c90f` with the three directories present and run `python3 scripts/statute_catalog.py --mirror /path/to/china-law --check`. Directory-based texts use ordered relative filenames and SHA-256 hashes, including preambles, appendices and inserted articles. Single-file decisions use the body after the metadata header. To rebuild the official list, extract the PDF with `pdftotext -raw` and run `python3 scripts/npc_catalog.py npc.txt dates.html` with that text and the government date table. The registry pins both inventory inputs by digest.
 
-### Pinning a citation to a corpus snapshot
+## Pinning a citation to a corpus snapshot
 
 `CnLaw.CorpusPosition.pin` looks up an existing `Loc` in the generated skeleton. The resulting `TextPosition` carries the corpus ID, manifest SHA-256, `ArticleId` and path within the article. Criminal Law Article 17-1 has ID `(.inserted 17 1)` and path `[]`. Article 17 paragraph 1 uses the ordinary identifier `17` (that is, `ArticleId.ordinary 17`) and path `[1]`. Unnumbered body text uses `ArticleId.body`. Aviation Article 91.03 uses `(.dotted 91 "03")`, not an inserted suffix or floating-point value.
 
@@ -47,7 +47,7 @@ The generic time and position modules depend only on `Kernel`. `Generated.Editio
 
 The history generator rejects duplicate source or target positions within a change, and duplicate source-to-target links within an event, including repeated insertions or deletions. Distinct links may still share endpoints to support splits, mergers and many-to-many changes; errors identify the event and change entry. This check only ensures that recorded links are not repeated. It does not prove completeness or fidelity to the official amending decision, and an empty event change list is not treated as deletion.
 
-#### Querying ordinary citations for review on a given day
+### Querying ordinary citations for review on a given day
 
 ```sh
 python scripts/citation_candidates.py --as-of 2025-09-01
@@ -59,7 +59,7 @@ Source citations must be uniquely locatable in a single Markdown file. The query
 
 The UTF-8 JSON result contains the date in `as_of` and a stable list in `candidates`. Each entry includes the citation wording, snapshot digests, article numbers and insertion suffixes, structural paths, files and one-based lines, as well as the repeal scope, effective date and authority location. The repeal statement in Article 21 of Labor Disputes Interpretation II is excluded in the current corpus. Candidates are leads for manual review of the text and its validity. Case-specific application is a separate question. An empty list means the query found no candidates within its coverage.
 
-### Temporal Organizations, Territories, and Cross-Norm Authority
+## Temporal Organizations, Territories, and Cross-Norm Authority
 
 The law-agnostic kernel [`CnLaw/Kernel/Organization.lean`](../../CnLaw/Kernel/Organization.lean) (importing only `CnLaw.Kernel.*`, with no hardcoded PRC organ enums or statutory mandates) provides four reusable primitives:
 - **Three-valued epistemic facts (`FactStatus`)**: `established`, `negated`, and `undetermined` with strong Kleene logic, ensuring unverified facts and matters awaiting competent-authority adjudication never collapse to booleans;
@@ -78,7 +78,7 @@ The incremental gate checks compiled raw `OrgId.mk` or `OrgType.mk` references, 
 
 See [Constitution Articles 30 and 31](../../CnLaw/Semantics/Constitution/GeneralPrinciples/AdministrativeDivisions.lean) and [local organization models](../../CnLaw/Semantics/Constitution/StateInstitutions/LocalOrgans/Organization.lean). The source-bound territorial hierarchy is not a kernel enumeration. The real Article 30 first-paragraph Norm distinguishes changed parent-child pairings from equivalent ordering. The model preserves the printed line breaks; its explicit `joinPrintedLines` projection checks the extracted joined representation without dropping any punctuation or words. Article 96's standing-committee requirement reuses the known administrative classification; “city” and “district” alone do not determine level, and special administrative regions have a distinct legal regime. An actual local institution must be linked to a dated territory record, not inferred to exist from a duty to establish it. Unnumbered preamble source anchors remain distinct from missing extracted Norms.
 
-### Generic Legal Calendar, Statutory Period & Limitation Kernel (Issue #1295)
+## Generic Legal Calendar, Statutory Period & Limitation Kernel (Issue #1295)
 
 The law-agnostic kernel [`CnLaw/Kernel/TimePeriod.lean`](../../CnLaw/Kernel/TimePeriod.lean) (importing only `CnLaw.Kernel.DatedReference`, with zero external dependencies) provides three reusable primitive layers:
 - **Exact proleptic Gregorian calendar & bijections (`Ymd`)**: leap-year and month-length validation, proved O(1) two-sided bijections and strict order preservation to both `DatedReference.Day` (`YYYYMMDD`) and Gregorian ordinal days (`0001-01-01 ↦ 1`), weekday calculation, and exact day/month/year arithmetic (distinguishing corresponding-day clamping under `excludeStartDay` from non-double-clamped `addMonthsInclusive?` under `includeStartDay`);
@@ -87,14 +87,14 @@ The law-agnostic kernel [`CnLaw/Kernel/TimePeriod.lean`](../../CnLaw/Kernel/Time
 
 The semantic bridge [`CnLaw/Semantics/CivilCommercial/GeneralProvisions/StatutoryTimePeriod.lean`](../../CnLaw/Semantics/CivilCommercial/GeneralProvisions/StatutoryTimePeriod.lean) instantiates `CivilTimeLimits.Calendar` with the verified Gregorian Arts. 200–204 engine (reproducing `CivilTimeLimits.marchCalendar` by computation and proving agreement with `CivilTimeLimits.afterCutoff` and `afterClosing`), bridges `Epistemic ↔ Organization.FactStatus` losslessly, and verifies PRC Civil Code Arts. 188, 194, 195, 197, 199, 200–204, SPC General Provisions Interpretation Arts. 35 & 38, and a May 2024 holiday-rollover replay transcribed from State Council Notice 国办发明电〔2023〕7号.
 
-### Repeal authority in historical references
+## Repeal authority in historical references
 
 The optional `authority_evidence` on a `ParagraphRepeal` in `scripts/fetch_corpus.py` records the paragraph number within the authority article (`paragraph`), the complete direct repeal statement verified by a reviewer (`sentence`), and the SHA-256 of the entire single Markdown source file reviewed (`source_sha256`). The digest pins the source version and context in which a reviewer confirmed that the sentence directly repeals the target. Review the statement in context, including the surrounding paragraphs. Refresh the manifest with `scripts/fetch_corpus.py --only <target corpus ID>`, then run `scripts/build_skeleton.py`.
 
 The generator verifies that the registered evidence can be located in the original corpus. It checks the evidence digest against the same bytes it parses. It also checks the registered paragraph addresses, that the paragraph cites the target once, and that the complete sentence occurs on the paragraph's first line. The supported form is a complete “同时废止。” sentence whose subject is a single paragraph citation. Matching entries in `reports/skeleton_audit.json` include `repeal_authority` under `historical_ref_details`, with the corpus path, one-based line number, original sentence, and registered effective date. If any part of the authority file changes, the entry retains its original fields. Review the context again before updating the evidence digest.
 
 
-### Shared concepts, qualifiers and office holding
+## Shared concepts, qualifiers and office holding
 
 - `Shared.PublicAffairs.Field` provides common topic identities such as education, science, culture and health. Each caller binds its statutory action, scope and actor; a common topic does not establish identical legal meaning or authority. Technology is not silently treated as science.
 - `Shared.QuantityCriteria` reuses `NumericBounds.Bound` for exact limits and a caller-supplied assessment for open quantities. Keep the amount, unit, counting basis and case/group identifier distinct. Missing or mismatched findings remain undetermined. A vocabulary does not establish a threshold for an appropriate or substantial quantity.
@@ -105,7 +105,7 @@ The generator verifies that the registered evidence can be located in the origin
 
 A qualifier's target and compositional effect must enter the model. Mapping a long phrase to a value that omits those meanings does not establish faithful modeling. Keep external facts, open standards and supported interpretive disagreement separate. This human review concerns fidelity of legal formalization, rather than whether the legislation itself contains a defect.
 
-### NormVerify diagnostics, failures and false positives
+## NormVerify diagnostics, failures and false positives
 
 CI does not automatically identify every extraction or modeling defect. A pending finding is not a confirmed error, and successful location or text coverage is not legal agreement.
 
@@ -118,13 +118,13 @@ CI does not automatically identify every extraction or modeling defect. A pendin
 
 A new issue is not mandatory for every diagnostic. Link existing issues and PR evidence first. Confirmed reproducible tooling defects may use the [architecture bug form](https://github.com/lean-cn-law/lean-cn-law/issues/new?template=architecture_bug.yml). Unresolved confirmed problems require the independent approval process below; authors cannot bypass it, findings remain visible and deferred scope is excluded from complete coverage. Formalization-fidelity and interpretation review targets in #1966 are separate from legal-defect screening.
 
-### Time-limited, independently approved NormVerify deferrals
+## Time-limited, independently approved NormVerify deferrals
 
 A contributor may request a temporary deferral on an exact `LegalModel` using `@[legal_model, norm_verify_defer "specific reason"]`, even where comparison evidence exists. This is not self-authorization. In an independently approved change, maintainers record the declaration, exact module SHA-256, pinned source SHA-256, matching reason, public review reference and expiry in `scripts/verification/normverify_deferrals.json`. PR CI reads approvals from its trusted comparison base, not its own proposed changes; approval expires on the stated date or if the reviewed file, reason or source digest changes. Only the specific comparison and its explicitly mapped source spans may be deferred. The ordinary architecture, binding, mappings and unrelated comparisons remain required. Reports continue to show actual diagnostics; an article with an approved deferral is not credited as complete. Link the review to the workflow in #1966.
 
 ---
 
-### Exact Rationals, Pro-Rata Distribution, and Priority Waterfalls (Issue #1313)
+## Exact Rationals, Pro-Rata Distribution, and Priority Waterfalls (Issue #1313)
 
 The law-agnostic kernel [`CnLaw/Kernel/Allocation.lean`](../../CnLaw/Kernel/Allocation.lean) (zero external imports, zero jurisdiction-specific hardcoding) provides three reusable quantitative distribution primitives (94 public theorems):
 - **Exact non-negative rationals (`ExactRat`) & integer ceiling division (`ceilDiv`)**: positive-denominator invariant, cross-multiplication equivalence and total preorder, `add` / `mul` / `subClamped` / `divNat` and fail-closed `div?` (returning `none` iff the divisor is zero), canonical `Nat.gcd` reduction (coprimality, idempotence, and canonicality), equivalence-invariant `floor`/`ceil`, and `ceilDiv_le_iff`;
@@ -135,7 +135,7 @@ The cross-domain semantic bridge [`CnLaw/Semantics/Shared/StatutoryAllocation.le
 
 New hand-written models encoding equivalent numeric bounds or open enumerations should use `NumericBounds`, `OpenEnumeration`, or a proved adapter. Source-only modules need no import. Register model-specific witnesses explicitly in the optional `python3 scripts/norm_verify_advisory.py` check.
 
-### Legal sources, interpretations, and model associations
+## Legal sources, interpretations, and model associations
 
 For new or migrated substantive legal models, use the direct `@[legal_model]` declaration and `LegalModel α` provided by `CnLaw.Kernel.LegalModel.Attributes` to associate the actual model value, versioned statutory source (`LawSource.SourceText`), and interpretation rationale (`Interpretation.Reading`). Reuse checked sources; for a law not yet assigned a national corpus ID, use an explicitly pending source carrying its official name, version, provision locator and verbatim quotation. Do not invent an ID or silently accept a candidate match. Substantive helper judgments and representation types expressing statutory concepts fall within binding audit scope; pure calculations, law-agnostic abstractions and source-only references do not require invented legal sources.
 
@@ -147,7 +147,7 @@ For edition-aware models, reuse `Kernel.Edition.Version`, `Selection`, `lookup` 
 
 An added or modified Semantics list-valued `LegalModel (List α)` requires a `LegalModel.EnumerationMapping` indexed by that exact model in its own topic: the kernel checks nonempty and distinct canonical phrases and complete coverage of the modeled enumeration, while the tooling verifies the phrases occur in the versioned quotation or an explicitly cited supporting paragraph of the same law and edition. A non-recursive, parameter-free and index-free `@[legal_model] inductive` constructor family (including payload sums, excluding mere records) also requires each constructor to occur in a source-bound version slice, or to be explicitly classified as a non-statutory auxiliary constructor with a reason. The latter cannot also be mapped. Edition-specific slices need not exhaust the common type; constructor-head coverage does not prove that every payload value is statutory, which must be checked against an explicit typed list. For composite values, map full related tuples (such as an office and its quantity) rather than independent sets; the gate follows nested constructors of the mapped value. Topic-local pure `EnumerationProjection` declarations are classified as `@[norm_projection]` review descriptors, not legal or auxiliary models and discovered against the exact binding and assembled with real extraction downstream; do not create law-specific handwritten verifier modules. A theorem statement must depend on a bound legal model; pure proof helpers declare a reason, use anonymous examples with local fixtures for pure model regressions; synthetic counterexamples carry no legal model attribute. Reserve legal_auxiliary for non-normative computation helpers. Reuse generic regressions and add only necessary, distinguishing topic examples. A mathematical proof does not establish legal fidelity. The engineering Lean drivers live in the explicit tooling modules of `CnLawNormVerify`, which ordinary Semantics must not import; the normal verification root does not import these engineering tools. Python implementations are organized into `scripts/generation`, `scripts/verification`, and `scripts/reporting` with thin compatibility entrypoints. Legacy handwritten Lean in scripts may be removed during migration but not extended or rewritten.
 
-### Unified editions and textual validity (incremental migration)
+## Unified editions and textual validity (incremental migration)
 
 `Kernel.TemporalValidity` is the single implementation formerly named `DatedReference`; the legacy module still compiles but is deprecated. `Edition.Reference` distinguishes a version identity from commencement, and `SourceText.inEdition` accepts a generated reference. Ordinary provisions inherit the edition window without a separate validity model. A registered express validity provision uses `@[legal_model, legal_validity_event]` and `LegalModel.validity reading <generated reviewed declaration> rfl`. CI verifies the precise edition, quotation, type, actual use of the registered constructor, date and scope rather than guessing from keywords; effect-only provisions must not substitute an independent local comparison. Mixed clauses require their registered effect component alongside other judgments. Never default an unconfirmed historical witness to the latest edition. Partial repeal, staggered commencement, codification lineage and individual transitional applicability remain separate. Provision-level changes reuse `Edition.Change.before/after` without inferring that every provision changed.
 
