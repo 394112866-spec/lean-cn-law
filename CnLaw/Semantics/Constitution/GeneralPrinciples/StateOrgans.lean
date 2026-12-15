@@ -370,46 +370,60 @@ def Article1SystemFacts.fundamentalSetOn (facts : Article1SystemFacts) (day : Da
   | [entry] => some entry.value
   | _ => none
 
-@[legal_model, legal_non_action] inductive FundamentalSystemSetRelation where
-  | equalInScope | fundamentalSubset
-  deriving DecidableEq
+@[legal_auxiliary "两个制度集合以相等建模；不把集合与其一个成员等同"]
+def systemSetsEqual (socialist fundamental : PoliticalSystemSet) : Prop :=
+  socialist = fundamental
 
-@[legal_auxiliary "分别表达集合逐项相等与单向包含；不能把包含反过来用"]
-def FundamentalSystemSetRelation.holds (reading : FundamentalSystemSetRelation)
-    (socialist fundamental : PoliticalSystemSet) : Prop :=
-  match reading with
-  | .equalInScope => ∀ system, socialist system ↔ fundamental system
-  | .fundamentalSubset => ∀ system, fundamental system → socialist system
+@[legal_auxiliary "左侧成员条件仅来自所选解释的归类判据，不附加未绑定法源的范围"]
+def fundamentalComparisonSet (systems : PoliticalSystemSet) (reading : ConceptReading)
+    (classification : SystemClassification reading) : PoliticalSystemId → Prop :=
+  systems.restrict classification.criterion.expected
 
-@[legal_auxiliary "首句的解释输入：比较哪段制度范围与采用哪一种集合关系是明确的，不隐式选择"]
+@[legal_auxiliary "确切的概念解释和与其对应的归类判据，不默认任何解释"]
+structure FundamentalSystemReadingChoice where
+  reading : ConceptReading
+  classification : SystemClassification reading
+
+@[legal_auxiliary "两个集合按日取值；具体解释也可以依法源在不同时点变化"]
 structure FundamentalSystemStatementInputs where
   facts : Article1SystemFacts
-  scopeOn : Day → PoliticalSystemSet
-  relation : FundamentalSystemSetRelation
+  choiceAt : Day → Option FundamentalSystemReadingChoice
 
-@[legal_auxiliary "在同一日取两个集合；缺失或多条根本制度集合记录不默认填写"]
+@[legal_auxiliary "先核对所选解释及其归类判据当日有效，再比较两个制度集合"]
 def fundamentalSystemAt (inputs : FundamentalSystemStatementInputs) (day : Day) : Prop :=
-  ∃ (socialist fundamental : PoliticalSystemSet),
-    inputs.facts.uniqueSystemsAt .socialism day = some socialist ∧
+  ∃ (choice : FundamentalSystemReadingChoice) (fundamental : PoliticalSystemSet),
+    inputs.choiceAt day = some choice ∧
+    choice.reading ∈ inputs.facts.meaningsAt .socialism day ∧
+    choice.classification ∈ inputs.facts.classifications .socialism choice.reading ∧
+    sourceInForce inputs.facts.validity day choice.classification.criterion.reading.source = true ∧
     inputs.facts.fundamentalSetOn day = some fundamental ∧
-    inputs.relation.holds (socialist.restrict (inputs.scopeOn day)) fundamental
+    systemSetsEqual
+      (fundamentalComparisonSet inputs.facts.systems choice.reading choice.classification) fundamental
 
 @[legal_auxiliary "第一句的效力范围限定"]
 def fundamentalSystemMembership (inputs : FundamentalSystemStatementInputs) : Prop :=
   article1OnEffectiveDays (fundamentalSystemAt inputs)
 
-example (socialist fundamental : PoliticalSystemSet) (system : PoliticalSystemId)
-    (equivalent : FundamentalSystemSetRelation.equalInScope.holds socialist fundamental)
-    (belongs : socialist system) : fundamental system := (equivalent system).1 belongs
+/-- 由两集合相等推出根本地位；前提必须是匹配当日所选解释的成员资格。 -/
+@[legal_auxiliary "已知一项制度满足当日选定解释的判据时，首句的相等推出其根本地位"]
+theorem fundamentalSetMemberOfSelectedReading
+    (inputs : FundamentalSystemStatementInputs) (day : Day) (system : PoliticalSystemId)
+    (provisionHolds : fundamentalSystemAt inputs day) (choice : FundamentalSystemReadingChoice)
+    (selected : inputs.choiceAt day = some choice)
+    (member : fundamentalComparisonSet inputs.facts.systems choice.reading choice.classification system) :
+    ∃ fundamental, inputs.facts.fundamentalSetOn day = some fundamental ∧ fundamental system := by
+  obtain ⟨actual, fundamental, chosen, _, _, _, recorded, equalSets⟩ := provisionHolds
+  have same : actual = choice := Option.some.inj (chosen.symm.trans selected)
+  subst actual
+  exact ⟨fundamental, recorded, equalSets ▸ member⟩
 
-example (socialist fundamental : PoliticalSystemSet) (system : PoliticalSystemId)
-    (included : FundamentalSystemSetRelation.fundamentalSubset.holds socialist fundamental)
-    (belongs : fundamental system) : socialist system := included system belongs
+example (inputs : FundamentalSystemStatementInputs) (day : Day)
+    (missing : inputs.choiceAt day = none) : ¬ fundamentalSystemAt inputs day := by
+  simp [fundamentalSystemAt, missing]
 
-example (facts : Article1SystemFacts) (inputs : FundamentalSystemStatementInputs)
-    (day : Day) (same : inputs.facts = facts) (missing : facts.fundamentalSetOn day = none) :
-    ¬ fundamentalSystemAt inputs day := by
-  simp [fundamentalSystemAt, same, missing]
+example (inputs : FundamentalSystemStatementInputs) (day : Day)
+    (missing : inputs.facts.fundamentalSetOn day = none) : ¬ fundamentalSystemAt inputs day := by
+  simp [fundamentalSystemAt, missing]
 
 @[legal_auxiliary "最本质特征与具体领导关系的对应；不涉及是否有特定职权"]
 def isLeadershipFeature (feature : Option (OrgId × Action)) (leader : OrgId) (act : Action) : Prop :=
@@ -822,8 +836,8 @@ example (facts : Article1SystemFacts) (day : Day) (reading : Article1ProtectionT
     OrderedSourceMapping fundamentalSystemStatement Article1Paragraph2ReviewComponent :=
   { components := [
     ⟨"社会主义", "setCriterion", "词项表示时变概念对象；按日期另查既有通用解释，不把查询结果当作词项的类型。", .typed (.ideology .socialism) (.termInContext (fun (context : Article1SystemFacts) => context.ideology .socialism))⟩,
-    ⟨"制度", "system", "给定一条解释及其制度归类判据，取得左侧制度集合；右侧根本制度也以集合表示。", .typed (.classifiedSystemFamily socialistSystemClass) (.termInContext (fun (context : Article1SystemFacts) (reading : ConceptReading) (classification : SystemClassification reading) => context.systemsUnder classification.criterion))⟩,
-    ⟨"是", "relation", "在本版效力区间内逐日比较两侧制度集合；须明示左侧适用范围和所采集合关系。", .typed (.systemAttribution prcFundamentalSystemAttribute article1Paragraph2Window fundamentalSystemMembership) (.termInContext (fun (relation : FundamentalSystemSetRelation) => relation.holds))⟩,
+    ⟨"制度", "system", "按所选解释绑定的制度归类判据取得左侧集合；右侧也是制度集合。", .typed (.classifiedSystemFamily socialistSystemClass) (.termInContext (fun (systems : PoliticalSystemSet) (reading : ConceptReading) (classification : SystemClassification reading) => fundamentalComparisonSet systems reading classification))⟩,
+    ⟨"是", "relation", "在本版效力区间内逐日比较：左侧按当日所选解释得到的社会主义制度集合，与右侧根本制度集合相等。", .typed (.systemAttribution prcFundamentalSystemAttribute article1Paragraph2Window fundamentalSystemMembership) (.term systemSetsEqual)⟩,
     ⟨"中华人民共和国", "organization", "复用第1款的国家身份。", .ordinary (.organization prcOrgId)⟩,
     ⟨"的", "modification", "将根本制度的归属限定为同一国家。", .ordinary (.possessive prcOrgId fundamentalSystemStatement.expected)⟩,
     ⟨"根本", "qualifier", "限定中华人民共和国的制度属性为根本地位。", .ordinary (.fundamentalRole prcFundamentalSystemAttribute.role)⟩,
