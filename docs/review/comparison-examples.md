@@ -14,8 +14,10 @@ Public evidence examples for testing the existing review interface, not review p
 Show the pinned passage and plain-language reading by default. Keep statutory words and raw identifiers side by side, e.g. **批准 ↔ `.approve`**. Users can expand exact pinned Lean source without changing the review point or its opinion. The pilot samples a finite set of model shapes, not every possible Lean type. Unknown, not applicable, and false remain distinct. Text alignment, fragmentation, model behavior and legal review have separate statuses; injected mutations are not production defects.
 
 ```sh
-python scripts/export_review_comparison_examples.py -o build/review-comparison-examples.json
+python scripts/export_review_comparison_examples.py -o build/review-comparison-examples.json --html build/review-comparison-preview.html
 ```
+
+直接打开导出的 HTML 可试用默认白话视图和逐卡展开 Lean 源码。无登录、无网络依赖（除非点击来源链接）、不暂存或提交意见。Open the exported HTML to try the default view and expand the Lean source for each card; the preview neither stores nor transmits opinions.
 
 固定输入是 [人工编写的试读说明](comparison-examples.json)。输出带实际原文、模型源码、源码标识，以及第111条第二款的真实抽取记录、按解码规则切分和生成覆盖区间。文件用于前端试读，不能直接交给 T01 校验。若本地是浅检出，需先取得样例指定提交；脚本不会自行联网。
 

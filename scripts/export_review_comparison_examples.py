@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from html import escape
 import json
 from pathlib import Path
 import re
@@ -158,15 +159,68 @@ def build(seed: dict, read=read_at) -> dict:
     }
 
 
+
+def render_html(packet: dict) -> str:
+    """Read-only local preview; no external resources or executable scripts."""
+    lang = 'zh-CN'
+    chunks = [
+        f'<!doctype html><html lang="{lang}"><meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width,initial-scale=1">',
+        '<title>法学复核对照样例</title>',
+        '<style>body{font:1rem/1.55 system-ui;max-width:64rem;margin:1.5rem auto;padding:0 1rem}'
+        'article,aside{border:1px solid #888;border-radius:.5rem;padding:1rem;margin:1rem 0}'
+        'h2{font-size:1.2rem}h3{font-size:1rem;margin-bottom:.2rem}'
+        'pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:.5rem;background:#eee;color:#222}'
+        'summary{cursor:pointer}.compare{display:grid;gap:.75rem;grid-template-columns:repeat(2,minmax(0,1fr))}'
+        '@media(max-width:36rem){.compare{grid-template-columns:1fr}}'
+        'code{overflow-wrap:anywhere}a:focus-visible,summary:focus-visible{outline:3px solid}</style>',
+        '<main><h1>法学复核对照样例</h1>',
+        f'<p>固定语料版 {escape(packet["edition"])}。未关联题包、未经人工审定。</p>',
+    ]
+    for number, card in enumerate(packet["cards"], 1):
+        original, plain, tech = card["original"], card["plain"], card["technical"]
+        text, start, end = original["text"], original["start"], original["end"]
+        cite = escape(original["url"], quote=True)
+        link = escape(tech["sourceUrl"], quote=True)
+        tokens = " ".join(f'<code>{escape(token)}</code>' for token in plain["verbatimModelIdentifiers"])
+        highlighted = escape(text[:start]) + '<mark>' + escape(text[start:end]) + '</mark>' + escape(text[end:])
+        chunks.append(
+            f'<article><h2>{number}. 第 {card["article"]} 条 · {escape(card["paragraph"])}</h2>'
+            f'<div class="compare"><section><h3>原文</h3><p>{highlighted}</p>'
+            f'<a href="{cite}">固定版原文</a></section>'
+            f'<section><h3>模型表达</h3><p>{escape(plain["modelReading"])}</p></section></div>'
+            f'<p><strong>待核：</strong>{escape(plain["reviewQuestion"])}</p>'
+            f'<p>源码原标识：{tokens}</p><details><summary>切换查看 Lean 源码</summary>'
+            f'<p><a href="{link}">固定提交与行号</a></p>'
+            f'<pre><code>{escape(tech["source"])}</code></pre></details></article>'
+        )
+    evidence = packet["article111Paragraph2"]
+    coverage, segmentation = evidence["coverage"], evidence["segmentation"]
+    cooked = " ｜ ".join(escape(s["text"]) for s in segmentation["segments"])
+    gaps = "、".join(f'{g["offset"]}: {escape(repr(g["text"]))}' for g in coverage["unmappedCharacters"])
+    chunks.append(
+        '<aside><h2>第111条第二款：抽取切分和文字覆盖</h2>'
+        f'<p>Norm 字段按既有解码边界切分：{cooked}</p>'
+        f'<p>原文字符覆盖：{coverage["covered"]}/{coverage["denominator"]}。不是法律语义覆盖。</p>'
+        f'<p>未计入字符（零起点）：{gaps}</p></aside></main></html>'
+    )
+    return "\n".join(chunks) + "\n"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("-o", "--output", type=Path, required=True)
+    parser.add_argument("--html", type=Path, help="Also render a read-only local preview")
     args = parser.parse_args()
     packet = build(json.loads(SEED.read_text(encoding="utf-8")))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="utf-8", newline="\n") as output:
         json.dump(packet, output, ensure_ascii=False, indent=2)
         output.write("\n")
+    if args.html is not None:
+        args.html.parent.mkdir(parents=True, exist_ok=True)
+        with args.html.open("w", encoding="utf-8", newline="\n") as output:
+            output.write(render_html(packet))
 
 
 if __name__ == "__main__":

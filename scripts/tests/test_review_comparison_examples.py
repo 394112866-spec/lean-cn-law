@@ -34,6 +34,29 @@ class ReviewComparisonExamplesTests(unittest.TestCase):
             with self.subTest(spans=spans), self.assertRaises(ValueError):
                 source_coverage({"spans": spans, "unmappedClauses": []}, "原始文本")
 
+    def test_preview_is_plain_first_and_escapes_source(self):
+        from export_review_comparison_examples import render_html
+
+        cards = [{
+            "article": 116, "paragraph": "1",
+            "original": {"text": "批准", "start": 0, "end": 2, "url": "https://example.test"},
+            "plain": {"modelReading": "批准不是备案", "reviewQuestion": "有没有替换原词？",
+                      "verbatimModelIdentifiers": [".approve"]},
+            "technical": {"source": 'def x := "<script>"', "sourceUrl": "https://example.test"},
+        }]
+        page = render_html({
+            "edition": "2018-03-11", "cards": cards,
+            "article111Paragraph2": {"coverage": {"covered": 1, "denominator": 2, "unmappedCharacters": []},
+                                     "segmentation": {"segments": [{"text": "等"}]}},
+        })
+        self.assertIn("<mark>批准</mark>", page)
+        self.assertLess(page.index("<code>.approve</code>"), page.index("<details>"))
+        self.assertIn("&lt;script&gt;", page)
+        self.assertNotIn("<script>", page)
+        self.assertNotIn("<details open", page)
+        self.assertIn("不是法律语义覆盖", page)
+
+
 
 if __name__ == "__main__":
     unittest.main()
