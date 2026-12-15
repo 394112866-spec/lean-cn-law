@@ -55,15 +55,14 @@ class CodeownersPolicyTests(unittest.TestCase):
             expected_crazywoola_routes,
         )
         rules = dict(self.rules)
+        expected_actions_owners = set(rules["/.github/"]) | {"@Acfufu", "@laazy"}
         for route in ("/.github/workflows/", "/.github/actions/"):
             self.assertGreater(patterns.index(route), patterns.index("/.github/"))
-            self.assertTrue(
-                set(rules["/.github/"]).issubset(set(rules[route])),
-                f"{route} must preserve all /.github/ governance reviewers",
+            self.assertEqual(
+                set(rules[route]),
+                expected_actions_owners,
+                f"{route} must keep /.github/ governance reviewers plus co-technical leads only",
             )
-            self.assertIn("@crazywoola", rules[route])
-            self.assertIn("@Acfufu", rules[route])
-            self.assertIn("@laazy", rules[route])
 
     def test_owner_yinkaiyu_only_on_governance_paths(self) -> None:
         expected = {
@@ -78,6 +77,20 @@ class CodeownersPolicyTests(unittest.TestCase):
             "/.github/actions/",
         }
         actual = {pattern for pattern, owners in self.rules if "@YinkaiYu" in owners}
+        self.assertEqual(actual, expected)
+
+    def test_taohuang_only_on_six_governance_paths(self) -> None:
+        expected = {
+            "/AGENTS.md",
+            "/GOVERNANCE.md",
+            "/LICENSE",
+            "/docs/decisions.md",
+            "/docs/ROADMAP.md",
+            "/docs/en/ROADMAP.md",
+        }
+        actual = {
+            pattern for pattern, owners in self.rules if "@taohuang1998th-droid" in owners
+        }
         self.assertEqual(actual, expected)
 
     def test_constitutional_docs_override_general_docs_rule(self) -> None:

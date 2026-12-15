@@ -5,7 +5,8 @@
 # - CODEOWNERS is a soft review-routing list (`require_code_owner_review` is disabled on main),
 #   not an attribution roster (see README.md / site/assets/contributors.json for equal credits).
 # - No global `*` wildcard owner rule (prevents review-email floods on routine PRs).
-# - Repository Founder (@YinkaiYu) is pinged only for constitutional and governance files below.
+# - @YinkaiYu is pinged only for constitutional and governance files below;
+#   @taohuang1998th-droid is pinged only for the six governance files below.
 # - Community & technical coordinators and domain maintainers can opt in, rotate, or trim
 #   their routes anytime via PR or GitHub Discussions:
 #   https://github.com/lean-cn-law/lean-cn-law/discussions
