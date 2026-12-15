@@ -1,287 +1,225 @@
 #!/usr/bin/env python3
-"""Export a pinned, unlinked set of review evidence for workbench prototyping."""
+"""Generate legal-model review evidence from compiled attributes and actual checks."""
 from __future__ import annotations
 
 import argparse
+from collections import defaultdict
+from hashlib import sha256
 from html import escape
 import json
 from pathlib import Path
 import re
 import subprocess
+import sys
+import tempfile
+
+from generation.build_norm_verify import conclusions_fresh
+from parsers import ArticleId, article_parts, parse_single_markdown
+from sync_registry import discover_cnlaw_modules
 
 ROOT = Path(__file__).resolve().parents[1]
-SEED = ROOT / "docs/review/comparison-examples.json"
-CORPUS = "corpus/constitution-history/edition-2018.txt"
-NORM = "CnLawNational/N/Constitution/S001/Part002.lean"
-COVERAGE = "CnLaw/Generated/Constitution/NormVerify.lean"
-SEMANTICS = "CnLaw/Semantics/Constitution/"
-UPSTREAM = "https://github.com/lean-cn-law/lean-cn-law/blob/"
+BUILD = ROOT / "build"
+REPORT = ROOT / "reports/norm_verify_article_conclusions.json"
+PREFIX = "REVIEW EVIDENCE "
+PRINTED_HEADING = re.compile(r"^第[一二三四五六七八九十百零〇0-9]+[编章节]\s+\S")
+LOCATION = ("law", "edition", "article", "suffix")
+SCHEMA = "norm-semantics-review-evidence/2"
 
 
-def read_at(commit: str, path: str) -> str:
-    return subprocess.check_output(
-        ["git", "show", f"{commit}:{path}"], cwd=ROOT,
-    ).decode("utf-8")
+def dump(value: dict) -> str:
+    return json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 
 
-def url(commit: str, path: str, start: int, end: int | None = None) -> str:
-    return f"{UPSTREAM}{commit}/{path}#L{start}" + (f"-L{end}" if end is not None else "")
+def compiled_models(modules: list[str]) -> list[dict]:
+    if not modules:
+        raise ValueError("No Semantics modules selected")
+    for module in modules:
+        if not re.fullmatch(r"CnLaw\.Semantics(?:\.[A-Za-z_][A-Za-z_0-9]*)+", module):
+            raise ValueError(f"Invalid module name: {module}")
+    subprocess.run(["lake", "build", "+CnLawNormVerify.ReviewExport", *("+" + m for m in modules)],
+                   cwd=ROOT, check=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        driver = Path(tmp) / "ReviewEvidence.lean"
+        driver.write_text("import CnLawNormVerify.ReviewExport\n" +
+                          "".join(f"import {module}\n" for module in modules) +
+                          "#eval exportReviewEvidence\n", encoding="utf-8")
+        result = subprocess.run(["lake", "env", "lean", str(driver)], cwd=ROOT, capture_output=True)
+        output = result.stdout.decode("utf-8")
+        if result.returncode:
+            raise RuntimeError(output + result.stderr.decode("utf-8", errors="replace"))
+    rows = [json.loads(line[len(PREFIX):]) for line in output.splitlines() if line.startswith(PREFIX)]
+    if not rows:
+        raise ValueError("Compiled discovery produced no review evidence")
+    return sorted(rows, key=lambda r: (r["module"], r["declaration"], r["kind"]))
 
 
-def segment_what(what: str) -> list[dict]:
-    # This pilot is pinned to one known projection, not a general tokenizer.
-    prefix = "设人民调解、治安保卫、公共卫生等委员会"
-    if not what.startswith(prefix + "，"):
-        raise ValueError("Art. 111(2) extraction changed: recheck segmentation")
-    tokens = ["设", "人民调解", "、", "治安保卫", "、", "公共卫生", "等", "委员会"]
-    suffix = what[len(prefix):].split("，")
-    for clause in suffix[1:]:
-        tokens.extend(("，", clause))
-    at = 0
-    result = []
-    for text in tokens:
-        end = at + len(text)
-        role = "open-marker" if text == "等" else (
-            "separator" if text in {"、", "，"} else "text"
-        )
-        result.append({"start": at, "end": end, "text": text, "role": role})
-        at = end
-    if "".join(span["text"] for span in result) != what:
-        raise ValueError("Segmentation dropped or introduced characters")
-    return result
+def heading_intrusions(root: Path) -> list[dict]:
+    """Audit the unchanged independently pinned article parser input/output."""
+    corpus = root / "corpus"
+    rows = []
+    for manifest in sorted(corpus.rglob("sources.json")):
+        sources = json.loads(manifest.read_text(encoding="utf-8"))
+        if not isinstance(sources, list):
+            continue
+        for source in sources:
+            if not isinstance(source, dict) or source.get("kind") != "consolidated_edition":
+                continue
+            if not all(source.get(k) for k in ("law_id", "edition", "file", "body_sha256")):
+                continue
+            path = (manifest.parent / source["file"]).resolve()
+            if not path.is_relative_to(corpus.resolve()):
+                raise ValueError(f"Source outside corpus: {path}")
+            raw = path.read_bytes()
+            if sha256(raw).hexdigest() != source["body_sha256"]:
+                raise ValueError(f"Independent source digest mismatch: {path}")
+            file = path.relative_to(root).as_posix()
+            for article in parse_single_markdown(source["law_id"], path, file, source_bytes=raw):
+                number = article.article_no
+                article_id, suffix = ((str(number), 0) if isinstance(number, ArticleId) and number.dot
+                                      else article_parts(number))
+                for paragraph in article.paragraphs:
+                    if PRINTED_HEADING.match(paragraph.text.strip()):
+                        rows.append({
+                            "kind": "source.heading-in-article-body", "layer": "source-parser",
+                            "status": "observed", "law": source["law_id"], "edition": source["edition"],
+                            "article": article_id, "suffix": suffix, "paragraph": str(paragraph.para_no),
+                            "file": file, "line": paragraph.line_no, "heading": paragraph.text,
+                            "sourceSha256": source["body_sha256"],
+                            "question": "原文独立章节标题是否被解析成上一条的正文？",
+                        })
+    return rows
 
 
-def source_coverage(row: dict, quote: str) -> dict:
-    seen: set[int] = set()
-    spans = []
-    for start, end in row["spans"]:
-        if not 0 <= start < end <= len(quote) or seen.intersection(range(start, end)):
-            raise ValueError("Invalid or overlapping coverage spans")
-        seen.update(range(start, end))
-        spans.append({"start": start, "end": end, "text": quote[start:end]})
-    gaps = [
-        {"offset": offset, "text": char}
-        for offset, char in enumerate(quote) if offset not in seen
-    ]
-    return {
-        "unit": "Unicode code point", "covered": len(seen), "denominator": len(quote),
-        "spans": spans, "unmappedCharacters": gaps, "unmappedClauses": row["unmappedClauses"],
-        "legalReview": "not-reviewed",
-    }
-
-
-
-def export_readings(commit: str, mapped: int, total: int) -> dict:
-    """Evaluate compiled Semantics rather than parsing declarations as text."""
-    # The pilot deliberately rejects mixed source versions, even for unrelated
-    # Semantics edits, rather than treating the checkout as the evidence pin.
-    subprocess.run(["git", "diff", "--quiet", commit, "--", "CnLaw"], cwd=ROOT, check=True)
-    payload = subprocess.check_output(
-        ["lake", "env", "lean", "--run", "scripts/ExportReviewComparisonReadings.lean", commit, str(mapped), str(total)],
-        cwd=ROOT,
+def compile_findings(report: dict, readings: list[dict]) -> list[dict]:
+    findings = []
+    fields = (
+        ("normExtractionReview", "norm.record-diagnostic", "norm-review"),
+        ("definiteOmissions", "semantics.definite-omission", "semantics"),
+        ("uncheckedRecords", "coverage.unchecked-norm-record", "coverage"),
+        ("unmappedSourceSpans", "coverage.unmapped-source", "coverage"),
+        ("ambiguousSourceSpans", "alignment.ambiguous-source", "alignment"),
+        ("unverifiedSourceSpans", "coverage.unverified-span", "coverage"),
+        ("deferredOmissions", "review.approved-deferral", "review"),
     )
-    return json.loads(payload.decode("utf-8"))
+    for row in report["articles"]:
+        location = {k: row[k] for k in LOCATION}
+        for field, kind, layer in fields:
+            for evidence in row.get(field) or []:
+                findings.append({"kind": kind, "layer": layer, "location": location,
+                                 "reportField": field, "evidence": evidence, "status": row["status"]})
+        if row.get("unresolvedMappingLocation"):
+            findings.append({"kind": "alignment.unresolved-mapping", "layer": "alignment",
+                             "location": location, "status": "pending"})
+        if row["status"] not in {"complete", "partial"} or not row.get("readableRecords"):
+            findings.append({"kind": "coverage.evidence-not-established", "layer": "coverage",
+                             "location": location, "status": row["status"],
+                             "readableRecords": row.get("readableRecords", False)})
+    seen = {tuple(row[k] for k in LOCATION) for row in report["articles"]}
+    for model in readings:
+        p = model["source"]
+        if p["registration"] != "registered" or tuple(p[k] for k in LOCATION) not in seen:
+            findings.append({"kind": "alignment.model-without-coverage-row", "layer": "alignment",
+                             "location": p, "declaration": model["declaration"], "status": "pending"})
+    return findings
 
 
-def select_exported_question(card_id: str, reading: dict | None, comparison: dict) -> str:
-    # This helper chooses existing exported data, never composes questions.
-    if card_id == "norm-segments":
-        return comparison["segmentation"]["question"]
-    if card_id == "source-coverage":
-        return comparison["coverage"]["question"]
-    if reading is None:
-        raise ValueError(f"No compiled review target for {card_id}")
-    return reading["reviewQuestion"]
-
-
-def check_reading(card: dict, reading: dict, seed: dict, source_line: str) -> None:
-    p = reading["source"]["provision"]
-    if (p["instrument"], p["edition"], p["article"], p["paragraph"]) != (
-        seed["instrument"], seed["edition"], card["article"], card["paragraph"],
-    ):
-        raise ValueError(f"Compiled source location mismatch: {card['id']}")
-    if (not reading["conclusion"].strip() or reading["revision"] != seed["source_commit"]
-            or reading["source"]["quotation"] not in source_line):
-        raise ValueError(f"Missing or unpinned Reading: {card['id']}")
-
-
-def build(seed: dict, read=read_at, readings_from=export_readings) -> dict:
-    commit = seed["source_commit"]
-    if not re.fullmatch(r"[0-9a-f]{40}", commit):
-        raise ValueError("Expected a pinned commit")
-    source = read(commit, CORPUS).splitlines()
-    norm_lines = read(commit, NORM).splitlines()
-    norm_index, norm_line = next(
-        (i, line) for i, line in enumerate(norm_lines, 1) if line.startswith("def i_237 : Item")
-    )
-    if 's_111, "2", some 1' not in norm_line or '[⟨.duty,' not in norm_line:
-        raise ValueError("Unexpected Norm location or kind")
-    strings = [json.loads(s) for s in re.findall(r'"(?:[^"\\]|\\.)*"', norm_line)]
-    part, who, what, when, amount, scope, quote = strings
-    if part != "2" or quote != source[341]:
-        raise ValueError("Norm quotation does not match pinned original paragraph")
-    mapping_lines = read(commit, COVERAGE).splitlines()
-    marker = "-- @norm-verify-text-mapping "
-    key = [seed["instrument"], seed["edition"], 111, 0, "2", quote]
-    rows = [
-        (i, row) for i, line in enumerate(mapping_lines, 1) if line.startswith(marker)
-        if (row := json.loads(line[len(marker):]))["key"] == key
-    ]
-    (mapping_index, mapping), = rows
-    coverage = source_coverage(mapping, quote)
-    formal = readings_from(commit, coverage["covered"], coverage["denominator"])
-    comparison = {
-        "baseline": {
-            "kind": "duty", "who": who, "what": what, "when": when, "amount": amount,
-            "scope": scope, "quote": quote, "sourceUrl": url(commit, NORM, norm_index),
-        },
-        "segmentation": {
-            "basis": "existing clause and enumeration decoder, not NLP output",
-            "field": "what", "unit": "Unicode code point", "segments": segment_what(what),
-            "question": formal["segmentationQuestion"],
-        },
-        "coverage": {
-            **coverage, "sourceUrl": url(commit, COVERAGE, mapping_index),
-            "question": formal["coverageQuestion"],
-        },
-    }
-    norm_evidence = {}
-    for (article, paragraph), name in {(96, "2"): "i_209", (111, "2"): "i_237", (116, "1"): "i_243",
-                                        (60, "2"): "i_131", (74, "1"): "i_158", (64, "1"): "i_136", (64, "2"): "i_137"}.items():
-        (lineno, line), = ((i, line) for i, line in enumerate(norm_lines, 1)
-                          if line.startswith(f"def {name} : Item") and f"s_{article}," in line)
-        norm_evidence[article, paragraph] = {"raw": line, "sourceUrl": url(commit, NORM, lineno)}
-
-    cards = []
-    ids = set()
-    for card in seed["cards"]:
-        if set(card) != {"id", "shapes", "article", "paragraph", "source_line", "highlight",
-                         "module", "start", "end", "identifiers", "status"}:
-            raise ValueError("Card registry must not supply model readings or review questions")
-        if card["id"] in ids:
-            raise ValueError(f"Duplicate card: {card['id']}")
-        ids.add(card["id"])
-        file = SEMANTICS + card["module"] + ".lean"
-        lines = read(commit, file).splitlines()
-        start, end = card["start"], card["end"]
-        if not 0 < start <= end <= len(lines):
-            raise ValueError(f"Invalid source range for {card['id']}")
-        excerpt = "\n".join(lines[start - 1:end])
-        original = source[card["source_line"] - 1]
-        if original.count(card["highlight"]) != 1:
-            raise ValueError(f"Missing or ambiguous text anchor for {card['id']}")
-        if not all(identifier in excerpt for identifier in card["identifiers"]):
-            raise ValueError(f"Missing Lean identifier for {card['id']}")
-        point = formal["points"].get(card["id"])
-        compiled = point["reading"] if point else None
-        if compiled is not None:
-            check_reading(card, compiled, seed, original)
-        statement = compiled["conclusion"] if compiled else ""
-        question = select_exported_question(card["id"], point, comparison)
-        begin = original.index(card["highlight"])
-        cards.append({
-            "exampleId": card["id"], "association": "unlinked",
-            "article": card["article"], "paragraph": card["paragraph"],
-            "original": {
-                "text": original, "start": begin, "end": begin + len(card["highlight"]),
-                "url": url(commit, CORPUS, card["source_line"]),
-            },
-            "plain": {
-                "modelReading": statement, "reviewQuestion": question,
-                "scopeNote": compiled["scopeNote"] if compiled else None,
-                "evidenceLevel": card["status"], "reviewStatus": "not-reviewed",
-                # Deliberately visible even when the entire source panel is collapsed.
-                "verbatimModelIdentifiers": card["identifiers"],
-            },
-            "technical": {
-                "shapes": card["shapes"], "language": "lean", "reading": compiled,
-                "mapping": point["mapping"] if point else [],
-                "norm": norm_evidence.get((card["article"], card["paragraph"])),
-                "source": excerpt, "sourceUrl": url(commit, file, start, end),
-                "startLine": start, "endLine": end,
-            },
-        })
-    return {
-        "kind": seed["kind"], "sourceCommit": commit, "edition": seed["edition"],
-        "instrument": seed["instrument"], "defaultView": seed["display_default"],
-        "availableViews": ["plain", "lean"], "cards": cards,
-        "article111Paragraph2": comparison,
-    }
-
+def build(modules: list[str], report: dict | None, *, root: Path = ROOT, models_from=compiled_models) -> dict:
+    if report is not None and (report.get("schema") != 1 or report.get("selection") != "discovered"
+                               or not isinstance(report.get("articles"), list)):
+        raise ValueError("Expected a complete discovered NormVerify conclusions artifact")
+    rows = models_from(modules)
+    readings = [r for r in rows if r["kind"] == "reading"]
+    mappings = defaultdict(list)
+    for m in rows:
+        if m["kind"] == "enumerationMapping":
+            mappings[m["target"]].append(m)
+    for r in readings:
+        r["mappings"] = mappings[r["declaration"]]
+        r["association"] = "unlinked"
+    conclusions = compile_findings(report, readings) if report else []
+    return {"schema": SCHEMA, "generatedBy": Path(__file__).name, "modules": modules,
+            "conclusionsStatus": "verified-artifact" if report else "not-loaded",
+            "conclusionsFingerprint": report["inputFingerprint"] if report else None,
+            "conclusionsRevision": report["revision"] if report else None,
+            "readings": readings, "findings": heading_intrusions(root) + conclusions,
+            "coveragePolicy": "Existing detectors only; pending evidence and candidate findings are not confirmed errors."}
 
 
 def render_html(packet: dict) -> str:
-    """Read-only local preview; no external resources or executable scripts."""
-    lang = 'zh-CN'
-    chunks = [
-        f'<!doctype html><html lang="{lang}"><meta charset="utf-8">',
-        '<meta name="viewport" content="width=device-width,initial-scale=1">',
-        '<title>法学复核对照样例</title>',
-        '<style>body{font:1rem/1.55 system-ui;max-width:64rem;margin:1.5rem auto;padding:0 1rem}'
-        'article,aside{border:1px solid #888;border-radius:.5rem;padding:1rem;margin:1rem 0}'
-        'h2{font-size:1.2rem}h3{font-size:1rem;margin-bottom:.2rem}'
-        'pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:.5rem;background:#eee;color:#222}'
-        'summary{cursor:pointer}.compare{display:grid;gap:.75rem;grid-template-columns:repeat(2,minmax(0,1fr))}'
-        '@media(max-width:36rem){.compare{grid-template-columns:1fr}}'
-        'code{overflow-wrap:anywhere}a:focus-visible,summary:focus-visible{outline:3px solid}</style>',
-        '<main><h1>法学复核对照样例</h1>',
-        f'<p>固定语料版 {escape(packet["edition"])}。未关联题包、未经人工审定。</p>',
-    ]
-    for number, card in enumerate(packet["cards"], 1):
-        original, plain, tech = card["original"], card["plain"], card["technical"]
-        text, start, end = original["text"], original["start"], original["end"]
-        cite = escape(original["url"], quote=True)
-        link = escape(tech["sourceUrl"], quote=True)
-        tokens = " ".join(f'<code>{escape(token)}</code>' for token in plain["verbatimModelIdentifiers"])
-        highlighted = escape(text[:start]) + '<mark>' + escape(text[start:end]) + '</mark>' + escape(text[end:])
-        mapping = "".join(
-            '<li>' + escape(row["text"]) + ' → ' +
-            " ".join(f'<code>{escape(value)}</code>' for value in row["values"]) + '</li>'
-            for row in tech.get("mapping", [])
-        )
-        norm = tech.get("norm")
-        norm_panel = (f'<details><summary>固定 Norm 记录</summary><a href="{escape(norm["sourceUrl"], quote=True)}">'
-                      f'查看来源</a><pre>{escape(norm["raw"])}</pre></details>') if norm else ""
-        chunks.append(
-            f'<article><h2>{number}. 第 {card["article"]} 条 · {escape(card["paragraph"])}</h2>'
-            f'<div class="compare"><section><h3>原文</h3><p>{highlighted}</p>'
-            f'<a href="{cite}">固定版原文</a></section>'
-            f'<section><h3>Semantics 读法</h3><p>{escape(plain["modelReading"] or "无对应 Reading")}</p>'
-            f'<p>{escape(plain.get("scopeNote") or "")}</p></section></div>'
-            f'<p><strong>待核：</strong>{escape(plain["reviewQuestion"])}</p>'
-            f'<p>源码原标识：{tokens}</p>'
-            + (f'<ul>{mapping}</ul>' if mapping else "") + norm_panel +
-            f'<details><summary>切换查看 Lean 源码</summary>'
-            f'<p><a href="{link}">固定提交与行号</a></p>'
-            f'<pre><code>{escape(tech["source"])}</code></pre></details></article>'
-        )
-    evidence = packet["article111Paragraph2"]
-    coverage, segmentation = evidence["coverage"], evidence["segmentation"]
-    cooked = " ｜ ".join(escape(s["text"]) for s in segmentation["segments"])
-    gaps = "、".join(f'{g["offset"]}: {escape(repr(g["text"]))}' for g in coverage["unmappedCharacters"])
-    chunks.append(
-        '<aside><h2>第111条第二款：抽取切分和文字覆盖</h2>'
-        f'<p>Norm 字段按既有解码边界切分：{cooked}</p>'
-        f'<p>原文字符覆盖：{coverage["covered"]}/{coverage["denominator"]}。不是法律语义覆盖。</p>'
-        f'<p>未计入字符（零起点）：{gaps}</p></aside></main></html>'
-    )
-    return "\n".join(chunks) + "\n"
+    out = ['<!doctype html><html lang="zh-CN"><meta charset="utf-8">',
+           '<meta name="viewport" content="width=device-width,initial-scale=1">',
+           '<title>法律形式化复核</title>',
+           '<style>body{max-width:65rem;margin:1rem auto;padding:0 1rem;font:1rem/1.55 system-ui}'
+           'article{border-top:1px solid #888;padding:1rem 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>',
+           '<main><h1>法律形式化复核</h1><p>待核和发现不等于已审。此页不保存或提交意见。</p>',
+           f'<h2>机器发现（{len(packet["findings"])}）</h2>']
+    for f in packet["findings"]:
+        location = f.get("location", f)
+        tag = " / ".join(str(location.get(k, "")) for k in LOCATION)
+        out.append(f'<article><h3>{escape(f["kind"])}：{escape(tag)}</h3>'
+                   f'<p>{escape(str(f.get("question", f.get("status", ""))))}</p>'
+                   f'<details><summary>查看实际证据</summary><pre>{escape(dump(f))}</pre></details></article>')
+    out.append(f'<h2>实际 Semantics 读法（{len(packet["readings"])}）</h2>')
+    for r in packet["readings"]:
+        source = r["source"]
+        tag = " / ".join(str(source.get(k, "")) for k in LOCATION)
+        out.append(f'<article><h3>{escape(tag)} · {escape(source["paragraph"])}</h3>'
+                   f'<p><b>原文：</b>{escape(source["quotation"])}</p>'
+                   f'<p><b>读法：</b>{escape(r["conclusion"])}</p><p>{escape(r["scopeNote"])}</p>'
+                   f'<p><b>待核：</b>{escape(r["reviewQuestion"])}</p>'
+                   f'<details><summary>Lean 声明、类型与映射</summary>'
+                   f'<pre>{escape(r["declaration"])} : {escape(r["type"])}\n'
+                   f'{escape(r["expectedExpression"])}\n{escape(dump(r["mappings"]))}</pre></details></article>')
+    return "\n".join(out + ["</main></html>"]) + "\n"
+
+
+def output_file(path: Path, data: str, *, check: bool) -> None:
+    target = path.resolve()
+    if not target.is_relative_to(BUILD.resolve()):
+        raise ValueError("Review packets are generated only under the ignored build directory")
+    expected = data.encode("utf-8")
+    if check:
+        if not target.is_file() or target.read_bytes() != expected:
+            raise ValueError(f"Generated artifact differs; regenerate it: {path}")
+    else:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(expected)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("-o", "--output", type=Path, required=True)
-    parser.add_argument("--html", type=Path, help="Also render a read-only local preview")
+    parser.add_argument("-o", "--output", type=Path, default=BUILD / "norm-semantics-review.json")
+    parser.add_argument("--html", type=Path)
+    parser.add_argument("--conclusions", type=Path, help="use a verified generated NormVerify report")
+    parser.add_argument("--source-and-model-only", action="store_true",
+                        help="explicitly omit Norm conclusions from this diagnostic run")
+    parser.add_argument("--module", action="append", help="limit compiled readings for a local smoke check only")
+    parser.add_argument("--check", action="store_true", help="verify generated bytes without writing")
     args = parser.parse_args()
-    packet = build(json.loads(SEED.read_text(encoding="utf-8")))
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("w", encoding="utf-8", newline="\n") as output:
-        json.dump(packet, output, ensure_ascii=False, indent=2)
-        output.write("\n")
-    if args.html is not None:
-        args.html.parent.mkdir(parents=True, exist_ok=True)
-        with args.html.open("w", encoding="utf-8", newline="\n") as output:
-            output.write(render_html(packet))
+    report = args.conclusions or REPORT
+    if args.source_and_model_only and args.conclusions is not None:
+        parser.error("choose explicit source/model-only or a Norm conclusions artifact")
+    if not args.source_and_model_only and not conclusions_fresh(report):
+        if args.conclusions is not None or args.check:
+            parser.error("NormVerify conclusions are stale; regenerate before export")
+        report = BUILD / "review-norm-conclusions.json"
+        if not conclusions_fresh(report):
+            BUILD.mkdir(exist_ok=True)
+            subprocess.run([sys.executable, "scripts/build_norm_verify.py", "--report",
+                            "--conclusions-output", str(report)], cwd=ROOT, check=True)
+        if not conclusions_fresh(report):
+            parser.error("generated NormVerify conclusions are stale")
+    modules = [m for m in discover_cnlaw_modules(ROOT) if m.startswith("CnLaw.Semantics.")]
+    if args.module:
+        if not set(args.module) <= set(modules):
+            parser.error("requested module is absent from the Semantics inventory")
+        modules = args.module
+    data = None if args.source_and_model_only else json.loads(report.read_text(encoding="utf-8"))
+    packet = build(sorted(set(modules)), data)
+    output_file(args.output, dump(packet), check=args.check)
+    if args.html:
+        output_file(args.html, render_html(packet), check=args.check)
+    print(f'{len(packet["readings"])} compiled readings, {len(packet["findings"])} reported findings/states')
 
 
 if __name__ == "__main__":

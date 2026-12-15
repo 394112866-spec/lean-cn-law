@@ -1,0 +1,52 @@
+import CnLawNormVerify.Discovery
+
+/-! Read exclusively from the same compiled attributes used by NormVerify.
+    This module does not import any particular law or construct a new Reading. -/
+open Lean CnLaw CnLaw.LawSource CnLaw.LegalModel CnLaw.Interpretation
+
+private def sourceJson (s : SourceText) : Json :=
+  let p := s.provision
+  let (registration, law) := match p.law with
+    | .registered id => ("registered", id)
+    | .pending key _ => ("pending", key)
+  Json.mkObj [("registration", toJson registration), ("law", toJson law),
+    ("edition", toJson p.edition), ("article", articleJson p.article),
+    ("suffix", articleSuffixJson p.article), ("paragraph", toJson p.paragraph),
+    ("quotation", toJson s.quotation)]
+
+private unsafe def exportReading (value : Expr) (module : Name) (decl : Name)
+    (modelType : Expr) : MetaM Json := do
+  let term ← Meta.mkAppM ``LegalModel.reading #[value]
+  let reading ← Meta.evalExpr (Reading SourceText) (← Meta.inferType term) term
+  let typeDoc ← Meta.ppExpr modelType
+  let expected ← Meta.mkAppM ``LegalModel.expected #[value]
+  let expectedDoc ← Meta.ppExpr (← Meta.whnf expected)
+  let question := s!"固定版原文是否支持现有读法「{reading.conclusion}」？请核对判断范围及适用条件。"
+  return Json.mkObj [
+    ("kind", toJson ("reading" : String)), ("module", toJson module.toString),
+    ("declaration", toJson decl.toString), ("source", sourceJson reading.source),
+    ("conclusion", toJson reading.conclusion), ("scopeNote", toJson reading.scopeNote),
+    ("supporting", toJson (reading.supporting.map (fun basis => sourceJson basis.source))),
+    ("type", toJson typeDoc.pretty), ("expectedExpression", toJson expectedDoc.pretty),
+    ("reviewQuestion", toJson question)]
+
+/-- Discover all marked direct readings and text mappings in the imported
+    environment. The caller obtains its import inventory from the registry. -/
+unsafe def exportReviewEvidence : MetaM Unit := do
+  let env ← getEnv
+  for i in [:env.header.moduleNames.size] do
+    let module := env.header.moduleNames[i]!
+    for decl in modelTag.ext.getModuleEntries env i do
+      let ty ← Meta.whnf (← getConstInfo decl).type
+      if ty.isAppOf ``LegalModel then
+        let row ← exportReading (mkConst decl) module decl ty.getAppArgs[0]!
+        IO.println ("REVIEW EVIDENCE " ++ row.compress)
+      else if ty.isAppOf ``LegalModel.EnumerationMapping then
+        let target := ty.getAppArgs.back?.bind Expr.constName?
+        if let some name := target then
+          let termsExpr ← Meta.mkAppM ``LegalModel.EnumerationMapping.terms #[mkConst decl]
+          let terms ← Meta.evalExpr (List String) (← Meta.inferType termsExpr) termsExpr
+          let row := Json.mkObj [("kind",toJson ("enumerationMapping" : String)),
+            ("module",toJson module.toString),("declaration",toJson decl.toString),
+            ("target",toJson name.toString),("terms",toJson terms)]
+          IO.println ("REVIEW EVIDENCE " ++ row.compress)

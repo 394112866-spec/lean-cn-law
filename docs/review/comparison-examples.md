@@ -1,33 +1,22 @@
-# 对形式化本身的法学复核 / Legal review of the formalization
+# 法律形式化复核数据导出 / Review evidence export
 
-关联 [#1966](https://github.com/lean-cn-law/lean-cn-law/issues/1966) 和 [#2148](https://github.com/lean-cn-law/lean-cn-law/pull/2148/files)。
+默认从仓库登记的全部普通 `Semantics` 模块发现**编译后的标记声明**。没有硬编码法条、模块名单、人工编写的 `Reading` 或题包清单。本工具组合三类现有证据：
 
-这里要核对的是**既有模型是否忠实表达现行版或指定历史版的条文**，不是认定法律本身有漏洞。Lean 可以验证模型内的推导；法律复核另问模型的主体、前提、范围和结论是否有法源支持。以下材料均来自没有人为改写的原文、Semantics 模型及已有抽取。它们是待核问题，不是错误结论、人工表决或已分配的 T01 题包。
+| 证据 | 来源 | 如何展示 |
+| --- | --- | --- |
+| 解释、法源、模型类型与结果表达式 | `CnLawNormVerify/ReviewExport.lean` 从真实 Lean 环境读取 | 原文与实际读法并列，技术表达可展开，不引入新的解释 |
+| 结构化映射、漏映射与 Norm 对照 | 枚举声明与现有 NormVerify 生成结论 | 按检测类型分组；无法定位和缺证是待核，不能标成错误 |
+| 原始正文边界 | 版本、摘要核对后的原文与现有条文解析器 | 标出裸章/节标题是否被误收进上一条，**不冒充存档 Norm 已被污染** |
 
-This pilot asks whether existing models faithfully capture their version-bound sources, not whether the legislation itself is defective. It uses unmodified source text, Semantics and existing Norm records. The cards are questions for review, not confirmed errors, opinions or assigned T01 packets.
-
-| 复核类型 / Dimension | 真实条文与需要区分的语义 / Source and review question |
-| --- | --- |
-| 枚举范围扩大或缩小 / Enumeration scope | 第96条的「县级以上」在映射里分为县级与县级以上；第111条的明列项及「等」是否保留开放范围？ |
-| 主体、角色、动作 / Subject, role, action | 第57条的最高机关与常设机关；第116条的批准与备案是否各有正确主体，是否还有未表达的生效条件？ |
-| 条件、例外和未知 / Preconditions, exceptions, unknown | 第74条「非经许可」的方向和会期；第116条批准机关的所属地域及证据缺失时如何处理。 |
-| 比较边界与分母 / Threshold and denominator | 第64条「以上」与「过」对等号的处理不同；是否都以全体代表而非出席者为分母？ |
-| 期限和法源版本 / Duration and edition | 第60条通常选举与紧急情况下的起算、期间是否区分；第93条届期相同是否被扩大为个案起止日相同；第111条历史版与当前结构化对照是否分别保留。 |
-| 抽取和覆盖 / Extraction and coverage | 第74条条件字段和原文的否定方向；第64条第一款真实抽取只结构化提议不等于已经抽出表决门槛；第111条列举标记、切分和固定原文覆盖。 |
-
-## 重现 / Reproduce
+By default the exporter discovers compiled tagged declarations across the registered Semantics inventory. It consumes verified machine conclusions and checks pinned source boundaries. It makes no claim to detect every possible legal-model error.
 
 ```sh
-lake build +CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization +CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.AutonomousLegislation +CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers +CnLaw.Semantics.Constitution.StateInstitutions.CentralMilitaryCommission +CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyProtection +CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers +CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress +CnLaw.Kernel.InterpretationReview
-python scripts/export_review_comparison_examples.py -o build/review-comparison-examples.json --html build/review-comparison-preview.html
+python scripts/export_review_comparison_examples.py --html build/norm-semantics-review.html
+python scripts/export_review_comparison_examples.py --html build/norm-semantics-review.html --check
 ```
 
-[Lean 入口](../../scripts/ExportReviewComparisonReadings.lean)读取实际的 `LegalModel.reading`、法源和枚举映射条目，产生待核题面；[样例选择清单](comparison-examples.json)只提供定位和展示信息，不写读法和问题。没有 Reading 的纯抽取或覆盖卡不补造一个。若本地法源树和固定提交不一致，则拒绝导出。题包未匹配时保持未关联。
+结论报告过期时正常导出会调用现有生成器，不允许用手改 JSON 刷新；JSON 与 HTML 都只写入忽略的 `build/`，`--check` 按字节重算验证。默认模式需要能构建 NormVerify。诊断时可以用 `--module` 选择已有模块，也可以明确指定 `--source-and-model-only`；后者会显示未加载 Norm 结论，不冒称完成跨层检查。覆盖范围由真实检查决定，不把尚未实现的判断当作已检出或已通过。
 
-The Lean entry point produces questions from actual models and their mapping entries; the selection manifest only locates examples. Pure extraction or coverage cards do not acquire an invented Reading. The exporter rejects mixed source revisions and leaves unmatched examples unlinked.
+The JSON is reproducibly generated under the ignored build directory; `--check` compares exact bytes. A source/model-only diagnostic is explicitly marked as omitting Norm conclusions. No packet identifiers, opinions or review approvals are created.
 
-默认并排看原文与模型读法；真实映射行和原标识可见，例如「批准」和 `.approve` 都保留。可单独展开固定版 Lean 与 Norm 来源。第111条的分片可还原真实 `what` 字段，文字覆盖单列未覆盖字符，不冒充法律意义完整。预览只读，不提交意见。
-
-The default view shows the original and model reading side by side, including actual mapping entries and verbatim identifiers. Pinned Lean and Norm sources are expandable. Article 111’s segments reconstruct the actual `what` field; source coverage separately reports unmapped characters and is not legal completeness. The preview never submits opinions.
-
-[完整形式化与 Norm 错误分类 / Full error taxonomy](formalization-error-taxonomy.md)
+[真实宪法对照案例与来源](formalization-error-taxonomy.md) · [跟踪 Issue #2154](https://github.com/lean-cn-law/lean-cn-law/issues/2154)

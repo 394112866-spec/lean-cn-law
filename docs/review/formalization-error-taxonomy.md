@@ -16,6 +16,17 @@ Review the formalization, not the law itself. The tables cite unmodified constit
 | **N4 第109条 · 漏行动与负责对象** | 审计机关依法独立审计，并「对本级人民政府和上一级审计机关负责」。[原文](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2018.txt#L338) | [`i_233`](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLawNational/N/Constitution/S001/Part002.lean#L113)有设立机关及独立审计，后一个 `quote` 含负责关系，却没有对应行动记录。 | **Norm 漏抽负责关系与两个对象**。不能因正文全文保留或独立审计已抽取就算这一关系也被覆盖。 |
 | **N5 第121条 · 漏法源限定** | 使用当地通用语言文字执行职务，须「依照本民族自治地方自治条例的规定」。[原文](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2018.txt#L355) | [`i_249`](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLawNational/N/Constitution/S001/Part002.lean#L129)只把「在执行职务的时候」放进 `cond`，未把自治条例限定带进结构化条件。 | **Norm 漏抽自治条例这一依据**，不能从许可字段直接推出无条件授权。 |
 
+## Norm 之前的正文边界，以及 Norm 内部的漏段、错切
+
+| 条文与类别 | 实际复现 | 怎么归因 |
+| --- | --- | --- |
+| **S1 第94条后 · 下一节标题混入正文** | [固定原文第308–310行](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2018.txt#L308-L310)在第94条和第95条之间有「第五节　地方各级人民代表大会和地方各级人民政府」。用[现有条文解析器](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/scripts/parsers.py#L332-L352)直接读这份原文，标题变成第94条的第2个正文段；第78、92、122条等也复现。 | **正文解析边界错误。** [仓库存档 `i_204`](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLawNational/N/Constitution/S001/Part002.lean#L84)这条 Norm 引句不含标题，不把两个环节混为一谈。 |
+| **N6 第42条第3款 · 原文整句未抽出** | [原文](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2018.txt#L137)开头是「劳动是一切有劳动能力的公民的光荣职责」；[ `i_100`](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLawNational/N/Constitution/S001/Part001.lean#L108)只从第二句开始，后两句也有抽取。 | **漏句。** 同款有记录不等于全款已抽，遗漏在引句与结构化字段都可见。 |
+| **N7 第86条 · 两句和两个主体归入一条 Norm** | [原文](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2018.txt#L269)前一句说国务院实行总理负责制，后一句说各部、各委员会实行部长、主任负责制。[ `i_184`](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLawNational/N/Constitution/S001/Part002.lean#L64)保留两句引文，但只用一条记录，`who` 只填「国务院」。 | **错误合段与主体字段失真。** 字符并没有漏；第二句的主体没有独立结构化。 |
+| **N8 第42条第1款 · 权利和义务共用一个规范类别** | [原文](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2018.txt#L135)同时写劳动的权利和义务。[ `i_98`](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLawNational/N/Constitution/S001/Part001.lean#L106)保留这两个词，但只输出一个 `.right`。 | **语义拆分不足。** 只读规范类别的下游看不到义务；不能说原文关键信息已经完全抽出。 |
+
+这里的「分段」不是把所有印刷换行都当成款：第62、67、89条的编号列项可以是同款下的项目。要核对的是原文的条、款、项及句法关系有没有保留，以及合并一条记录之后是否遗失主体或条件。
+
 ## 真实宪法对照：复核点，不计为已发现的错误
 
 | 条文与检查方向 | 真实模型或 Norm | 该确认什么 |
