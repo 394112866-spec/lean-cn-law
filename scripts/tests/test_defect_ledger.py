@@ -321,6 +321,17 @@ end Two
         self.assertEqual(sum(1 for e in ji_items if e["has_lean_proof"]), 71)
         self.assertEqual(sum(1 for e in ji_items if not e["has_lean_proof"]), 9)
 
+    def test_human_readable_counterexamples_and_channel_labels(self) -> None:
+        for ch_meta in self.ledger["channels"].values():
+            self.assertNotIn("扫雷", ch_meta["zh"])
+        for e in self.items:
+            for field in ("title_zh", "summary_zh", "counterexample_zh"):
+                text = str(e.get(field) or "")
+                self.assertFalse(
+                    '{"' in text or "Z3 边界见证：{" in text,
+                    f"Raw JSON leaked into human-facing {field} for {e['id']}: {text[:120]}",
+                )
+
     def test_channels_6_and_7_fail_closed_on_unverified_theorem(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             sandbox = pathlib.Path(tmp)
