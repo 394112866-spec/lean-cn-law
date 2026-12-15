@@ -361,6 +361,43 @@ def attach_field_provenance(root, data):
                 reading["fieldProvenance"] = {field: {"kind": "ai", "commit": row["commit"]}}
 
 
+def attach_review_validity(root, data):
+    path = root / "docs/review/formalization-validity.json"
+    if not path.is_file():
+        return
+    records = json.loads(path.read_bytes())
+    editions = {(r["law"], r["edition"]): dict(r, scope="edition") for r in records["editions"]}
+    provisions = defaultdict(list)
+    for r in records["provisions"]:
+        provisions[tuple(r[k] for k in LEGAL_ID)].append(dict(r, scope="provision"))
+    registry = root / "scripts/norm_verify_registrations.json"
+    registrations = {r["declaration"]:r for r in json.loads(registry.read_bytes())["sources"]} if registry.is_file() else {}
+    for group in data["groups"]:
+        loc = group["location"]
+        edition = editions.get((loc["law"], loc["edition"]))
+        if not edition:
+            # A stored Norm registration proves only the recorded commencement;
+            # it is not an open-ended or currently-in-force determination.
+            starts = set()
+            for r in group.get("norms", []):
+                norm = r["norm"]
+                reg = registrations.get(norm["snapshot"])
+                if (reg and (reg["law"], reg["edition"], reg["sha256"]) ==
+                        (norm["law"], norm["edition"], norm["fingerprint"]) and reg.get("effective")):
+                    starts.add(int(reg["effective"].replace("-", "")))
+            if len(starts) == 1:
+                edition = dict(scope="commencement", firstDay=next(iter(starts)), endDay=None,
+                               source="scripts/norm_verify_registrations.json")
+        if edition:
+            group["editionValidity"] = edition
+        local = provisions.get(tuple(loc[k] for k in LEGAL_ID), [])
+        whole = [r for r in local if not r["path"]]
+        if len(whole) == 1:
+            group["provisionValidity"] = whole[0]
+        if partial := [r for r in local if r["path"]]:
+            group["provisionValidityDetails"] = partial
+
+
 def render_outputs(root=ROOT, destination=None, snapshot_path=None):
     snapshot = snapshot_path or root / SNAPSHOT
     if not snapshot.is_file():
@@ -369,6 +406,7 @@ def render_outputs(root=ROOT, destination=None, snapshot_path=None):
     if data.get("schema") != SCHEMA:
         raise ValueError("Unexpected formalization review snapshot schema")
     attach_field_provenance(root, data)
+    attach_review_validity(root, data)
     home = destination or root / "site"
     for en in (False, True):
         prefix = "../" if en else ""

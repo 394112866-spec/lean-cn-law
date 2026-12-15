@@ -6,9 +6,28 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from formalization_review import ROOT, SNAPSHOT, anchors_for, attach_field_provenance, canonical, render_outputs, unique_span
+from formalization_review import attach_review_validity
 
 
 class FormalizationReviewTest(unittest.TestCase):
+    def test_review_validity_uses_exact_edition_and_provision_scope(self):
+        def group(law, edition, article):
+            return {"location":{"law":law, "edition":edition, "article":article, "suffix":0}}
+        old = group("cn_01_001", "2004-03-14", 119)
+        historical = group("cn_01_001", "1993-03-29", 119)
+        new = group("legislation_law", "2023-03-13", 4)
+        partial_record = next(x for x in json.loads((ROOT/"docs/review/formalization-validity.json").read_bytes())["provisions"]
+                              if x["law"]=="labor_dispute_interp1" and x["article"]==32)
+        partial = group(partial_record["law"],partial_record["edition"],32)
+        attach_review_validity(ROOT, {"groups":[old,historical,new,partial]})
+        self.assertEqual(old["editionValidity"]["endDay"],20180311)
+        self.assertEqual(old["editionValidity"]["endReason"],"superseded")
+        self.assertNotIn("provisionValidity",old)
+        self.assertNotIn("editionValidity",historical)
+        self.assertEqual(new["editionValidity"]["firstDay"],20230315)
+        self.assertNotIn("provisionValidity",partial)
+        self.assertEqual(partial["provisionValidityDetails"][0]["path"],[1])
+
     def test_ai_provenance_requires_exact_field_value(self):
         data = json.loads((ROOT / SNAPSHOT).read_bytes())
         rows = [r for group in data["groups"] for r in group["readings"]]

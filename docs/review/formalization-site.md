@@ -23,7 +23,8 @@ Term spans refer to compiled models and pinned source text. Compound mappings st
 - 左上选择法律，左栏下按版别和条文展开。右上切换「法律模型」和「Norm 形式」，旁边可导出本条的两种对象。页面默认展示当前视图的全部卡片；一个高亮只打开自己的卡片，点击空白恢复全部。已有重叠保留为待复核提示，不把不同对象归并。
 - 卡片复用 Zhang 的原生折叠组件与字段排版，默认收起；字段和记录均来自本项目。点卡片标题展开详情并显示该对象的判断分布，再点「复核此模型／复核此 Norm」打开右栏表单。手机也可从选中的高亮或卡片，通过右上「我的复核」进入同一表单。
 - 右栏复核复用 Zhang 原表单和样式，但替换为当前对象、仓库自己的判断及问题类型，不接原整题评论的记录或提交。
-- 展开卡片可直接看到法律含义、法源、解释方法与前提，Lean 代码放最后。AI 标记只来自字段来源登记，且要求当前导出值的指纹完全相同；未登记或复用的解释不自动标记。
+- 卡片直接显示 Semantics 中登记的法律含义、范围、方法、假设和依据，不从 Lean 类型推写说明。解释字段按项目要求标为 AI 形式化说明，原文及法源不标。Lean 区位于最后，用代码格式显示已登记的映射声明和值；表达式的可点击 AI 溯源标记仍要求字段来源登记与编译值指纹相符。
+- 条文上方和卡片内区分独立条文效力、法源版别窗口、仅登记生效日三种情况。已有的整法及条款效力来自 Semantics 的 Edition 家族和语料效力数据；截至中国法定时区当日显示，不判断个案时际适用。
 - 意见按实际模型、法源版别、审阅人和修订号保存。选择其他词项时，如仍对应同一个模型，会看到同一份模型历史；记录保留最初选择的原文选区。只保存在本页。
 - 问题类型使用 NormVerify 导出中已有的 `kind`、`layer`、`reportField`。按条输出保留 `formalizations` 和原生 `formalizationReviews`；`records` 是严格的 Zhang T01 互操作投影，不将新增字段塞进外部格式。
 - 已登记 Norm 快照的原始结构化记录也单独导出；它们沿用实际版别、位置和存档指纹，不与 Semantics 合并成一条复核记录。没有独立可核原文的模型仍导出；题包明确标作仅基于库内引文，不计为独立原文核验完成。
@@ -31,6 +32,13 @@ Term spans refer to compiled models and pinned source text. Compound mappings st
 Choose the statute in the dropdown, then the edition and article in the tree. Switch between legal models and stored Norm records beside the article export. All cards in the current view are listed collapsed by default; each highlight selects exactly one card, and clicking blank space restores the list. Existing overlapping anchors are flagged, not combined. Cards reuse Zhang's collapsible component and field layout with this project's own data. Expanding a card shows its own assessment distribution; its review button opens the right drawer. On mobile, the header button also opens the selected object's review. Each record retains the selected source span and its revision history. Native decisions and NormVerify issue kinds stay separate from strict Zhang T01 records. Compiled quotations without independently verified source text are explicitly labeled.
 
 ## Reproduce the generated sample
+
+To refresh validity evidence after the registered edition windows change:
+
+```sh
+lake env lean scripts/ExportReviewEditionValidity.lean > build/review-edition-windows.json
+python scripts/export_review_validity.py build/review-edition-windows.json docs/review/formalization-validity.json
+```
 
 ```sh
 python scripts/export_review_comparison_examples.py --source-and-model-only --include-stored-norms --module CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization --module CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.AutonomousEconomyCulture --output build/site-review-evidence.json
