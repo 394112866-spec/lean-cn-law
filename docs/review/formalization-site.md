@@ -23,9 +23,9 @@ Term spans refer to compiled models and pinned source text. Compound mappings st
 - 左上选择法律，左栏下按版别和条文展开。原句选区列出所有与选区相交且可核对的编译模型；整句引文不会假装是单个词项的映射。
 - 意见按实际模型、法源版别、审阅人和修订号保存。选择其他词项时，如仍对应同一个模型，会看到同一份模型历史；记录保留最初选择的原文选区。只保存在本页。
 - 问题类型使用 NormVerify 导出中已有的 `kind`、`layer`、`reportField`。按条输出保留 `formalizations` 和原生 `formalizationReviews`；`records` 是严格的 Zhang T01 互操作投影，不将新增字段塞进外部格式。
-- 已登记 Norm 快照的原始结构化记录也单独导出；它们沿用实际版别、位置和存档指纹，不与 Semantics 合并成一条复核记录。没有独立可核原文的模型仍导出，但不发放带未核选区的 T01 题目，也不计为原文核验完成。
+- 已登记 Norm 快照的原始结构化记录也单独导出；它们沿用实际版别、位置和存档指纹，不与 Semantics 合并成一条复核记录。没有独立可核原文的模型仍导出；题包明确标作仅基于库内引文，不计为独立原文核验完成。
 
-Choose the statute in the dropdown, then the edition and article in the tree. Reviews are versioned per actual model and retain the selected source span. Native decisions and NormVerify issue kinds are stored separately from strict Zhang T01 records. Stored Norm objects use their registered edition and source fingerprint and have independent review histories. Models with unavailable independent original text remain in the article export and are not counted as exact source matches.
+Choose the statute in the dropdown, then the edition and article in the tree. Reviews are versioned per actual model and retain the selected source span. Native decisions and NormVerify issue kinds are stored separately from strict Zhang T01 records. Stored Norm objects use their registered edition and source fingerprint and have independent review histories. Models with unavailable independent original text remain reviewable against their declared, compiled quotation; this explicitly labeled material is not an independent source match.
 
 ## Reproduce the generated sample
 
@@ -37,3 +37,15 @@ python scripts/build_site.py --check-links --output-dir build/site
 ```
 
 Do not edit `formalization-preview.json` by hand. The Pages build consumes the checked-in sample without installing Lean. The targeted CI step reruns the compiled export and checks the snapshot byte-for-byte. The source pin identifies the model and corpus revision, not a review issue or a workflow run.
+
+## 生成全库复核预览 / Build the complete registered catalogue
+
+不指定 `--module` 时从仓库的 Semantics 模块清单收集已编译绑定。Norm 按正式登记、同版指纹匹配，不从 Semantics 造 Norm。可按需提供仓库固定版镜像 checkout；不把施行日期当版别。审阅专用大快照与 CI 的小样分开。
+
+```sh
+python scripts/export_review_comparison_examples.py --source-and-model-only --include-stored-norms --output build/review-all-models-and-norms.json
+python scripts/formalization_review.py build/review-all-models-and-norms.json --source-ref <full-verified-source-commit> --output build/formalization-full-preview.json
+python scripts/build_formalization_preview_site.py build/formalization-full-preview.json build/formalization-complete-review-site
+```
+
+Use `--mirror` on the second command to attach independently pinned national text when an exact registered edition and digest can be verified. The full site is a generated output, not a hand-edited data source.

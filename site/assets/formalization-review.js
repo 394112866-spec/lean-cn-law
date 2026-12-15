@@ -324,7 +324,10 @@
     if (!g.source) {
       el("p", t("该版本暂无经校验原文。", "No verified source text for this edition."), statute);
     } else {
-      link(t("固定版原文", "Pinned source"), g.source.file, statute);
+      if (g.source.url) {
+        const original=el("a",t("固定版原文","Pinned source"),statute);
+        original.href=g.source.url;
+      } else link(t("固定版原文", "Pinned source"), g.source.file, statute);
       for (const p of g.source.paragraphs) {
         const chars = [...p.text], line = el("p", null, statute);
         line.className = "fr-text";
@@ -383,7 +386,7 @@
   const indexLaws=new Map();
   for (const [i,g] of data.groups.entries()) {
     const l = g.location;
-    const name = l.law === "cn_01_001" ? t("宪法", "Constitution") : l.law;
+    const name = l.law === "cn_01_001" ? t("宪法", "Constitution") : (g.lawTitle||l.law);
     const label=name + " · " + l.article + (l.suffix ? "-" + l.suffix : "") + " · " + l.edition;
     el("option",label,select).value=String(i);
     if (!indexLaws.has(l.law)) {

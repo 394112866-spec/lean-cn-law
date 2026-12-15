@@ -24,7 +24,7 @@ def material(data):
         loc = group["location"]
         law, edition = loc["law"], loc["edition"]
         # Corpus IDs remain authoritative; the display name is not a join key.
-        name = "宪法" if law == "cn_01_001" else law
+        name = group.get("lawTitle") or ("宪法" if law == "cn_01_001" else law)
         batch_id = "draft-" + re.sub(r"[^a-z0-9]+", "-", law.lower()).strip("-")
         batch_id = batch_id[:38] + "-" + sha256(compact(law).encode()).hexdigest()[:8]
         article = str(loc["article"]) + (f'之{loc["suffix"]}' if loc["suffix"] else "")

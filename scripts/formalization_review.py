@@ -7,6 +7,7 @@ from hashlib import sha256
 from html import escape
 import json
 from pathlib import Path
+from urllib.parse import quote as urlquote
 import re
 
 from parsers import ArticleId, article_parts, parse_single_markdown
@@ -130,7 +131,9 @@ def anchors_for(reading, paragraphs):
     return spans
 
 
-def corpus_articles(root, wanted):
+def corpus_articles(root, wanted, mirror=None):
+    # Only use exact law and edition bindings with checked digests.
+
     versions = defaultdict(dict)
     corpus = (root / "corpus").resolve()
     for manifest in sorted(corpus.rglob("sources.json")):
@@ -167,6 +170,54 @@ def corpus_articles(root, wanted):
             if key in articles:
                 raise ValueError(f"Duplicate provision in pinned source: {key}")
             articles[key] = dict(file=file, sha256=digest, paragraphs=paragraphs)
+    local_manifest = root / "corpus/manifest.json"
+    if local_manifest.is_file():
+        for row in json.loads(local_manifest.read_bytes())["corpora"]:
+            law, edition = row["id"], row.get("amended_date") or row.get("enacted_date")
+            if (law, edition) not in wanted:
+                continue
+            path = (root / row["local_file"]).resolve()
+            if not path.is_relative_to(corpus):
+                raise ValueError(f"Source outside corpus: {path}")
+            raw = path.read_bytes()
+            digest = sha256(raw).hexdigest()
+            if digest != row["sha256"]:
+                raise ValueError(f"Fixed corpus digest mismatch: {path}")
+            for a in parse_single_markdown(law, path, row["local_file"], source_bytes=raw):
+                a_id, suffix = article_parts(a.article_no)
+                articles.setdefault((law, edition, a_id, suffix),
+                    dict(file=row["local_file"], sha256=digest,
+                         paragraphs=[dict(number=str(p.para_no),text=p.text,line=p.line_no) for p in a.paragraphs]))
+    if mirror is not None:
+        from build_national_skeleton import PINNED_COMMIT, load_live_300_complete
+        from generation.build_norm_verify import attach_reviewed_law_aliases, with_validity_snapshots
+
+        index = json.loads((root / "reports/national_300_skeleton_index.json").read_bytes())["statutes"]
+        national = {r["law_id"]: r for r in index}
+        snapshot_rows = with_validity_snapshots(json.loads((root / "scripts/norm_verify_registrations.json").read_bytes()))["sources"]
+        sources = attach_reviewed_law_aliases({r["declaration"]: r for r in snapshot_rows}, index=index, root=root)
+        mirror_records = {r.mirror_path: r for r in load_live_300_complete(mirror)}
+        for r in sources.values():
+            law, edition = r["law"], r["edition"]
+            legal_ids = {law, *r.get("law_aliases", [])}
+            requested = [key for key in legal_ids if (key, edition) in wanted]
+            if not requested:
+                continue
+            meta = national.get(law)
+            if not meta or r["sha256"] != meta["sha256"] or r["effective"] != meta["effective_date"]:
+                continue
+            statute = mirror_records.get(meta["mirror_path"])
+            if statute is None or statute.sha256 != r["sha256"]:
+                raise ValueError(f"Mirror source digest mismatch for {law}")
+            for a in statute.articles.values():
+                number = a.article_no
+                a_id, suf = ((str(number),0) if isinstance(number,ArticleId) and number.dot else article_parts(number))
+                url = ("https://github.com/lexifina/china-law/blob/" + PINNED_COMMIT + "/" +
+                       urlquote(a.source_file,safe="/") + "#L" + str(a.line_no))
+                info = dict(file=a.source_file, url=url, sha256=statute.sha256,
+                            paragraphs=[dict(number=str(p.para_no),text=p.text,line=p.line_no) for p in a.paragraphs])
+                for key in requested:
+                    articles.setdefault((key,edition,a_id,suf),info)
     return articles
 
 
@@ -248,17 +299,23 @@ def norm_reading(record):
                 reviewQuestion="这条 Norm 的结构化字段是否忠实于可核对的原文？")
 
 
-def make_preview(root, packet, source_ref):
+def make_preview(root, packet, source_ref, mirror=None):
     if not re.fullmatch(r"[a-f0-9]{40}", source_ref):
         raise ValueError("Use the full Git commit for source links")
     wanted = {(r["source"]["law"], r["source"]["edition"]) for r in packet["readings"]}
-    articles = corpus_articles(root, wanted)
+    articles = corpus_articles(root, wanted, mirror)
+    manifest = root / "corpus/manifest.json"
+    catalog = root / "reports/national_300_skeleton_index.json"
+    titles = {r["id"]:r["title_zh"] for r in json.loads(manifest.read_bytes())["corpora"]} if manifest.is_file() else {}
+    if catalog.is_file():
+        titles.update({r["law_id"]:(r.get("short_title") or r["title_zh"])
+                       for r in json.loads(catalog.read_bytes())["statutes"]})
     groups = {}
     for reading in packet["readings"]:
         source = reading["source"]
         key = tuple(source[k] for k in LEGAL_ID)
         group = groups.setdefault(key, dict(
-            location=dict(zip(LEGAL_ID, key)), source=articles.get(key), readings=[]))
+            location=dict(zip(LEGAL_ID, key)), lawTitle=titles.get(key[0],key[0]), source=articles.get(key), readings=[]))
         paragraphs = (group["source"] or {}).get("paragraphs", [])
         group["readings"].append(dict(reading, anchors=anchors_for(reading, paragraphs)))
     for record in packet.get("normRecords", []):
@@ -280,8 +337,8 @@ def make_preview(root, packet, source_ref):
                     str(g["location"]["article"]).zfill(6), g["location"]["edition"])))
 
 
-def render_outputs(root=ROOT, destination=None):
-    snapshot = root / SNAPSHOT
+def render_outputs(root=ROOT, destination=None, snapshot_path=None):
+    snapshot = snapshot_path or root / SNAPSHOT
     if not snapshot.is_file():
         return
     data = json.loads(snapshot.read_bytes())
@@ -321,10 +378,12 @@ def main():
     parser.add_argument("packet", type=Path)
     parser.add_argument("--source-ref", required=True)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--mirror", type=Path, help="verified repository-pinned national corpus checkout")
+    parser.add_argument("--output", type=Path, help="write a separate generated preview snapshot")
     args = parser.parse_args()
-    data = make_preview(ROOT, json.loads(args.packet.read_bytes()), args.source_ref)
+    data = make_preview(ROOT, json.loads(args.packet.read_bytes()), args.source_ref, args.mirror)
     expected = canonical(data).encode("utf-8")
-    target = ROOT / SNAPSHOT
+    target = args.output or ROOT / SNAPSHOT
     if args.check:
         if not target.is_file() or target.read_bytes() != expected:
             parser.error(f"{SNAPSHOT} differs; regenerate from the compiled packet")
