@@ -201,7 +201,7 @@ def stateNatureArticle1 : StateNature :=
       ⟨"工人阶级", "collective", "人的集合，类别是阶级，不是组织。", .collective workerClass⟩,
       ⟨"领导", "action", "复用共享动作；领导者是工人阶级。", .action .lead⟩,
       ⟨"的", "connector", "把工人阶级领导标记为同一国家的性质。", .attaches workerLeadershipProperty stateNatureArticle1.subject⟩,
-      ⟨"、", "connector", "连接领导性质和基础性质，不引入新主体。", .coordinates workerLeadershipProperty workerPeasantBasisProperty stateNatureArticle1.subject⟩,
+      ⟨"、", "coordination", "构成并列关系：连接领导性质和基础性质，两项指向同一主体。", .coordinates workerLeadershipProperty workerPeasantBasisProperty stateNatureArticle1.subject⟩,
       ⟨"以", "relation", "引出「以……为基础」的关系，后接作为基础的对象。", .basisFrame⟩,
       ⟨"工农联盟", "collective", "人的集合，类别是联盟；本款不赋予其组织身份。", .collective workerPeasantAlliance⟩,
       ⟨"为", "relation", "与「以」配对，连接工农联盟和基础限定。", .basisFrame⟩,
