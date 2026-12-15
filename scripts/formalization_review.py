@@ -1,0 +1,182 @@
+"""Publish generated formalization evidence alongside the existing review pages."""
+from __future__ import annotations
+
+import argparse
+from collections import defaultdict
+from hashlib import sha256
+from html import escape
+import json
+from pathlib import Path
+import re
+
+from parsers import ArticleId, article_parts, parse_single_markdown
+
+ROOT = Path(__file__).resolve().parents[1]
+SNAPSHOT = Path("docs/review/formalization-preview.json")
+SCHEMA = "formalization-preview/1"
+LEGAL_ID = ("law", "edition", "article", "suffix")
+TEMPLATE = """<!doctype html>
+<html lang="{lang}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title}</title>
+{style}
+<main id="formalization-review">
+<nav><a href="review.html">{back}</a> | <a href="{other}">{language}</a>{download}</nav>
+<h1>{title}</h1>
+<p id="review-scope"></p>
+<label for="provision">{select}</label> <select id="provision"></select>
+<div class="fr-columns"><section id="statute"></section><section id="model" aria-live="polite"></section></div>
+<noscript>{noscript}</noscript>
+</main>
+<script type="application/json" id="formalization-data">{payload}</script>
+{javascript}
+</html>
+"""
+
+
+def canonical(value):
+    return json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+
+
+def unique_span(text, quote):
+    """Reject empty/ambiguous matches, including overlapping duplicates."""
+    if not quote:
+        return None
+    start = text.find(quote)
+    if start < 0 or text.find(quote, start + 1) >= 0:
+        return None
+    return start, start + len(quote)
+
+
+def anchors_for(reading, paragraphs):
+    """Use the actual enumeration entries; never split ordinary words here."""
+    source = reading["source"]
+    matching = [p for p in paragraphs if p["number"] == source["paragraph"]]
+    if source["registration"] != "registered" or len(matching) != 1:
+        return []
+    p = matching[0]
+    quote = source["quotation"]
+    outer = unique_span(p["text"], quote)
+    if outer is None:
+        return []
+    spans = []
+    for mapping in reading.get("mappings", []):
+        if mapping["target"] != reading["declaration"]:
+            raise ValueError("Mapping target differs from the displayed Lean model")
+        for entry in mapping.get("entries", []):
+            inner = unique_span(quote, entry["term"])
+            if inner is None or not entry["values"]:
+                continue
+            start, end = (outer[0] + offset for offset in inner)
+            spans.append(dict(paragraph=p["number"], start=start, end=end, term=entry["term"],
+                              mapping=mapping["declaration"], values=entry["values"]))
+    return spans
+
+
+def corpus_articles(root, wanted):
+    versions = defaultdict(dict)
+    corpus = (root / "corpus").resolve()
+    for manifest in sorted(corpus.rglob("sources.json")):
+        entries = json.loads(manifest.read_bytes())
+        if not isinstance(entries, list):
+            continue
+        for item in entries:
+            if not isinstance(item, dict) or item.get("kind") != "consolidated_edition":
+                continue
+            key = item.get("law_id"), item.get("edition")
+            if key not in wanted:
+                continue
+            path = (manifest.parent / item["file"]).resolve()
+            if not path.is_relative_to(corpus):
+                raise ValueError(f"Source outside corpus: {path}")
+            raw = path.read_bytes()
+            digest = sha256(raw).hexdigest()
+            if digest != item["body_sha256"]:
+                raise ValueError(f"Fixed source digest mismatch: {path}")
+            versions[key].setdefault(digest, (path, raw))
+    articles = {}
+    for (law, edition), candidates in sorted(versions.items()):
+        if len(candidates) != 1:
+            continue
+        digest, (path, raw) = next(iter(candidates.items()))
+        file = path.relative_to(root).as_posix()
+        for article in parse_single_markdown(law, path, file, source_bytes=raw):
+            number = article.article_no
+            article_id, suffix = ((str(number), 0) if isinstance(number, ArticleId) and number.dot
+                                  else article_parts(number))
+            paragraphs = [dict(number=str(p.para_no), text=p.text, line=p.line_no)
+                          for p in article.paragraphs]
+            key = law, edition, article_id, suffix
+            if key in articles:
+                raise ValueError(f"Duplicate provision in pinned source: {key}")
+            articles[key] = dict(file=file, sha256=digest, paragraphs=paragraphs)
+    return articles
+
+
+def make_preview(root, packet, source_ref):
+    if not re.fullmatch(r"[a-f0-9]{40}", source_ref):
+        raise ValueError("Use the full Git commit for source links")
+    wanted = {(r["source"]["law"], r["source"]["edition"]) for r in packet["readings"]}
+    articles = corpus_articles(root, wanted)
+    groups = {}
+    for reading in packet["readings"]:
+        source = reading["source"]
+        key = tuple(source[k] for k in LEGAL_ID)
+        group = groups.setdefault(key, dict(
+            location=dict(zip(LEGAL_ID, key)), source=articles.get(key), readings=[]))
+        paragraphs = (group["source"] or {}).get("paragraphs", [])
+        group["readings"].append(dict(reading, anchors=anchors_for(reading, paragraphs)))
+    return dict(schema=SCHEMA, sourceRef=source_ref, modules=packet["modules"],
+                conclusionsStatus=packet["conclusionsStatus"], findings=packet["findings"],
+                groups=sorted(groups.values(), key=lambda g: (
+                    g["location"]["law"],
+                    str(g["location"]["article"]).zfill(6), g["location"]["edition"])))
+
+
+def render_outputs(root=ROOT, destination=None):
+    snapshot = root / SNAPSHOT
+    if not snapshot.is_file():
+        return
+    data = json.loads(snapshot.read_bytes())
+    if data.get("schema") != SCHEMA:
+        raise ValueError("Unexpected formalization review snapshot schema")
+    home = destination or root / "site"
+    for en in (False, True):
+        prefix = "../" if en else ""
+        script = f'<script src="{prefix}assets/formalization-review.js"></script>'
+        style = f'<link rel="stylesheet" href="{prefix}assets/formalization-review.css">'
+        file = "formalization-review.html"
+        if destination is not None:
+            script = "<script>" + (root / "site/assets/formalization-review.js").read_text(encoding="utf-8") + "</script>"
+            style = "<style>" + (root / "site/assets/formalization-review.css").read_text(encoding="utf-8") + "</style>"
+        title = "Review legal formalizations" if en else "法律形式化复核"
+        download = (' | <a href="' + prefix + 'formalization-evidence.json">JSON</a>') if destination is None else ""
+        html = TEMPLATE.format(style=style, lang="en" if en else "zh-CN", prefix=prefix, title=escape(title),
+            back="Review questions" if en else "复核题目", other=("../" if en else "en/") + file,
+            language="中文" if en else "English", download=download, select="Provision" if en else "条文",
+            noscript="Enable JavaScript to review the evidence." if en else "请启用 JavaScript 查看证据。",
+            payload=canonical(data).replace("<", r"\u003c"), javascript=script)
+        yield home / ("en" if en else "") / file, html
+    if destination is None:
+        yield home / "formalization-evidence.json", canonical(data)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("packet", type=Path)
+    parser.add_argument("--source-ref", required=True)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    data = make_preview(ROOT, json.loads(args.packet.read_bytes()), args.source_ref)
+    expected = canonical(data).encode("utf-8")
+    target = ROOT / SNAPSHOT
+    if args.check:
+        if not target.is_file() or target.read_bytes() != expected:
+            parser.error(f"{SNAPSHOT} differs; regenerate from the compiled packet")
+    else:
+        target.write_bytes(expected)
+
+
+if __name__ == "__main__":
+    main()

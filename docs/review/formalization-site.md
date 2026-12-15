@@ -1,0 +1,16 @@
+# 法律形式化复核网页 / Reviewing formalizations
+
+从仓库现有的复核页面进入「形式化复核」。原文标记只来自编译后的 `EnumerationMapping.entries`。点击可查实际模型声明、映射声明和 Lean 值。引文、版别或选区无法唯一确认时不标记。不写入现有题包、意见或统计。当前样本未载入 NormVerify，也未实现 Zhang 的 T02.2 正式导入。
+
+Open **Review formalizations** from the existing review page. Highlighted terms come from compiled `EnumerationMapping.entries`. Select a term to see its actual declaration and mapped Lean values. Ambiguous source spans remain unmarked. The sample does not include NormVerify conclusions and does not write to the existing review queue or voting records.
+
+## Reproduce the generated sample
+
+```sh
+python scripts/export_review_comparison_examples.py --source-and-model-only --module CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization --output build/site-review-evidence.json
+python scripts/formalization_review.py build/site-review-evidence.json --source-ref 726488fca60c9536766a7edabb1cc1a3b78bb654
+python scripts/formalization_review.py build/site-review-evidence.json --source-ref 726488fca60c9536766a7edabb1cc1a3b78bb654 --check
+python scripts/build_site.py --check-links --output-dir build/site
+```
+
+Do not edit `formalization-preview.json` by hand. The Pages build consumes the checked-in sample without installing Lean. The targeted CI step reruns the compiled export and checks the snapshot byte-for-byte. The source pin identifies the model and corpus revision, not a review issue or a workflow run.
