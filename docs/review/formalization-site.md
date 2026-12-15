@@ -18,6 +18,15 @@ The workbench reuses Zhang's pinned original HTML, styles and scripts. Its gener
 
 Term spans refer to compiled models and pinned source text. Compound mappings stay together unless the source has separately established the components. Open **My review** after selecting a term. Draft questions and assessments use Zhang's T01 schemas and validate against the separately exported draft source packet in demo mode. They are not submitted to the official review queue. Export before refreshing or closing the page.
 
+## 模型复核记录 / Model-level reviews
+
+- 左上选择法律，左栏下按版别和条文展开。原句选区列出所有与选区相交且可核对的编译模型；整句引文不会假装是单个词项的映射。
+- 意见按实际模型、法源版别、审阅人和修订号保存。选择其他词项时，如仍对应同一个模型，会看到同一份模型历史；记录保留最初选择的原文选区。只保存在本页。
+- 问题类型使用 NormVerify 导出中已有的 `kind`、`layer`、`reportField`。按条输出保留 `formalizations` 和原生 `formalizationReviews`；`records` 是严格的 Zhang T01 互操作投影，不将新增字段塞进外部格式。
+- 没有独立可核原文的模型仍导出，但不发放带未核选区的 T01 题目，也不计为原文核验完成。
+
+Choose the statute in the dropdown, then the edition and article in the tree. Reviews are versioned per actual model and retain the selected source span. Native decisions and NormVerify issue kinds are stored separately from strict Zhang T01 records. Models with unavailable independent original text remain in the article export and are not counted as exact source matches.
+
 ## Reproduce the generated sample
 
 ```sh

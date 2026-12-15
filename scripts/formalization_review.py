@@ -183,7 +183,7 @@ def review_question(group, paragraph, source_ref):
         source = reading["source"]
         full = unique_span(quote, source["quotation"]) if source["registration"] == "registered" and source["paragraph"] == paragraph["number"] else None
         whole = None
-        if full and not spans:
+        if full:
             whole = dict(start=full[0], end=full[1], term=quote[slice(*full)],
                          paragraph=paragraph["number"], mapping=reading["declaration"],
                          values=[reading["expectedExpression"]], category="whole-model")
@@ -225,7 +225,9 @@ def make_preview(root, packet, source_ref):
     for group in groups.values():
         paragraphs = (group["source"] or {}).get("paragraphs", [])
         group["reviewQuestions"] = [q for p in paragraphs if (q := review_question(group, p, source_ref))]
+    from export_review_comparison_examples import REVIEW_ISSUE_TYPES
     return dict(schema=SCHEMA, sourceRef=source_ref, modules=packet["modules"],
+                reviewIssueTypes=REVIEW_ISSUE_TYPES,
                 conclusionsStatus=packet["conclusionsStatus"], findings=packet["findings"],
                 groups=sorted(groups.values(), key=lambda g: (
                     g["location"]["law"],

@@ -18,31 +18,34 @@ def safe(obj):
 
 
 def material(data):
-    editions = {}
+    laws = {}
     index = {}
     for i, group in enumerate(data["groups"]):
         loc = group["location"]
         law, edition = loc["law"], loc["edition"]
         # Corpus IDs remain authoritative; the display name is not a join key.
         name = "宪法" if law == "cn_01_001" else law
-        batch_id = "draft-" + re.sub(r"[^a-z0-9]+", "-", (law + "-" + edition).lower()).strip("-")
-        batch_id = batch_id[:38] + "-" + sha256(compact([law, edition]).encode()).hexdigest()[:8]
+        batch_id = "draft-" + re.sub(r"[^a-z0-9]+", "-", law.lower()).strip("-")
+        batch_id = batch_id[:38] + "-" + sha256(compact(law).encode()).hexdigest()[:8]
         article = str(loc["article"]) + (f'之{loc["suffix"]}' if loc["suffix"] else "")
         quote = "\n".join(p["text"] for p in (group["source"] or {}).get("paragraphs", []))
         qid = "draft-" + sha256(compact(loc).encode()).hexdigest()[:24]
         packet = {"id": qid, "key": sha256(compact([loc, group["reviewQuestions"]]).encode()).hexdigest()[:24],
-                  "edition": data["sourceRef"], "group": "premises", "quote": quote,
-                  "dep": name, "title": f"《{name}》第{article}条", "summary": "",
+                  "edition": data["sourceRef"], "sourceEdition": edition, "group": "premises", "quote": quote,
+                  "dep": edition, "title": f"《{name}》第{article}条", "summary": "",
                   "headline": "", "aliases": [], "choices": {"yes": "原文支持", "no": "原文不支持",
                     "depends": "取决于条件", "unknown": "材料不足"}}
-        batch = editions.setdefault(batch_id, ([], f"{name} · {edition}"))
+        batch = laws.setdefault(batch_id, ([], name))
         batch[0].append(packet)
         index[qid] = i
+    # One native batch per law. Zhang's original tree then groups rows by edition.
+    for rows, _ in laws.values():
+        rows.sort(key=lambda r: r["sourceEdition"], reverse=True)
     batches = [
         {"id": k, "demo": True, "questions": rows, "prompts": {},
          "replay": {"annotations": [], "participants": [], "round": 1},
          "sha256": sha256(compact(rows).encode()).hexdigest(),
-         "displayName": title} for k, (rows, title) in editions.items()
+         "displayName": title} for k, (rows, title) in sorted(laws.items(), key=lambda kv: (kv[1][1]!="宪法", kv[1][1]))
     ]
     return {"portable": True, "batches": batches, "stale": []}, index
 

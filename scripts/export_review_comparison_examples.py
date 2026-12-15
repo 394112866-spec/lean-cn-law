@@ -94,9 +94,8 @@ def heading_intrusions(root: Path) -> list[dict]:
     return rows
 
 
-def compile_findings(report: dict, readings: list[dict]) -> list[dict]:
-    findings = []
-    fields = (
+# Stable diagnostic kinds used by exports as well as the manual evidence form.
+COMPARISON_FINDING_FIELDS = (
         ("normExtractionReview", "norm.record-diagnostic", "norm-review"),
         ("definiteOmissions", "semantics.definite-omission", "semantics"),
         ("uncheckedRecords", "coverage.unchecked-norm-record", "coverage"),
@@ -104,10 +103,23 @@ def compile_findings(report: dict, readings: list[dict]) -> list[dict]:
         ("ambiguousSourceSpans", "alignment.ambiguous-source", "alignment"),
         ("unverifiedSourceSpans", "coverage.unverified-span", "coverage"),
         ("deferredOmissions", "review.approved-deferral", "review"),
-    )
+)
+REVIEW_ISSUE_TYPES = [
+    {"kind": kind, "layer": layer, "reportField": field}
+    for field, kind, layer in COMPARISON_FINDING_FIELDS
+] + [
+    {"kind": "source.heading-in-article-body", "layer": "source-parser"},
+    {"kind": "alignment.unresolved-mapping", "layer": "alignment"},
+    {"kind": "alignment.model-without-coverage-row", "layer": "alignment"},
+    {"kind": "coverage.evidence-not-established", "layer": "coverage"},
+]
+
+
+def compile_findings(report: dict, readings: list[dict]) -> list[dict]:
+    findings = []
     for row in report["articles"]:
         location = {k: row[k] for k in LOCATION}
-        for field, kind, layer in fields:
+        for field, kind, layer in COMPARISON_FINDING_FIELDS:
             for evidence in row.get(field) or []:
                 findings.append({"kind": kind, "layer": layer, "location": location,
                                  "reportField": field, "evidence": evidence, "status": row["status"]})
