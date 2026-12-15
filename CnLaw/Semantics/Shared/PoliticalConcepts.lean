@@ -51,13 +51,6 @@ structure FoundationRelation (Subject Basis : Type) where
   basis : Basis
   deriving DecidableEq
 
-/-- A political system and its ideological qualifier are distinct objects. -/
-@[legal_auxiliary "制度对象与修饰它的主义；不规定任何国家的制度"]
-structure IdeologicallyQualifiedSystem where
-  system : PoliticalSystem
-  ideology : Ideology
-  deriving DecidableEq, Repr
-
 @[legal_auxiliary "在特定组织名下赋予制度地位的共享限定"]
 inductive SystemRole where
   | fundamental
@@ -82,6 +75,26 @@ theorem PoliticalSystemSet.restrict_subset (family : PoliticalSystemSet)
     (condition : PoliticalSystemId → Prop) :
     ∀ id, family.restrict condition id → family id :=
   fun _ membership => membership.1
+
+@[legal_auxiliary "把制度集合按其具有的主义性质筛出子集；不决定成员事实"]
+structure IdeologicalSystemClass where
+  category : PoliticalSystem
+  requiredProperty : Ideology
+  deriving DecidableEq, Repr
+
+@[legal_auxiliary "制度类别的外延是满足该主义性质的制度子集"]
+def IdeologicalSystemClass.members (cls : IdeologicalSystemClass) (systems : PoliticalSystemSet)
+    (hasProperty : PoliticalSystemId → Ideology → Prop) : PoliticalSystemSet :=
+  systems.restrict (fun id => hasProperty id cls.requiredProperty)
+
+@[legal_auxiliary "筛出的制度子集包含于制度全集"]
+theorem IdeologicalSystemClass.members_subset (cls : IdeologicalSystemClass) (systems : PoliticalSystemSet)
+    (hasProperty : PoliticalSystemId → Ideology → Prop) :
+    ∀ id, cls.members systems hasProperty id → systems id :=
+  systems.restrict_subset _
+
+@[legal_auxiliary "社会主义制度类：类别键用于兼容，成员由社会主义性质决定"]
+def socialistSystemClass : IdeologicalSystemClass := ⟨.socialistSystem, .socialism⟩
 
 @[legal_auxiliary "按国家与日期指向具体制度；无证据记为 none，不自动补齐"]
 abbrev SystemReferenceByDate :=

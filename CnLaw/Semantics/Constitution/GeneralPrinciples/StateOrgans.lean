@@ -257,7 +257,7 @@ example : decodeStateNatureStatement
 @[legal_model, legal_non_action] structure StateSystemAttribute where
   state : OrgId
   role : SystemRole
-  value : IdeologicallyQualifiedSystem
+  value : IdeologicalSystemClass
   deriving DecidableEq
 
 /-- 行为主体是具体的组织或个人，不是两个类别标签。 -/
@@ -267,13 +267,13 @@ example : decodeStateNatureStatement
   actor : SystemProhibitionActor
   state : OrgId
   action : Action
-  target : IdeologicallyQualifiedSystem
+  target : IdeologicalSystemClass
   deriving DecidableEq
 
 @[legal_model, legal_non_action] structure SystemProhibitionRule where
   normState : OrgId
   action : Action
-  systemKind : IdeologicallyQualifiedSystem
+  systemKind : IdeologicalSystemClass
   deriving DecidableEq
 
 @[legal_model] def SystemProhibitionRule.forActor (rule : SystemProhibitionRule)
@@ -297,8 +297,9 @@ example : decodeStateNatureStatement
   deriving DecidableEq
 
 @[legal_model, legal_non_action] inductive Article1Paragraph2Component where
-  | qualifiedSystem (value : IdeologicallyQualifiedSystem)
-  | ideologyModifiesSystem (relation : IdeologicallyQualifiedSystem)
+  | classifiedSystemFamily (value : IdeologicalSystemClass)
+  | setMembershipCriterion (family : IdeologicalSystemClass)
+      (extension : PoliticalSystemSet → (PoliticalSystemId → Ideology → Prop) → PoliticalSystemSet)
   | organization (id : OrgId)
   | ideology (value : Ideology)
   | action (value : Action)
@@ -334,7 +335,7 @@ private def systemProhibitionReading : CnLaw.Interpretation.Reading CnLaw.LawSou
     externalFacts := ["具体行为及适用法律的破坏行为认定。"] }
 
 @[legal_model] def prcFundamentalSystemAttribute : StateSystemAttribute :=
-  ⟨prcOrgId, .fundamental, ⟨.socialistSystem, .socialism⟩⟩
+  ⟨prcOrgId, .fundamental, socialistSystemClass⟩
 
 @[legal_model] def fundamentalSystemStatement : LegalModel Article1Paragraph2Statement :=
   ⟨socialistFundamentalReading, .fundamentalSystem prcFundamentalSystemAttribute⟩
@@ -383,8 +384,8 @@ example (prohibited : ProhibitedSystemAct → Prop) :
 @[legal_model] def fundamentalSystemComponents :
     OrderedSourceMapping fundamentalSystemStatement Article1Paragraph2Component :=
   { components := [
-    ⟨"社会主义", "modification", "用社会主义这一主义修饰制度，不把主义当作制度。", .ideologyModifiesSystem prcFundamentalSystemAttribute.value⟩,
-    ⟨"制度", "system", "被社会主义修饰的制度对象，是右侧属性的值。", .qualifiedSystem prcFundamentalSystemAttribute.value⟩,
+    ⟨"社会主义", "setCriterion", "这是制度子集的成员条件：该对象属于制度全集，并具有社会主义性质。", .setMembershipCriterion socialistSystemClass socialistSystemClass.members⟩,
+    ⟨"制度", "system", "左侧表示满足社会主义性质的制度子集，是右侧根本制度属性的值；不是某个未经识别的单一制度。", .classifiedSystemFamily socialistSystemClass⟩,
     ⟨"是", "relation", "断定制度在该国的地位，不是设立机构。", .predication fundamentalSystemStatement.expected⟩,
     ⟨"中华人民共和国", "organization", "复用第1款的国家身份。", .organization prcOrgId⟩,
     ⟨"的", "modification", "将根本制度的归属限定为同一国家。", .possessive prcOrgId fundamentalSystemStatement.expected⟩,
@@ -496,7 +497,12 @@ open CnLaw.Interpretation (Candidate)
 @[legal_model, legal_non_action] structure GeneralSocialistSystemCase where
   caseFacts : SystemProhibitionCase
   target : PoliticalSystemId
-  socialistSystems : PoliticalSystemSet
+  politicalSystems : PoliticalSystemSet
+  hasIdeologicalProperty : PoliticalSystemId → Ideology → Prop
+
+@[legal_model] def GeneralSocialistSystemCase.socialistSystems (facts : GeneralSocialistSystemCase) :
+    PoliticalSystemSet :=
+  socialistSystemClass.members facts.politicalSystems facts.hasIdeologicalProperty
 
 /-- 中国特色是额外的制度属性，不能由地理位置或国家身份代替。 -/
 @[legal_model, legal_non_action] structure ChineseCharacteristicSystemCase extends GeneralSocialistSystemCase where
@@ -514,7 +520,7 @@ open CnLaw.Interpretation (Candidate)
 @[legal_model] def generalSocialistSystemScope : LegalModel (Candidate GeneralSocialistSystemCase) :=
   ⟨{ fundamentalSystemProhibition.reading with
       conclusion := "一般的社会主义制度"
-      scopeNote := "以成员谓词表示一般集合；对象属于这个集合即可进入本候选，不从中推定任何域外管辖。"
+      scopeNote := "以成员谓词表示一般集合：由制度全集中具有社会主义性质的成员组成；对象属于这个集合即可进入本候选，不从中推定任何域外管辖。"
       assumptions := ["竞争候选，不是对原文解释的采纳。"]
       externalFacts := ["判断具体制度是否属于一般社会主义制度集合。"] },
     { id := "art1.2.system.general"
@@ -612,6 +618,11 @@ example (c : SystemProhibitionCase) (org : OrgId) (h : c.conduct.actor = .inl or
     chinaRegisteredOrganizationsScope.expected.applies c ↔ c.registration org prcOrgId := by
   simp [chinaRegisteredOrganizationsScope, organizationDomain, h]
 
+example (c : GeneralSocialistSystemCase) :
+    generalSocialistSystemScope.expected.applies c ↔
+      c.politicalSystems c.target ∧ c.hasIdeologicalProperty c.target .socialism :=
+  Iff.rfl
+
 example (c : ChineseCharacteristicSystemCase) :
     chineseCharacteristicSystemScope.expected.applies c →
       generalSocialistSystemScope.expected.applies c.toGeneralSocialistSystemCase :=
@@ -654,8 +665,8 @@ example : exampleSystemHistory prcOrgId 20000103 = none := rfl
     ⟨"或者", "coordination", "任一主体类别即落入范围，不要求同时属于两类。", .ordinary (.disjunction .organization .person)⟩,
     ⟨"个人", "subject", "与组织并列的主体类别。", .alternatives (.subjectClass .person) allPersonsScope chineseNationalsScope⟩,
     ⟨"破坏", "action", "禁止的动作；具体事实是否构成破坏须另核。", .ordinary (.action .undermine)⟩,
-    ⟨"社会主义", "modification", "同本款首句，社会主义修饰被保护的制度。", .ordinary (.ideologyModifiesSystem prcSystemProhibitionRule.systemKind)⟩,
-    ⟨"制度", "system", "三种候选：一般制度集合、中国特色子集、与日期绑定的子集成员。", .targetAlternatives (.qualifiedSystem prcSystemProhibitionRule.systemKind) generalSocialistSystemScope chineseCharacteristicSystemScope datedChineseCharacteristicSystemScope⟩,
+    ⟨"社会主义", "setCriterion", "同本款首句，社会主义性质把制度全集限制为一个子集；三种候选都保留此条件。", .ordinary (.setMembershipCriterion socialistSystemClass socialistSystemClass.members)⟩,
+    ⟨"制度", "system", "三种候选：一般制度集合、中国特色子集、与日期绑定的子集成员。", .targetAlternatives (.classifiedSystemFamily prcSystemProhibitionRule.systemKind) generalSocialistSystemScope chineseCharacteristicSystemScope datedChineseCharacteristicSystemScope⟩,
     ⟨"。", "punctuation", "结束禁止规范。", .ordinary (.sentenceEnd)⟩] }
 
 @[legal_model] def socialistFundamentalSystem : LegalModel (List StatePrinciple) :=
@@ -727,7 +738,7 @@ example : exampleSystemHistory prcOrgId 20000103 = none := rfl
   match fundamentalSystemProhibition.expected with
   | .prohibition rule =>
     if ([.organization, .person] : List FundamentalSystemSubject).contains subject &&
-        action == rule.action && target == rule.systemKind.system then conduct else .negated
+        action == rule.action && target == rule.systemKind.category then conduct else .negated
   | _ => .negated
 
 @[legal_model] def scopedSystemProhibitionApplies (instance_ : ProhibitedSystemAct)
