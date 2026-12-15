@@ -63,6 +63,7 @@ class CodeownersPolicyTests(unittest.TestCase):
             )
             self.assertIn("@crazywoola", rules[route])
             self.assertIn("@Acfufu", rules[route])
+            self.assertIn("@laazy", rules[route])
 
     def test_owner_yinkaiyu_only_on_governance_paths(self) -> None:
         expected = {

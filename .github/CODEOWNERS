@@ -20,8 +20,8 @@
 /CnLaw/Generated/ @zaenzhang @maix00 @laazy @mengmengjiang1999
 /CnLaw/Examples/ @zaenzhang @maix00
 /CnLaw/Findings/ @taohuang1998th-droid @Penryn-wu @King-ty @ripple-zhu @Charlie-Wang-03
-/scripts/ @zaenzhang @Acfufu @King-ty @Sierror0908 @mengmengjiang1999 @asecond001
-/.agents/skills/ @crazywoola @Acfufu @zaenzhang @Penryn-wu
+/scripts/ @zaenzhang @Acfufu @laazy @King-ty @Sierror0908 @mengmengjiang1999 @asecond001
+/.agents/skills/ @crazywoola @Acfufu @laazy @zaenzhang @Penryn-wu
 
 # Statutory corpora & semantic audit review packets
 /corpus/ @laazy @WenjieChenfromChina @mengmengjiang1999 @asecond001
@@ -30,7 +30,7 @@
 # Legal Semantics — Constitution + all 8 PRC legal departments + shared primitives (opt-in domain routing)
 /CnLaw/Semantics/Constitution/ @Sierror0908 @youwei16
 /CnLaw/Semantics/Constitutional/ @Sierror0908 @youwei16
-/CnLaw/Semantics/CivilCommercial/ @laazy @WenjieChenfromChina @ripple-zhu
+/CnLaw/Semantics/CivilCommercial/ @laazy @WenjieChenfromChina @GarrisonDivision @ripple-zhu
 /CnLaw/Semantics/CivilCommercial/Bankruptcy/ @taohuang1998th-droid @weartem13 @ripple-zhu
 /CnLaw/Semantics/Administrative/ @King-ty @asecond001
 /CnLaw/Semantics/Economic/ @GarrisonDivision @King-ty @alexfanzong
@@ -48,12 +48,12 @@
 # Constitutional, Governance & Strategic Decision files
 # Placed LAST so GitHub's last-matching-pattern rule ensures these override /docs/.
 /AGENTS.md @YinkaiYu @taohuang1998th-droid @crazywoola @Penryn-wu
-/GOVERNANCE.md @YinkaiYu @taohuang1998th-droid @crazywoola
+/GOVERNANCE.md @YinkaiYu @taohuang1998th-droid @crazywoola @laazy
 /LICENSE @YinkaiYu @taohuang1998th-droid @crazywoola
 /docs/decisions.md @YinkaiYu @taohuang1998th-droid @crazywoola @Penryn-wu
 /docs/ROADMAP.md @YinkaiYu @taohuang1998th-droid @crazywoola
 /docs/en/ROADMAP.md @YinkaiYu @taohuang1998th-droid @crazywoola
 /.github/ @YinkaiYu @zaenzhang @crazywoola
-# Preserve governance reviewers on the more specific Actions routes and add technical tooling lead.
-/.github/workflows/ @YinkaiYu @zaenzhang @crazywoola @Acfufu
-/.github/actions/ @YinkaiYu @zaenzhang @crazywoola @Acfufu
+# Preserve governance reviewers on the more specific Actions routes and add co-technical leads.
+/.github/workflows/ @YinkaiYu @zaenzhang @crazywoola @Acfufu @laazy
+/.github/actions/ @YinkaiYu @zaenzhang @crazywoola @Acfufu @laazy
