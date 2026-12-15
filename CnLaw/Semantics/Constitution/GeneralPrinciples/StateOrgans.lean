@@ -705,7 +705,7 @@ example : exampleSystemHistory prcOrgId 20000103 = none := rfl
     ⟨"中国共产党", "organization", "领导动作的组织主体，复用现有组织身份。", .ordinary (.organization communistPartyId)⟩,
     ⟨"领导", "action", "标记领导动作；本句不列具体职权。", .ordinary (.action .lead)⟩,
     ⟨"是", "relation", "把该领导关系标记为后述思想体系的特征。", .ordinary (.predication partyLeadershipStatement.expected)⟩,
-    ⟨"中国特色社会主义", "relation", "本句有主义、制度子集、特定时点的具体制度三种候选；后两者复用首末句已定义的对象，不预先采纳。", .characteristicAlternatives partyLeadershipStatement.expected leadershipDoctrineScope leadershipSystemFamilyScope leadershipDatedSystemScope⟩,
+    ⟨"中国特色社会主义", "referent", "本句有主义、制度子集、特定时点的具体制度三种候选；后两者复用首末句已定义的对象，不预先采纳。", .characteristicAlternatives partyLeadershipStatement.expected leadershipDoctrineScope leadershipSystemFamilyScope leadershipDatedSystemScope⟩,
     ⟨"最本质", "qualifier", "对特征的定性限定，不转成数值门槛。", .ordinary (.essentialDegree partyLeadershipStatement.expected)⟩,
     ⟨"的", "modification", "把最本质这一限定接到特征上。", .ordinary (.essentialDegree partyLeadershipStatement.expected)⟩,
     ⟨"特征", "relation", "明确领导在该思想体系中的特征关系。", .ordinary (.characteristicRole partyLeadershipStatement.expected)⟩,
