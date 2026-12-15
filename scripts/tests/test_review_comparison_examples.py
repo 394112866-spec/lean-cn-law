@@ -57,6 +57,35 @@ class ReviewComparisonExamplesTests(unittest.TestCase):
         self.assertIn("不是法律语义覆盖", page)
 
 
+    def test_questions_are_selected_from_compiled_evidence(self):
+        from export_review_comparison_examples import select_exported_question
+
+        compare = {"controls": [{"id": "x", "question": "compiled counterexample"}],
+                   "segmentation": {"question": "compiled segmentation"},
+                   "coverage": {"question": "compiled coverage"}}
+        self.assertEqual(select_exported_question("x", None, compare), "compiled counterexample")
+        self.assertEqual(select_exported_question("source-coverage", None, compare), "compiled coverage")
+        self.assertEqual(select_exported_question("model", {"reviewQuestion": "source changed"}, compare),
+                         "source changed")
+        with self.assertRaises(ValueError):
+            select_exported_question("model", None, compare)
+
+    def test_compiled_reading_must_match_source_and_revision(self):
+        from export_review_comparison_examples import check_reading
+
+        seed = {"instrument": "test", "edition": "2026", "source_commit": "fixed"}
+        card = {"id": "example", "article": 1, "paragraph": "2"}
+        model = {"source": {"provision": {"instrument": "test", "edition": "2026", "article": 1,
+                                         "paragraph": "2"}, "quotation": "条文"},
+                 "revision": "fixed", "conclusion": "读法"}
+        check_reading(card, model, seed, "原始条文")
+        for edit in ({"revision": "stale"}, {"conclusion": ""}):
+            with self.assertRaises(ValueError):
+                check_reading(card, {**model, **edit}, seed, "原始条文")
+        with self.assertRaises(ValueError):
+            check_reading(card, model, {**seed, "edition": "2027"}, "原始条文")
+
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -22,8 +22,6 @@
         ".establish",
         ".otherCommittees"
       ],
-      "reading": "模型列出人民调解、治安保卫、公共卫生三类，并保留列举以外的范围。",
-      "question": "三个明列项和「等」是否都表达到了？有没有添入原文没列明的第四类？",
       "status": "partial"
     },
     {
@@ -44,8 +42,6 @@
         ".explicit",
         ".undetermined"
       ],
-      "reading": "明列的治安保卫委员会直接认定在列；其他种类没有已核实依据时待核，不判为排除。",
-      "question": "原文保留「等」后，模型是否仍把未列明的类别一律排除？",
       "status": "partial"
     },
     {
@@ -66,8 +62,6 @@
         ".mediateDisputes",
         ".mediate"
       ],
-      "reading": "该款的职责主体是居民委员会、村民委员会；人民调解委员会承担何种具体职能须另核法源。",
-      "question": "「调解民间纠纷」是否被错误挪给本款列出的下属委员会？",
       "status": "partial"
     },
     {
@@ -85,8 +79,6 @@
       "identifiers": [
         "grassrootsAutonomyType"
       ],
-      "reading": "把居民委员会、村民委员会归入基层群众性自治组织；没有据此建立具体机关身份或授权。",
-      "question": "这项分类有没有被当成某个具体组织已成立，或已获得某项职权？",
       "status": "partial"
     },
     {
@@ -106,8 +98,6 @@
         ".county",
         ".aboveCounty"
       ],
-      "reading": "县级和县级以上的地方人大纳入常委会设立规则；机关类别和层级分别保留。",
-      "question": "模型是否漏了县级本身，或把县级以下也算进去？",
       "status": "partial"
     },
     {
@@ -127,8 +117,6 @@
         ".autonomousOrgan",
         "none"
       ],
-      "reading": "不把「自治机关」自动归成一个独立的第四类实体；这里没有一个可据此直接返回的机关类别。",
-      "question": "这里的「未给出分类」有没有被误读成「自治机关不存在」？",
       "status": "manual"
     },
     {
@@ -149,8 +137,6 @@
         "highestOrganOfStatePower",
         "npcIdentity.expected"
       ],
-      "reading": "全国人大是最高国家权力机关。全国人大常委会是其常设机关，不与全国人大等同。",
-      "question": "模型是否保留了「最高」和「常设」的区别？",
       "status": "manual"
     },
     {
@@ -171,8 +157,6 @@
         "Nat → Nat → Bool",
         "sameTerm"
       ],
-      "reading": "给定两项届期长度，模型只核对相等；不推算某一届的起止日。",
-      "question": "是否只表达了同届期长度，还是额外推定了起止日或其他资格？",
       "status": "manual"
     },
     {
@@ -192,8 +176,6 @@
       "identifiers": [
         ".approve"
       ],
-      "reading": "自治区的自治条例、单行条例报全国人大常委会批准后生效；「批准」对应源码值 `.approve`。",
-      "question": "「批准」是否被错译成「备案」？批准机关和「批准后生效」的条件是否都保留？",
       "status": "partial"
     },
     {
@@ -213,8 +195,6 @@
         "LegalModel.Versioned.fromEditions",
         ".amended2018"
       ],
-      "reading": "模型对照分别绑定各版原文；此卡只使用2018版结构化Norm，不把后版结果传播给早期版本。",
-      "question": "版别切换后，是否仍能回到相应原文，而不是把2018年的结构化核验当成历史版核验？",
       "status": "manual"
     },
     {
@@ -230,8 +210,6 @@
       "identifiers": [
         "decodeCoveredClauses"
       ],
-      "reading": "按该处正式解码规则显示列举切分；「等」单列为开放标记。这不是通用分词器的输出。",
-      "question": "原词和分隔符能否回拼？「等」有没有被吞进机构名称？",
       "status": "partial"
     },
     {
@@ -247,8 +225,6 @@
       "identifiers": [
         ".otherCommittees"
       ],
-      "reading": "原文区间从已生成映射记录读取。文字映射、结构对照、法律人工审定分别显示。",
-      "question": "覆盖分母是否取固定原文字符而不是切词数？是否把未映射标点或未审核语义藏在一个百分比里？",
       "status": "partial"
     }
   ]

@@ -70,7 +70,45 @@ def source_coverage(row: dict, quote: str) -> dict:
     }
 
 
-def build(seed: dict, read=read_at) -> dict:
+
+def export_readings(commit: str, norm_statement: str, mapped: int, total: int) -> dict:
+    """Evaluate compiled Semantics rather than parsing declarations as text."""
+    # The pilot deliberately rejects mixed source versions, even for unrelated
+    # Semantics edits, rather than treating the checkout as the evidence pin.
+    subprocess.run(["git", "diff", "--quiet", commit, "--", "CnLaw"], cwd=ROOT, check=True)
+    payload = subprocess.check_output(
+        ["lake", "env", "lean", "--run", "scripts/ExportReviewComparisonReadings.lean", commit, norm_statement, str(mapped), str(total)],
+        cwd=ROOT,
+    )
+    return json.loads(payload.decode("utf-8"))
+
+
+def select_exported_question(card_id: str, reading: dict | None, comparison: dict) -> str:
+    # This helper chooses existing exported data, never composes questions.
+    for control in comparison["controls"]:
+        if card_id == control["id"]:
+            return control["question"]
+    if card_id == "norm-segments":
+        return comparison["segmentation"]["question"]
+    if card_id == "source-coverage":
+        return comparison["coverage"]["question"]
+    if reading is None:
+        raise ValueError(f"No compiled review target for {card_id}")
+    return reading["reviewQuestion"]
+
+
+def check_reading(card: dict, reading: dict, seed: dict, source_line: str) -> None:
+    p = reading["source"]["provision"]
+    if (p["instrument"], p["edition"], p["article"], p["paragraph"]) != (
+        seed["instrument"], seed["edition"], card["article"], card["paragraph"],
+    ):
+        raise ValueError(f"Compiled source location mismatch: {card['id']}")
+    if (not reading["conclusion"].strip() or reading["revision"] != seed["source_commit"]
+            or reading["source"]["quotation"] not in source_line):
+        raise ValueError(f"Missing or unpinned Reading: {card['id']}")
+
+
+def build(seed: dict, read=read_at, readings_from=export_readings) -> dict:
     commit = seed["source_commit"]
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("Expected a pinned commit")
@@ -93,6 +131,18 @@ def build(seed: dict, read=read_at) -> dict:
         if (row := json.loads(line[len(marker):]))["key"] == key
     ]
     (mapping_index, mapping), = rows
+    coverage = source_coverage(mapping, quote)
+    formal = readings_from(commit, what, coverage["covered"], coverage["denominator"])
+    readings = formal["readings"]
+    projection = formal["projection"]
+    if projection["actor"] != who:
+        raise ValueError("Norm actor does not match the compiled baseline projection")
+    (marker_control,) = (x for x in projection["negativeStatementVariants"]
+                         if x["replacement"] == what.replace("等委员会", "委员会", 1)
+                         and x["replacement"] != what)
+    (actor_control,) = projection["negativeActorVariants"]
+    if marker_control["disagrees"] is not True or actor_control["disagrees"] is not True:
+        raise ValueError("Compiled comparison failed to distinguish a negative control")
     comparison = {
         "baseline": {
             "kind": "duty", "who": who, "what": what, "when": when, "amount": amount,
@@ -100,23 +150,29 @@ def build(seed: dict, read=read_at) -> dict:
         },
         "controls": [
             {"id": "committee-enumeration", "field": "what", "original": what,
-             "replacement": what.replace("等委员会", "委员会", 1),
-             "expected": "disagreement", "status": "injected-control"},
+             "replacement": marker_control["replacement"], "question": marker_control["question"],
+             "observed": "disagreement", "status": "injected-control"},
             {"id": "committee-duty-actor", "field": "who", "original": who,
-             "replacement": "人民调解委员会",
-             "expected": "disagreement", "status": "injected-control"},
+             "replacement": actor_control["replacement"], "question": actor_control["question"],
+             "observed": "disagreement", "status": "injected-control"},
         ],
+        "unlistedScopeWithNoExternalBasis": projection["scopeNoExternalBasis"],
         "segmentation": {
             "basis": "existing clause and enumeration decoder, not NLP output",
             "field": "what", "unit": "Unicode code point", "segments": segment_what(what),
+            "question": projection["segmentationQuestion"],
         },
         "coverage": {
-            **source_coverage(mapping, quote), "sourceUrl": url(commit, COVERAGE, mapping_index),
+            **coverage, "sourceUrl": url(commit, COVERAGE, mapping_index),
+            "question": projection["coverageQuestion"],
         },
     }
     cards = []
     ids = set()
     for card in seed["cards"]:
+        if set(card) != {"id", "shapes", "article", "paragraph", "source_line", "highlight",
+                         "module", "start", "end", "identifiers", "status"}:
+            raise ValueError("Card registry must not supply model readings or review questions")
         if card["id"] in ids:
             raise ValueError(f"Duplicate card: {card['id']}")
         ids.add(card["id"])
@@ -131,6 +187,11 @@ def build(seed: dict, read=read_at) -> dict:
             raise ValueError(f"Missing or ambiguous text anchor for {card['id']}")
         if not all(identifier in excerpt for identifier in card["identifiers"]):
             raise ValueError(f"Missing Lean identifier for {card['id']}")
+        compiled = readings.get(card["id"])
+        if compiled is not None:
+            check_reading(card, compiled, seed, original)
+        statement = compiled["conclusion"] if compiled else ""
+        question = select_exported_question(card["id"], compiled, comparison)
         begin = original.index(card["highlight"])
         cards.append({
             "exampleId": card["id"], "association": "unlinked",
@@ -140,13 +201,14 @@ def build(seed: dict, read=read_at) -> dict:
                 "url": url(commit, CORPUS, card["source_line"]),
             },
             "plain": {
-                "modelReading": card["reading"], "reviewQuestion": card["question"],
+                "modelReading": statement, "reviewQuestion": question,
+                "scopeNote": compiled["scopeNote"] if compiled else None,
                 "evidenceLevel": card["status"], "reviewStatus": "not-reviewed",
                 # Deliberately visible even when the entire source panel is collapsed.
                 "verbatimModelIdentifiers": card["identifiers"],
             },
             "technical": {
-                "shapes": card["shapes"], "language": "lean",
+                "shapes": card["shapes"], "language": "lean", "reading": compiled,
                 "source": excerpt, "sourceUrl": url(commit, file, start, end),
                 "startLine": start, "endLine": end,
             },
@@ -188,7 +250,8 @@ def render_html(packet: dict) -> str:
             f'<article><h2>{number}. 第 {card["article"]} 条 · {escape(card["paragraph"])}</h2>'
             f'<div class="compare"><section><h3>原文</h3><p>{highlighted}</p>'
             f'<a href="{cite}">固定版原文</a></section>'
-            f'<section><h3>模型表达</h3><p>{escape(plain["modelReading"])}</p></section></div>'
+            f'<section><h3>Semantics 读法</h3><p>{escape(plain["modelReading"] or "无对应 Reading")}</p>'
+            f'<p>{escape(plain.get("scopeNote") or "")}</p></section></div>'
             f'<p><strong>待核：</strong>{escape(plain["reviewQuestion"])}</p>'
             f'<p>源码原标识：{tokens}</p><details><summary>切换查看 Lean 源码</summary>'
             f'<p><a href="{link}">固定提交与行号</a></p>'
