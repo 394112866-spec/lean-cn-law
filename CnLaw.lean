@@ -18,6 +18,8 @@ import CnLaw.Kernel.OrganizationIdentity
 import CnLaw.Kernel.RulePair
 import CnLaw.Kernel.Schedule
 import CnLaw.Kernel.StatutoryHolidayCalendar
+import CnLaw.Kernel.TemporalOrganization
+import CnLaw.Kernel.TemporalPersonCollection
 import CnLaw.Kernel.TemporalValidity
 import CnLaw.Kernel.TextPosition
 import CnLaw.Kernel.ThresholdChange
@@ -977,8 +979,10 @@ import CnLaw.Semantics.Shared.NumericBounds
 import CnLaw.Semantics.Shared.OpenEnumeration
 import CnLaw.Semantics.Shared.PoliticalConcepts
 import CnLaw.Semantics.Shared.PublicAffairs
+import CnLaw.Semantics.Shared.Qualifiers
 import CnLaw.Semantics.Shared.QuantityCriteria
 import CnLaw.Semantics.Shared.Relations
+import CnLaw.Semantics.Shared.StateOrganizations
 import CnLaw.Semantics.Shared.StatutoryAllocation
 import CnLaw.Semantics.Shared.StatutorySchedule
 import CnLaw.Semantics.Shared.StatutoryTimePeriodBridge
