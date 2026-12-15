@@ -37,13 +37,7 @@
     <path d="M20.5,30.7 C18.4,28 19.2,24.4 21.4,23.8 C22.4,26.2 21.8,28.8 20.5,30.7 Z"/>
     <path d="M24.1,26.5 C22.9,23.6 24.5,20.8 26.9,20.8 C27.1,23.1 25.9,25.2 24.1,26.5 Z"/>
   </g>
-  <g transform="translate(38, 39.2) scale(0.84) translate(-38, -37.5)">
-    <rect x="28.5" y="29" width="2.3" height="17" rx="0.6" fill="#1854C0"/>
-    <rect x="45.2" y="29" width="2.3" height="17" rx="0.6" fill="#1854C0"/>
-    <rect x="29.3" y="36.3" width="17.4" height="2.3" rx="0.6" fill="#1854C0"/>
-    <rect x="37" y="25.8" width="2" height="23.4" rx="0.6" fill="#1B8CA8"/>
-    <polygon points="38,33.5 41.9,37.4 38,41.3 34.1,37.4" fill="url(#goldFill)"/>
-  </g>
+  <text x="38" y="45" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="18" font-weight="700" fill="#181830">#1</text>
 
   <line x1="69" y1="18" x2="69" y2="62" stroke="#B49060" stroke-opacity="0.26" stroke-width="0.85"/>
 
