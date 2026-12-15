@@ -19,19 +19,19 @@
 /CnLaw/Kernel/ @zaenzhang @maix00 @Sierror0908 @Charlie-Wang-03 @Penryn-wu
 /CnLaw/Generated/ @zaenzhang @maix00 @laazy @mengmengjiang1999
 /CnLaw/Examples/ @zaenzhang @maix00
-/CnLaw/Findings/ @taohuang1998th-droid @Penryn-wu @King-ty @ripple-zhu @Charlie-Wang-03
+/CnLaw/Findings/ @Penryn-wu @King-ty @ripple-zhu @Charlie-Wang-03
 /scripts/ @zaenzhang @Acfufu @laazy @King-ty @Sierror0908 @mengmengjiang1999 @asecond001
 /.agents/skills/ @crazywoola @Acfufu @laazy @zaenzhang @Penryn-wu
 
 # Statutory corpora & semantic audit review packets
 /corpus/ @laazy @WenjieChenfromChina @mengmengjiang1999 @asecond001
-/reports/national_300_semantic_audit/ @taohuang1998th-droid @maix00 @Nimm0ny @King-ty
+/reports/national_300_semantic_audit/ @maix00 @Nimm0ny @King-ty
 
 # Legal Semantics — Constitution + all 8 PRC legal departments + shared primitives (opt-in domain routing)
 /CnLaw/Semantics/Constitution/ @Sierror0908 @youwei16
 /CnLaw/Semantics/Constitutional/ @Sierror0908 @youwei16
 /CnLaw/Semantics/CivilCommercial/ @laazy @WenjieChenfromChina @GarrisonDivision @ripple-zhu
-/CnLaw/Semantics/CivilCommercial/Bankruptcy/ @taohuang1998th-droid @weartem13 @ripple-zhu
+/CnLaw/Semantics/CivilCommercial/Bankruptcy/ @weartem13 @ripple-zhu
 /CnLaw/Semantics/Administrative/ @King-ty @asecond001
 /CnLaw/Semantics/Economic/ @GarrisonDivision @King-ty @alexfanzong
 /CnLaw/Semantics/Economic/Taxation/ @GarrisonDivision @alexfanzong @zaenzhang
