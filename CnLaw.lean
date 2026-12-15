@@ -1129,6 +1129,7 @@ import CnLaw.Semantics.Social.Pension.ShanghaiTownPensionTransfer
 import CnLaw.Semantics.Social.Pension.ShanghaiTransitionalPension
 import CnLaw.Semantics.Social.Pension.SystemTransition
 import CnLaw.Semantics.Social.Pension.Verification
+import CnLaw.Semantics.Social.ReturnedOverseasChinese.Settlement
 import CnLaw.Semantics.Social.Science.Support
 import CnLaw.Semantics.Social.SocialInsurance.Arrears
 import CnLaw.Semantics.Social.SocialInsurance.Assessment
