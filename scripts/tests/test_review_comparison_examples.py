@@ -60,10 +60,9 @@ class ReviewComparisonExamplesTests(unittest.TestCase):
     def test_questions_are_selected_from_compiled_evidence(self):
         from export_review_comparison_examples import select_exported_question
 
-        compare = {"controls": [{"id": "x", "question": "compiled counterexample"}],
+        compare = {
                    "segmentation": {"question": "compiled segmentation"},
                    "coverage": {"question": "compiled coverage"}}
-        self.assertEqual(select_exported_question("x", None, compare), "compiled counterexample")
         self.assertEqual(select_exported_question("source-coverage", None, compare), "compiled coverage")
         self.assertEqual(select_exported_question("model", {"reviewQuestion": "source changed"}, compare),
                          "source changed")

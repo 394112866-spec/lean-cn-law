@@ -71,13 +71,13 @@ def source_coverage(row: dict, quote: str) -> dict:
 
 
 
-def export_readings(commit: str, norm_statement: str, mapped: int, total: int) -> dict:
+def export_readings(commit: str, mapped: int, total: int) -> dict:
     """Evaluate compiled Semantics rather than parsing declarations as text."""
     # The pilot deliberately rejects mixed source versions, even for unrelated
     # Semantics edits, rather than treating the checkout as the evidence pin.
     subprocess.run(["git", "diff", "--quiet", commit, "--", "CnLaw"], cwd=ROOT, check=True)
     payload = subprocess.check_output(
-        ["lake", "env", "lean", "--run", "scripts/ExportReviewComparisonReadings.lean", commit, norm_statement, str(mapped), str(total)],
+        ["lake", "env", "lean", "--run", "scripts/ExportReviewComparisonReadings.lean", commit, str(mapped), str(total)],
         cwd=ROOT,
     )
     return json.loads(payload.decode("utf-8"))
@@ -85,9 +85,6 @@ def export_readings(commit: str, norm_statement: str, mapped: int, total: int) -
 
 def select_exported_question(card_id: str, reading: dict | None, comparison: dict) -> str:
     # This helper chooses existing exported data, never composes questions.
-    for control in comparison["controls"]:
-        if card_id == control["id"]:
-            return control["question"]
     if card_id == "norm-segments":
         return comparison["segmentation"]["question"]
     if card_id == "source-coverage":
@@ -132,41 +129,29 @@ def build(seed: dict, read=read_at, readings_from=export_readings) -> dict:
     ]
     (mapping_index, mapping), = rows
     coverage = source_coverage(mapping, quote)
-    formal = readings_from(commit, what, coverage["covered"], coverage["denominator"])
-    readings = formal["readings"]
-    projection = formal["projection"]
-    if projection["actor"] != who:
-        raise ValueError("Norm actor does not match the compiled baseline projection")
-    (marker_control,) = (x for x in projection["negativeStatementVariants"]
-                         if x["replacement"] == what.replace("等委员会", "委员会", 1)
-                         and x["replacement"] != what)
-    (actor_control,) = projection["negativeActorVariants"]
-    if marker_control["disagrees"] is not True or actor_control["disagrees"] is not True:
-        raise ValueError("Compiled comparison failed to distinguish a negative control")
+    formal = readings_from(commit, coverage["covered"], coverage["denominator"])
     comparison = {
         "baseline": {
             "kind": "duty", "who": who, "what": what, "when": when, "amount": amount,
             "scope": scope, "quote": quote, "sourceUrl": url(commit, NORM, norm_index),
         },
-        "controls": [
-            {"id": "committee-enumeration", "field": "what", "original": what,
-             "replacement": marker_control["replacement"], "question": marker_control["question"],
-             "observed": "disagreement", "status": "injected-control"},
-            {"id": "committee-duty-actor", "field": "who", "original": who,
-             "replacement": actor_control["replacement"], "question": actor_control["question"],
-             "observed": "disagreement", "status": "injected-control"},
-        ],
-        "unlistedScopeWithNoExternalBasis": projection["scopeNoExternalBasis"],
         "segmentation": {
             "basis": "existing clause and enumeration decoder, not NLP output",
             "field": "what", "unit": "Unicode code point", "segments": segment_what(what),
-            "question": projection["segmentationQuestion"],
+            "question": formal["segmentationQuestion"],
         },
         "coverage": {
             **coverage, "sourceUrl": url(commit, COVERAGE, mapping_index),
-            "question": projection["coverageQuestion"],
+            "question": formal["coverageQuestion"],
         },
     }
+    norm_evidence = {}
+    for (article, paragraph), name in {(96, "2"): "i_209", (111, "2"): "i_237", (116, "1"): "i_243",
+                                        (60, "2"): "i_131", (74, "1"): "i_158", (64, "1"): "i_136", (64, "2"): "i_137"}.items():
+        (lineno, line), = ((i, line) for i, line in enumerate(norm_lines, 1)
+                          if line.startswith(f"def {name} : Item") and f"s_{article}," in line)
+        norm_evidence[article, paragraph] = {"raw": line, "sourceUrl": url(commit, NORM, lineno)}
+
     cards = []
     ids = set()
     for card in seed["cards"]:
@@ -187,11 +172,12 @@ def build(seed: dict, read=read_at, readings_from=export_readings) -> dict:
             raise ValueError(f"Missing or ambiguous text anchor for {card['id']}")
         if not all(identifier in excerpt for identifier in card["identifiers"]):
             raise ValueError(f"Missing Lean identifier for {card['id']}")
-        compiled = readings.get(card["id"])
+        point = formal["points"].get(card["id"])
+        compiled = point["reading"] if point else None
         if compiled is not None:
             check_reading(card, compiled, seed, original)
         statement = compiled["conclusion"] if compiled else ""
-        question = select_exported_question(card["id"], compiled, comparison)
+        question = select_exported_question(card["id"], point, comparison)
         begin = original.index(card["highlight"])
         cards.append({
             "exampleId": card["id"], "association": "unlinked",
@@ -209,6 +195,8 @@ def build(seed: dict, read=read_at, readings_from=export_readings) -> dict:
             },
             "technical": {
                 "shapes": card["shapes"], "language": "lean", "reading": compiled,
+                "mapping": point["mapping"] if point else [],
+                "norm": norm_evidence.get((card["article"], card["paragraph"])),
                 "source": excerpt, "sourceUrl": url(commit, file, start, end),
                 "startLine": start, "endLine": end,
             },
@@ -246,6 +234,14 @@ def render_html(packet: dict) -> str:
         link = escape(tech["sourceUrl"], quote=True)
         tokens = " ".join(f'<code>{escape(token)}</code>' for token in plain["verbatimModelIdentifiers"])
         highlighted = escape(text[:start]) + '<mark>' + escape(text[start:end]) + '</mark>' + escape(text[end:])
+        mapping = "".join(
+            '<li>' + escape(row["text"]) + ' → ' +
+            " ".join(f'<code>{escape(value)}</code>' for value in row["values"]) + '</li>'
+            for row in tech.get("mapping", [])
+        )
+        norm = tech.get("norm")
+        norm_panel = (f'<details><summary>固定 Norm 记录</summary><a href="{escape(norm["sourceUrl"], quote=True)}">'
+                      f'查看来源</a><pre>{escape(norm["raw"])}</pre></details>') if norm else ""
         chunks.append(
             f'<article><h2>{number}. 第 {card["article"]} 条 · {escape(card["paragraph"])}</h2>'
             f'<div class="compare"><section><h3>原文</h3><p>{highlighted}</p>'
@@ -253,7 +249,9 @@ def render_html(packet: dict) -> str:
             f'<section><h3>Semantics 读法</h3><p>{escape(plain["modelReading"] or "无对应 Reading")}</p>'
             f'<p>{escape(plain.get("scopeNote") or "")}</p></section></div>'
             f'<p><strong>待核：</strong>{escape(plain["reviewQuestion"])}</p>'
-            f'<p>源码原标识：{tokens}</p><details><summary>切换查看 Lean 源码</summary>'
+            f'<p>源码原标识：{tokens}</p>'
+            + (f'<ul>{mapping}</ul>' if mapping else "") + norm_panel +
+            f'<details><summary>切换查看 Lean 源码</summary>'
             f'<p><a href="{link}">固定提交与行号</a></p>'
             f'<pre><code>{escape(tech["source"])}</code></pre></details></article>'
         )

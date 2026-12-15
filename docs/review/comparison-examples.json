@@ -132,7 +132,7 @@
       "highlight": "中华人民共和国全国人民代表大会是最高国家权力机关",
       "module": "StateInstitutions/InstitutionalPowers",
       "start": 30,
-      "end": 49,
+      "end": 60,
       "identifiers": [
         "highestOrganOfStatePower",
         "npcIdentity.expected"
@@ -224,6 +224,143 @@
       "end": 321,
       "identifiers": [
         ".otherCommittees"
+      ],
+      "status": "partial"
+    },
+    {
+      "id": "approval-filing",
+      "shapes": [
+        "inductive",
+        "product",
+        "list"
+      ],
+      "article": 116,
+      "paragraph": "1",
+      "source_line": 349,
+      "highlight": "并报全国人民代表大会常务委员会备案",
+      "module": "StateInstitutions/LocalOrgans/AutonomousLegislation",
+      "start": 74,
+      "end": 88,
+      "identifiers": [
+        ".approve",
+        ".file"
+      ],
+      "status": "partial"
+    },
+    {
+      "id": "approval-requirements",
+      "shapes": [
+        "inductive",
+        "product",
+        "list"
+      ],
+      "article": 116,
+      "paragraph": "1",
+      "source_line": 349,
+      "highlight": "报省或者自治区的人民代表大会常务委员会批准后生效",
+      "module": "StateInstitutions/LocalOrgans/AutonomousLegislation",
+      "start": 94,
+      "end": 107,
+      "identifiers": [
+        "approvalEffect",
+        "sameParentProvinceOrRegion"
+      ],
+      "status": "partial"
+    },
+    {
+      "id": "permission-polarity",
+      "shapes": [
+        "function",
+        "three-state"
+      ],
+      "article": 74,
+      "paragraph": "1",
+      "source_line": 241,
+      "highlight": "非经全国人民代表大会会议主席团许可",
+      "module": "StateInstitutions/NationalPeopleCongress/DeputyProtection",
+      "start": 24,
+      "end": 41,
+      "identifiers": [
+        "presidium.not",
+        "standingCommittee.not"
+      ],
+      "status": "partial"
+    },
+    {
+      "id": "vote-strict-majority",
+      "shapes": [
+        "inductive",
+        "structure",
+        "product"
+      ],
+      "article": 64,
+      "paragraph": "2",
+      "source_line": 198,
+      "highlight": "全体代表的过半数",
+      "module": "StateInstitutions/NationalPeopleCongress/LegislativePowers",
+      "start": 235,
+      "end": 248,
+      "identifiers": [
+        ".strictlyMore"
+      ],
+      "status": "partial"
+    },
+    {
+      "id": "vote-inclusive-two-thirds",
+      "shapes": [
+        "inductive",
+        "structure",
+        "product"
+      ],
+      "article": 64,
+      "paragraph": "1",
+      "source_line": 197,
+      "highlight": "全体代表的三分之二以上",
+      "module": "StateInstitutions/NationalPeopleCongress/LegislativePowers",
+      "start": 250,
+      "end": 256,
+      "identifiers": [
+        ".atLeast"
+      ],
+      "status": "partial"
+    },
+    {
+      "id": "ordinary-election-deadline",
+      "shapes": [
+        "function",
+        "option",
+        "boolean"
+      ],
+      "article": 60,
+      "paragraph": "2",
+      "source_line": 170,
+      "highlight": "任期届满的两个月以前",
+      "module": "StateInstitutions/NationalPeopleCongress/Congress",
+      "start": 192,
+      "end": 205,
+      "identifiers": [
+        "ordinaryElectionBinding",
+        "Ymd"
+      ],
+      "status": "partial"
+    },
+    {
+      "id": "emergency-election-deadline",
+      "shapes": [
+        "list",
+        "inductive",
+        "product"
+      ],
+      "article": 60,
+      "paragraph": "2",
+      "source_line": 170,
+      "highlight": "在非常情况结束后一年内",
+      "module": "StateInstitutions/NationalPeopleCongress/Congress",
+      "start": 598,
+      "end": 608,
+      "identifiers": [
+        "emergencyElectionDeadline",
+        "一年内"
       ],
       "status": "partial"
     }

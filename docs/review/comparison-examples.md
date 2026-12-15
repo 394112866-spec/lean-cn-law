@@ -1,27 +1,31 @@
-# 法学复核对照出口 / Source-driven legal review comparison export
+# 对形式化本身的法学复核 / Legal review of the formalization
 
-关联 [#1966](https://github.com/lean-cn-law/lean-cn-law/issues/1966) 与 [T02.1 #2148](https://github.com/lean-cn-law/lean-cn-law/pull/2148/files)。
+关联 [#1966](https://github.com/lean-cn-law/lean-cn-law/issues/1966) 和 [#2148](https://github.com/lean-cn-law/lean-cn-law/pull/2148/files)。
 
-**正式读法和争点不由前端另写。** 本试点编译并读取现有 Semantics 的 `LegalModel.reading`、法源、解释结论和范围；争点按已导出的证据生成。第111条两个负向对照取自真实 Norm 和 Semantics 投影本来声明的语句变异、主体反例。纯切分和覆盖数据无对应法律 Reading 时不补造。JSON 标记未关联，既不是 T01 题包，也未进行人工审定。
+这里要核对的是**既有模型是否忠实表达现行版或指定历史版的条文**，不是认定法律本身有漏洞。Lean 可以验证模型内的推导；法律复核另问模型的主体、前提、范围和结论是否有法源支持。以下材料均来自没有人为改写的原文、Semantics 模型及已有抽取。它们是待核问题，不是错误结论、人工表决或已分配的 T01 题包。
 
-No parallel front-end readings or independently authored points: the pilot evaluates existing Semantics models, including the source, conclusion and scope of their `LegalModel.reading`. The Article 111 controls are derived from the real Norm and the statement/actor counterexamples declared by its projection. Pure segmentation and coverage carry no invented reading. The export is unlinked and not a T01 packet or a completed legal review.
+This pilot asks whether existing models faithfully capture their version-bound sources, not whether the legislation itself is defective. It uses unmodified source text, Semantics and existing Norm records. The cards are questions for review, not confirmed errors, opinions or assigned T01 packets.
+
+| 复核类型 / Dimension | 真实条文与需要区分的语义 / Source and review question |
+| --- | --- |
+| 枚举范围扩大或缩小 / Enumeration scope | 第96条的「县级以上」在映射里分为县级与县级以上；第111条的明列项及「等」是否保留开放范围？ |
+| 主体、角色、动作 / Subject, role, action | 第57条的最高机关与常设机关；第116条的批准与备案是否各有正确主体，是否还有未表达的生效条件？ |
+| 条件、例外和未知 / Preconditions, exceptions, unknown | 第74条「非经许可」的方向和会期；第116条批准机关的所属地域及证据缺失时如何处理。 |
+| 比较边界与分母 / Threshold and denominator | 第64条「以上」与「过」对等号的处理不同；是否都以全体代表而非出席者为分母？ |
+| 期限和法源版本 / Duration and edition | 第60条通常选举与紧急情况下的起算、期间是否区分；第93条届期相同是否被扩大为个案起止日相同；第111条历史版与当前结构化对照是否分别保留。 |
+| 抽取和覆盖 / Extraction and coverage | 第74条条件字段和原文的否定方向；第64条第一款真实抽取只结构化提议不等于已经抽出表决门槛；第111条列举标记、切分和固定原文覆盖。 |
+
+## 重现 / Reproduce
 
 ```sh
-lake build +CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization +CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.AutonomousLegislation +CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers +CnLaw.Semantics.Constitution.StateInstitutions.CentralMilitaryCommission +CnLaw.Kernel.InterpretationReview
+lake build +CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization +CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.AutonomousLegislation +CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers +CnLaw.Semantics.Constitution.StateInstitutions.CentralMilitaryCommission +CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyProtection +CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers +CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress +CnLaw.Kernel.InterpretationReview
 python scripts/export_review_comparison_examples.py -o build/review-comparison-examples.json --html build/review-comparison-preview.html
 ```
 
-[Lean 导出入口](../../scripts/ExportReviewComparisonReadings.lean)通过具名常量读取现有模型。 [清单](comparison-examples.json)只选定试点、区间和展示所需的原标识，不含释义和问题；它不是覆盖表。必须从包含该清单所指 Semantics 版本的工作区执行，源码版本不同就拒绝，不混用已有构建产物。
+[Lean 入口](../../scripts/ExportReviewComparisonReadings.lean)读取实际的 `LegalModel.reading`、法源和枚举映射条目，产生待核题面；[样例选择清单](comparison-examples.json)只提供定位和展示信息，不写读法和问题。没有 Reading 的纯抽取或覆盖卡不补造一个。若本地法源树和固定提交不一致，则拒绝导出。题包未匹配时保持未关联。
 
-The Lean entry point evaluates named declarations. The manifest selects examples, source ranges and verbatim identifiers; it is not a coverage registry. A checkout whose law source tree differs from the evidence pin is rejected.
+The Lean entry point produces questions from actual models and their mapping entries; the selection manifest only locates examples. Pure extraction or coverage cards do not acquire an invented Reading. The exporter rejects mixed source revisions and leaves unmatched examples unlinked.
 
-## 前端契约 / Display contract
+默认并排看原文与模型读法；真实映射行和原标识可见，例如「批准」和 `.approve` 都保留。可单独展开固定版 Lean 与 Norm 来源。第111条的分片可还原真实 `what` 字段，文字覆盖单列未覆盖字符，不冒充法律意义完整。预览只读，不提交意见。
 
-- 默认显示条文原文、Semantics 原样导出的读法（或明确无对应读法）和由对照证据派生的问题。可逐卡展开固定版 Lean 源码。法条「批准」和模型 `.approve` 并列保留。
-- 原文与 Norm 的严格字段互相独立。第111条第二款留出两个独立负向对照：只改变 `what`，或只改变 `who`。分别显示源记录和变异，不把测试样例写成生产缺陷。
-- 展示真实 Norm 片段、重建顺序及原文覆盖区间。未覆盖字符单列。覆盖字符数不代表结构、行为或实体法律含义已经审定。
-- 试点包括枚举、记录、列表、积、可选值、自然数与布尔值、命题、函数、三态和版别选择等。不是任意 Lean 类型的翻译器。脱离可追溯模型、原文版本不符或者解释字段无值时，不给默认解释。
-
-Default to the original passage, the exact exported reading (or a clear absence), and a question derived from the comparison evidence. The user may expand commit-pinned Lean, and verbatim labels such as `.approve` remain visible next to original terms. Article 111(2) exposes two separate injected controls. Norm segments, source spans and unmapped characters are shown separately, without implying legal review or semantic completeness. The selection samples common representation shapes; it is not a universal translator.
-
-预览是只读 HTML，不保存或提交意见。此 PR 不实现入队、可信题包匹配或律师审定。 / The HTML is read-only: it does not save or submit opinions, assign packets or pronounce on the law.
+The default view shows the original and model reading side by side, including actual mapping entries and verbatim identifiers. Pinned Lean and Norm sources are expandable. Article 111’s segments reconstruct the actual `what` field; source coverage separately reports unmapped characters and is not legal completeness. The preview never submits opinions.
