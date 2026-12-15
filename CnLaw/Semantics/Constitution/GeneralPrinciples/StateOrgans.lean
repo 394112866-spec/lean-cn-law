@@ -417,6 +417,74 @@ theorem fundamentalSetMemberOfSelectedReading
   subst actual
   exact ⟨fundamental, recorded, equalSets ▸ member⟩
 
+/-- 若两个当日判据都确认这项具名制度，按日指代形成单元素集合。 -/
+@[legal_auxiliary "当日中国特色社会主义制度是具名制度，单元素集合还需两项当日归类证据"]
+theorem chineseSystemSetAtSingleton (facts : Article1SystemFacts) (day : Day)
+    (system : PoliticalSystemId) (socialist chinese : PoliticalSystemSet)
+    (identity : facts.systemForRoleAt .inUse day = some system)
+    (socialistCriterion : facts.uniqueSystemsAt .socialism day = some socialist)
+    (chineseCriterion : facts.uniqueSystemsAt .socialismWithChineseCharacteristics day = some chinese)
+    (socialistMember : socialist system) (chineseMember : chinese system) :
+    facts.chineseSystemSetAt day = some (fun candidate => candidate = system) := by
+  unfold Article1SystemFacts.chineseSystemSetAt
+  rw [identity, socialistCriterion, chineseCriterion]
+  change some (fun candidate : PoliticalSystemId => candidate = system ∧ socialist candidate ∧ chinese candidate) = some (fun candidate => candidate = system)
+  congr 1
+  funext candidate
+  apply propext
+  constructor
+  · intro member
+    exact member.1
+  · intro same
+    subst candidate
+    exact ⟨rfl, socialistMember, chineseMember⟩
+
+/-- 示例推论：只有当首句左侧选择精确的按日指代，右侧才随集合相等成为单元素集合。 -/
+@[legal_auxiliary "在所选左侧等于按日指代的集合时，把首句接到单元素结论"]
+theorem fundamentalSetIsDatedChineseSingleton
+    (inputs : FundamentalSystemStatementInputs) (day : Day) (system : PoliticalSystemId)
+    (sentence : fundamentalSystemAt inputs day) (choice : FundamentalSystemReadingChoice)
+    (chosen : inputs.choiceAt day = some choice)
+    (readingIsDated : inputs.facts.chineseSystemSetAt day = some
+      (fundamentalComparisonSet inputs.facts.systems choice.reading choice.classification))
+    (socialist chinese : PoliticalSystemSet)
+    (identity : inputs.facts.systemForRoleAt .inUse day = some system)
+    (socialistCriterion : inputs.facts.uniqueSystemsAt .socialism day = some socialist)
+    (chineseCriterion : inputs.facts.uniqueSystemsAt .socialismWithChineseCharacteristics day = some chinese)
+    (socialistMember : socialist system) (chineseMember : chinese system) :
+    inputs.facts.fundamentalSetOn day = some (fun candidate => candidate = system) := by
+  obtain ⟨actual, fundamental, actualChosen, _, _, _, recorded, equalSets⟩ := sentence
+  have same : actual = choice := Option.some.inj (actualChosen.symm.trans chosen)
+  subst actual
+  have asSingleton := chineseSystemSetAtSingleton inputs.facts day system socialist chinese
+    identity socialistCriterion chineseCriterion socialistMember chineseMember
+  have leftIsSingleton := Option.some.inj (readingIsDated.symm.trans asSingleton)
+  change fundamentalComparisonSet inputs.facts.systems choice.reading choice.classification =
+    fundamental at equalSets
+  simpa [equalSets.symm.trans leftIsSingleton] using recorded
+
+/-- 历史解释汇集参考日前、核对范围内确曾实行的制度；
+    这不是把本版宪法适用于过去的事件。 -/
+@[legal_auxiliary "历史集合从过去的具名制度事实产生，日期范围必须显式给出"]
+def historicalChineseSystems (facts : Article1SystemFacts) (withinHistory : Day → Prop)
+    (cutoff : Day) : PoliticalSystemSet :=
+  fun system => ∃ prior, prior < cutoff ∧ withinHistory prior ∧ facts.chineseSystemAt prior system
+
+@[legal_auxiliary "选定的解释如果把左侧读作历史制度集合，则其中已核实的制度属于参考日的根本制度集合"]
+theorem historicalChineseSystemIsFundamental
+    (inputs : FundamentalSystemStatementInputs) (cutoff prior : Day) (system : PoliticalSystemId)
+    (withinHistory : Day → Prop) (choice : FundamentalSystemReadingChoice)
+    (sentence : fundamentalSystemAt inputs cutoff)
+    (chosen : inputs.choiceAt cutoff = some choice)
+    (historicalReading : fundamentalComparisonSet inputs.facts.systems choice.reading choice.classification =
+      historicalChineseSystems inputs.facts withinHistory cutoff)
+    (earlier : prior < cutoff) (inScope : withinHistory prior)
+    (historicalSystem : inputs.facts.chineseSystemAt prior system) :
+    ∃ fundamental, inputs.facts.fundamentalSetOn cutoff = some fundamental ∧ fundamental system := by
+  apply fundamentalSetMemberOfSelectedReading inputs cutoff system sentence choice chosen
+  rw [historicalReading]
+  exact ⟨prior, earlier, inScope, historicalSystem⟩
+
 example (inputs : FundamentalSystemStatementInputs) (day : Day)
     (missing : inputs.choiceAt day = none) : ¬ fundamentalSystemAt inputs day := by
   simp [fundamentalSystemAt, missing]
@@ -837,7 +905,13 @@ example (facts : Article1SystemFacts) (day : Day) (reading : Article1ProtectionT
   { components := [
     ⟨"社会主义", "setCriterion", "词项表示时变概念对象；按日期另查既有通用解释，不把查询结果当作词项的类型。", .typed (.ideology .socialism) (.termInContext (fun (context : Article1SystemFacts) => context.ideology .socialism))⟩,
     ⟨"制度", "system", "按所选解释绑定的制度归类判据取得左侧集合；右侧也是制度集合。", .typed (.classifiedSystemFamily socialistSystemClass) (.termInContext (fun (systems : PoliticalSystemSet) (reading : ConceptReading) (classification : SystemClassification reading) => fundamentalComparisonSet systems reading classification))⟩,
-    ⟨"是", "relation", "在本版效力区间内逐日比较：左侧按当日所选解释得到的社会主义制度集合，与右侧根本制度集合相等。", .typed (.systemAttribution prcFundamentalSystemAttribute article1Paragraph2Window fundamentalSystemMembership) (.term systemSetsEqual)⟩,
+    ⟨"是", "relation", "在本版效力区间内逐日比较：按当日所选解释得到的社会主义制度集合，与根本制度集合相等。",
+      .typed (.systemAttribution prcFundamentalSystemAttribute article1Paragraph2Window fundamentalSystemMembership)
+        (.termWithExamples systemSetsEqual [
+          ⟨"若所选解释只指当天有据识别的中国特色社会主义制度 S，左侧是单元素集合 {S}，右侧根本制度集合也就是 {S}。",
+            _, fundamentalSetIsDatedChineseSingleton⟩,
+          ⟨"若所选解释指参考日前、在核对范围内曾实行的全部中国特色社会主义制度，则其中每项都属于参考日的根本制度集合；不表示本版宪法追溯生效。",
+            _, historicalChineseSystemIsFundamental⟩])⟩,
     ⟨"中华人民共和国", "organization", "复用第1款的国家身份。", .ordinary (.organization prcOrgId)⟩,
     ⟨"的", "modification", "将根本制度的归属限定为同一国家。", .ordinary (.possessive prcOrgId fundamentalSystemStatement.expected)⟩,
     ⟨"根本", "qualifier", "限定中华人民共和国的制度属性为根本地位。", .ordinary (.fundamentalRole prcFundamentalSystemAttribute.role)⟩,
