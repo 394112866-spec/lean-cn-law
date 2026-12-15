@@ -91,6 +91,24 @@ class FormalizationReviewTest(unittest.TestCase):
         self.assertEqual(actual["自主地"][0], "manner")
         self.assertTrue(actual["自主地"][1].endswith(".Manner.autonomous"))
 
+    def test_actual_norms_are_distinct_from_formalizations(self):
+        snapshot = json.loads((ROOT / SNAPSHOT).read_bytes())
+        group = next(g for g in snapshot["groups"] if
+                     (g["location"]["article"], g["location"]["edition"]) == (119, "2018-03-11"))
+        records = group["norms"]
+        self.assertTrue(records)
+        model_keys = {r["modelReview"]["pointId"] for r in group["readings"] if r.get("modelReview")}
+        norm_keys = {r["modelReview"]["pointId"] for r in records if r.get("modelReview")}
+        self.assertTrue(model_keys and norm_keys)
+        self.assertFalse(model_keys & norm_keys)
+        for row in records:
+            n = row["norm"]
+            self.assertEqual(n["kind"], "norm")
+            self.assertEqual(n["edition"], group["location"]["edition"])
+            self.assertEqual(n["location"]["article"], 119)
+            self.assertEqual(set(n["fields"]), {"kind", "who", "what", "cond", "exc", "when", "amt", "scope", "refs", "quote"})
+            self.assertTrue(n["fingerprint"])
+
     def test_workbench_preserves_original_shell_and_uses_no_demo_opinions(self):
         from render_zhang_formalization import CROSS_DATA, material, render_zhang
         data = json.loads((ROOT / SNAPSHOT).read_bytes())

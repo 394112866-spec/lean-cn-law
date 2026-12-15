@@ -178,15 +178,19 @@ def review_question(group, paragraph, source_ref):
     l = group["location"]
     title = f'{l["law"]} · {l["article"]} · {l["edition"]} · {paragraph["number"]}'
     points = {}
-    for reading in group["readings"]:
+    for reading in group["readings"] + group.get("norms", []):
         spans = [s for s in reading["anchors"] if s["paragraph"] == paragraph["number"]]
         source = reading["source"]
-        full = unique_span(quote, source["quotation"]) if source["registration"] == "registered" and source["paragraph"] == paragraph["number"] else None
+        exact_parent = source["paragraph"] == paragraph["number"]
+        if reading.get("norm") and reading["norm"]["read"]:
+            exact_parent = exact_parent or source["paragraph"].split(".",1)[0] == paragraph["number"]
+        exact = source["registration"] == "registered" and exact_parent and (not reading.get("norm") or reading["norm"]["read"])
+        full = unique_span(quote, source["quotation"]) if exact else None
         whole = None
         if full:
             whole = dict(start=full[0], end=full[1], term=quote[slice(*full)],
                          paragraph=paragraph["number"], mapping=reading["declaration"],
-                         values=[reading["expectedExpression"]], category="whole-model")
+                         values=[reading["expectedExpression"]], category="norm-record" if reading.get("norm") else "whole-model")
             reading["modelReview"] = whole
         for span in spans + ([whole] if whole else []):
             anchor = dict(field="quote", start=span["start"], quote=span["term"])
@@ -205,8 +209,43 @@ def review_question(group, paragraph, source_ref):
                dep="constitutional", status="open")
     manifest = dict(schema="review-points/1", demo=True, id=qid, key=key,
                     edition=edition, points=[p["point"] for p in points.values()])
-    return dict(paragraph=paragraph["number"], question=row, manifest=manifest,
+    return dict(paragraph=paragraph["number"], sourceKind="independently-pinned", question=row, manifest=manifest,
                 pointKeys={pid: p["key"] for pid, p in points.items()})
+
+
+def excerpt_question(group, reading, source_ref):
+    """Allow review of compiled evidence without calling it independently verified text."""
+    from build_review import canonical as canonical_packet, digest
+
+    source = reading["source"]
+    text = source["quotation"]
+    if reading.get("modelReview") or not text or (reading.get("norm") and not reading["norm"]["read"]):
+        return None
+    qid = "quote-" + digest(canonical_packet([group["location"],source["paragraph"],reading["declaration"],text]))[:24]
+    pid = digest(canonical_packet([qid, reading["type"], reading["expectedExpression"], reading.get("norm")]))[:24]
+    anchor = dict(field="quote",start=0,quote=text)
+    point = dict(id=pid,prompt=reading["reviewQuestion"],anchors=[anchor])
+    key = digest(canonical_packet([point,source_ref]))[:24]
+    q = dict(id=qid,key=key,edition=source_ref,title=reading["declaration"],quote=text,
+             dep="model-quotation",status="open")
+    manifest = dict(schema="review-points/1",demo=True,id=qid,key=key,edition=source_ref,points=[point])
+    reading["modelReview"] = dict(start=0,end=len(text),term=text,paragraph=qid,pointId=pid,
+                                  mapping=reading["declaration"],values=[reading["expectedExpression"]],
+                                  category="unverified-quotation")
+    return dict(paragraph=qid,sourceParagraph=source["paragraph"],sourceKind="compiled-quotation",
+                question=q,manifest=manifest,pointKeys={pid:digest(canonical_packet(point))})
+
+
+def norm_reading(record):
+    """Present a real stored Norm without turning it into a hand-written Reading."""
+    f = record["fields"]
+    source = {**record["location"], "registration":"registered", "edition":record["edition"],
+              "quotation":f["quote"]}
+    key = f'{record["snapshot"]}/{record["itemOrdinal"]}/{record["ruleOrdinal"]}'
+    return dict(declaration=key, module=record["module"], source=source,
+                type="CnLaw.Norm", expectedExpression=f["kind"],
+                conclusion=f["what"], scopeNote=f["scope"], anchors=[], norm=record,
+                reviewQuestion="这条 Norm 的结构化字段是否忠实于可核对的原文？")
 
 
 def make_preview(root, packet, source_ref):
@@ -222,9 +261,16 @@ def make_preview(root, packet, source_ref):
             location=dict(zip(LEGAL_ID, key)), source=articles.get(key), readings=[]))
         paragraphs = (group["source"] or {}).get("paragraphs", [])
         group["readings"].append(dict(reading, anchors=anchors_for(reading, paragraphs)))
+    for record in packet.get("normRecords", []):
+        loc = {**record["location"], "edition":record["edition"]}
+        key = tuple(loc[k] for k in LEGAL_ID)
+        if key in groups:
+            groups[key].setdefault("norms", []).append(norm_reading(record))
     for group in groups.values():
         paragraphs = (group["source"] or {}).get("paragraphs", [])
         group["reviewQuestions"] = [q for p in paragraphs if (q := review_question(group, p, source_ref))]
+        group["reviewQuestions"].extend(q for r in group["readings"] + group.get("norms", [])
+                                         if (q := excerpt_question(group, r, source_ref)))
     from export_review_comparison_examples import REVIEW_ISSUE_TYPES
     return dict(schema=SCHEMA, sourceRef=source_ref, modules=packet["modules"],
                 reviewIssueTypes=REVIEW_ISSUE_TYPES,

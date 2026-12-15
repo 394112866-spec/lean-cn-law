@@ -23,14 +23,14 @@ Term spans refer to compiled models and pinned source text. Compound mappings st
 - 左上选择法律，左栏下按版别和条文展开。原句选区列出所有与选区相交且可核对的编译模型；整句引文不会假装是单个词项的映射。
 - 意见按实际模型、法源版别、审阅人和修订号保存。选择其他词项时，如仍对应同一个模型，会看到同一份模型历史；记录保留最初选择的原文选区。只保存在本页。
 - 问题类型使用 NormVerify 导出中已有的 `kind`、`layer`、`reportField`。按条输出保留 `formalizations` 和原生 `formalizationReviews`；`records` 是严格的 Zhang T01 互操作投影，不将新增字段塞进外部格式。
-- 没有独立可核原文的模型仍导出，但不发放带未核选区的 T01 题目，也不计为原文核验完成。
+- 已登记 Norm 快照的原始结构化记录也单独导出；它们沿用实际版别、位置和存档指纹，不与 Semantics 合并成一条复核记录。没有独立可核原文的模型仍导出，但不发放带未核选区的 T01 题目，也不计为原文核验完成。
 
-Choose the statute in the dropdown, then the edition and article in the tree. Reviews are versioned per actual model and retain the selected source span. Native decisions and NormVerify issue kinds are stored separately from strict Zhang T01 records. Models with unavailable independent original text remain in the article export and are not counted as exact source matches.
+Choose the statute in the dropdown, then the edition and article in the tree. Reviews are versioned per actual model and retain the selected source span. Native decisions and NormVerify issue kinds are stored separately from strict Zhang T01 records. Stored Norm objects use their registered edition and source fingerprint and have independent review histories. Models with unavailable independent original text remain in the article export and are not counted as exact source matches.
 
 ## Reproduce the generated sample
 
 ```sh
-python scripts/export_review_comparison_examples.py --source-and-model-only --module CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization --module CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.AutonomousEconomyCulture --output build/site-review-evidence.json
+python scripts/export_review_comparison_examples.py --source-and-model-only --include-stored-norms --module CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization --module CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.AutonomousEconomyCulture --output build/site-review-evidence.json
 python scripts/formalization_review.py build/site-review-evidence.json --source-ref 02b68f6d4340664c04a65e7fedee2ec1e07da579
 python scripts/formalization_review.py build/site-review-evidence.json --source-ref 02b68f6d4340664c04a65e7fedee2ec1e07da579 --check
 python scripts/build_site.py --check-links --output-dir build/site

@@ -164,7 +164,7 @@ jobs:
           if git diff --quiet HEAD^1 HEAD -- docs/review/formalization-preview.json scripts/formalization_review.py scripts/export_review_comparison_examples.py CnLawNormVerify/ReviewExport.lean; then
             exit 0
           fi
-          python3 scripts/export_review_comparison_examples.py --source-and-model-only \
+          python3 scripts/export_review_comparison_examples.py --source-and-model-only --include-stored-norms \
             --module CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization \
             --module CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.AutonomousEconomyCulture \
             --output build/site-review-evidence.json

@@ -1,5 +1,6 @@
 import CnLawNormVerify.Discovery
 import CnLaw.Kernel.OrganizationIdentity
+import CnLawNormVerify.Comparison
 
 /-! Read exclusively from the same compiled attributes used by NormVerify.
     This module does not import any particular law or construct a new Reading. -/
@@ -161,3 +162,27 @@ unsafe def exportReviewEvidence (selected : Array Name := #[]) : MetaM Unit := d
           IO.println ("REVIEW EVIDENCE " ++ row.compress)
     for decl in projectionTag.ext.getModuleEntries env i do
       subjectEvidence module decl (← Meta.whnf (← getConstInfo decl).type)
+
+/-- Review the stored extraction itself; the source registration is checked
+    against the actual compiled statute and source fingerprint. -/
+def exportReviewNorms (sourceId law edition effective digest : String) (statute : Statute)
+    (fingerprint : String) (items : List Item) : IO Unit := do
+  unless digest == fingerprint && CnLawNormVerify.snapshotMatchesSource
+      { law := law, edition := edition, items := items } statute effective do
+    throw (IO.userError s!"Unverified Norm snapshot: {sourceId}")
+  let location : Loc → Json := fun loc => Json.mkObj [
+      ("law", toJson loc.sec.lawId), ("article", articleJson loc.sec.articleId),
+      ("suffix", articleSuffixJson loc.sec.articleId), ("paragraph", toJson loc.path)]
+  for (item, idx) in items.zipIdx do
+    for (rule, j) in item.rules.zipIdx do
+      let row := Json.mkObj [
+        ("kind", toJson ("norm" : String)), ("snapshot", toJson sourceId),
+        ("law", toJson law), ("edition", toJson edition), ("fingerprint", toJson fingerprint),
+        ("location", location item.loc), ("read", toJson item.read),
+        ("itemOrdinal", toJson idx), ("ruleOrdinal", toJson j),
+        ("fields", Json.mkObj [("kind", toJson (reprStr rule.kind)),
+          ("who", toJson rule.who), ("what", toJson rule.what), ("cond", toJson rule.cond),
+          ("exc", toJson rule.exc), ("when", toJson rule.when), ("amt", toJson rule.amt),
+          ("scope", toJson rule.scope), ("refs", toJson (rule.refs.map location)),
+          ("quote", toJson rule.quote)])]
+      IO.println ("REVIEW NORM " ++ row.compress)
