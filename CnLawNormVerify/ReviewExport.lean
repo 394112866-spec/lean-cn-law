@@ -57,6 +57,32 @@ private unsafe def mappingEntriesJson (decl : Name) : MetaM (List Json) := do
     entries := entryList.getAppArgs[2]!
   return rows.reverse
 
+private unsafe def subjectEvidence (module decl : Name) (ty : Expr) : MetaM Unit := do
+  unless ty.isAppOf ``LegalModel.EnumerationProjection do return
+  let some name := ty.getAppArgs.back?.bind Expr.constName? | return
+  let focusExpr ← Meta.mkAppM ``LegalModel.EnumerationProjection.focus #[mkConst decl]
+  let .subject statement ← Meta.evalExpr LegalModel.EnumerationFocus (← Meta.inferType focusExpr) focusExpr
+    | return
+  if statement.isEmpty then return
+  let b ← Meta.mkAppM ``LegalModel.reading #[mkConst name]
+  let reading ← Meta.evalExpr (Reading SourceText) (← Meta.inferType b) b
+  let expected ← Meta.mkAppM ``LegalModel.expected #[mkConst name]
+  let decoder ← Meta.mkAppM ``LegalModel.EnumerationProjection.decode #[mkConst decl]
+  for clause in reading.source.quotation.splitOn "。" do
+    let [left, right] := clause.splitOn statement | continue
+    if !right.trimAscii.isEmpty || left.trimAscii.isEmpty then continue
+    let subject := left.trimAscii.toString
+    let decoded := mkApp decoder (mkStrLit subject)
+    let expectedSome ← Meta.mkAppM ``Option.some #[expected]
+    let eq ← Meta.mkAppM ``Eq #[decoded, expectedSome]
+    let some accepted ← observing? (do
+      let inst ← Meta.synthInstance (mkApp (mkConst ``Decidable) eq)
+      Meta.evalExpr Bool (mkConst ``Bool) (mkApp2 (mkConst ``decide) eq inst)) | continue
+    if accepted then
+      let row := Json.mkObj [("kind",toJson ("subjectProjection" : String)),
+        ("module",toJson module.toString),("declaration",toJson decl.toString),
+        ("target",toJson name.toString),("subject",toJson subject),("statement",toJson statement)]
+      IO.println ("REVIEW EVIDENCE " ++ row.compress)
 /-- Discover all marked direct readings and text mappings in the imported
     environment. The caller obtains its import inventory from the registry. -/
 unsafe def exportReviewEvidence (selected : Array Name := #[]) : MetaM Unit := do
@@ -90,3 +116,5 @@ unsafe def exportReviewEvidence (selected : Array Name := #[]) : MetaM Unit := d
             ("module",toJson module.toString),("declaration",toJson decl.toString),
             ("target",toJson name.toString),("terms",toJson terms),("entries",toJson entries)]
           IO.println ("REVIEW EVIDENCE " ++ row.compress)
+    for decl in projectionTag.ext.getModuleEntries env i do
+      subjectEvidence module decl (← Meta.whnf (← getConstInfo decl).type)

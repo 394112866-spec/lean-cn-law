@@ -37,6 +37,16 @@ class FormalizationReviewTest(unittest.TestCase):
                     count += 1
         self.assertGreater(count, 0)
 
+    def test_constitution_election_roles_have_independent_checked_spans(self):
+        snapshot = json.loads((ROOT / SNAPSHOT).read_bytes())
+        group = next(g for g in snapshot["groups"] if
+                     (g["location"]["article"], g["location"]["edition"]) == (111, "2018-03-11"))
+        actual = next(r for r in group["readings"] if r["declaration"].endswith(".grassrootsSeats"))
+        spans = {a["term"]: (a["start"], a["end"], a["values"][0].split(".")[-1])
+                 for a in actual["anchors"] if a.get("subjectProjection")}
+        self.assertEqual(spans, {"主任": (50, 52, "chair"), "副主任": (53, 56, "deputyChair"),
+                                 "委员": (57, 59, "member")})
+
     def test_online_and_portable_routes(self):
         live = dict(render_outputs(ROOT))
         self.assertIn(ROOT / "site/formalization-evidence.json", live)

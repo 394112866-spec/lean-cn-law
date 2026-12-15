@@ -586,6 +586,16 @@
             "registration": "registered",
             "suffix": 0
           },
+          "subjectProjections": [
+            {
+              "declaration": "CnLaw.Semantics.Constitution.LocalOrgans.standingScopeActorsProjection",
+              "kind": "subjectProjection",
+              "module": "CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization",
+              "statement": "设立常务委员会",
+              "subject": "县级以上的地方各级人民代表大会",
+              "target": "CnLaw.Semantics.Constitution.LocalOrgans.standingScopeActors"
+            }
+          ],
           "supporting": [],
           "type": "List (CnLaw.Semantics.Constitution.LocalOrgans.Level × CnLaw.Organization.OrgType)"
         }
@@ -1047,6 +1057,16 @@
             "registration": "registered",
             "suffix": 0
           },
+          "subjectProjections": [
+            {
+              "declaration": "CnLaw.Semantics.Constitution.LocalOrgans.standingCommitteeCompositionProjection",
+              "kind": "subjectProjection",
+              "module": "CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization",
+              "statement": "由主任、副主任若干人和委员若干人组成，对本级人民代表大会负责并报告工作",
+              "subject": "县级以上的地方各级人民代表大会常务委员会",
+              "target": "CnLaw.Semantics.Constitution.LocalOrgans.standingCommitteeCompositionScope"
+            }
+          ],
           "supporting": [
             {
               "article": 96,
@@ -2902,13 +2922,36 @@
               ]
             },
             {
+              "end": 52,
+              "mapping": "CnLaw.Semantics.Constitution.LocalOrgans.grassrootsSeatsMapping",
+              "paragraph": "1",
+              "start": 50,
+              "subjectProjection": "CnLaw.Semantics.Constitution.LocalOrgans.grassrootsSeatProjection",
+              "term": "主任",
+              "values": [
+                "CnLaw.Semantics.Constitution.LocalOrgans.GrassrootsSeat.chair"
+              ]
+            },
+            {
               "end": 56,
               "mapping": "CnLaw.Semantics.Constitution.LocalOrgans.grassrootsSeatsMapping",
               "paragraph": "1",
               "start": 53,
+              "subjectProjection": "CnLaw.Semantics.Constitution.LocalOrgans.grassrootsSeatProjection",
               "term": "副主任",
               "values": [
                 "CnLaw.Semantics.Constitution.LocalOrgans.GrassrootsSeat.deputyChair"
+              ]
+            },
+            {
+              "end": 59,
+              "mapping": "CnLaw.Semantics.Constitution.LocalOrgans.grassrootsSeatsMapping",
+              "paragraph": "1",
+              "start": 57,
+              "subjectProjection": "CnLaw.Semantics.Constitution.LocalOrgans.grassrootsSeatProjection",
+              "term": "委员",
+              "values": [
+                "CnLaw.Semantics.Constitution.LocalOrgans.GrassrootsSeat.member"
               ]
             }
           ],
@@ -2981,6 +3024,16 @@
             "registration": "registered",
             "suffix": 0
           },
+          "subjectProjections": [
+            {
+              "declaration": "CnLaw.Semantics.Constitution.LocalOrgans.grassrootsSeatProjection",
+              "kind": "subjectProjection",
+              "module": "CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization",
+              "statement": "由居民选举",
+              "subject": "居民委员会、村民委员会的主任、副主任和委员",
+              "target": "CnLaw.Semantics.Constitution.LocalOrgans.grassrootsSeats"
+            }
+          ],
           "supporting": [],
           "type": "List CnLaw.Semantics.Constitution.LocalOrgans.GrassrootsSeat"
         },

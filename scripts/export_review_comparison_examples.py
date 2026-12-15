@@ -134,11 +134,16 @@ def build(modules: list[str], report: dict | None, *, root: Path = ROOT, models_
     rows = models_from(modules)
     readings = [r for r in rows if r["kind"] == "reading"]
     mappings = defaultdict(list)
+    subjects = defaultdict(list)
     for m in rows:
         if m["kind"] == "enumerationMapping":
             mappings[m["target"]].append(m)
+        if m["kind"] == "subjectProjection":
+            subjects[m["target"]].append(m)
     for r in readings:
         r["mappings"] = mappings[r["declaration"]]
+        if subjects[r["declaration"]]:
+            r["subjectProjections"] = subjects[r["declaration"]]
         r["association"] = "unlinked"
     conclusions = compile_findings(report, readings) if report else []
     return {"schema": SCHEMA, "generatedBy": Path(__file__).name, "modules": modules,

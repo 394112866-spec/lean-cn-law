@@ -1,8 +1,8 @@
 # 法律形式化复核网页 / Reviewing formalizations
 
-从仓库现有的复核页面进入「形式化复核」。原文标记只来自编译后的 `EnumerationMapping.entries`。点击可查实际模型声明、映射声明和 Lean 值。引文、版别或选区无法唯一确认时不标记。不写入现有题包、意见或统计。当前样本未载入 NormVerify，也未实现 Zhang 的 T02.2 正式导入。
+从仓库现有的复核页面进入「形式化复核」。原文标记只来自编译后的 `EnumerationMapping.entries`。点击可查实际模型声明、映射声明和 Lean 值。引文、版别或选区无法唯一确认时不标记。对于重复词项，只在已编译的主体投影成功解码到该模型的实际期望值、且固定原文中能唯一核对完整列表时定位。整句映射另列，不挡住各个词项。不写入现有题包、意见或统计。当前样本未载入 NormVerify，也未实现 Zhang 的 T02.2 正式导入。
 
-Open **Review formalizations** from the existing review page. Highlighted terms come from compiled `EnumerationMapping.entries`. Select a term to see its actual declaration and mapped Lean values. Ambiguous source spans remain unmarked. The sample does not include NormVerify conclusions and does not write to the existing review queue or voting records.
+Open **Review formalizations** from the existing review page. Highlighted terms come from compiled `EnumerationMapping.entries`. Select a term to see its actual declaration and mapped Lean values. Repeated terms are located only if the compiled subject projection decodes to the model’s expected value and the complete list has a unique range in pinned text. Longer sentence mappings remain available separately from the inline terms. Ambiguous spans remain unmarked. The sample does not include NormVerify conclusions and does not write to the existing review queue or voting records.
 
 ## Reproduce the generated sample
 

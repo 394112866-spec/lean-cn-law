@@ -49,6 +49,38 @@ def unique_span(text, quote):
     return start, start + len(quote)
 
 
+def scoped_terms(quote, entries, projections):
+    """Accept only a unique full term list within an independently decoded subject."""
+    terms = {entry["term"] for entry in entries}
+    if len(terms) < 2 or len(terms) != len(entries) or any(not term for term in terms):
+        return {}
+    alternatives = "|".join(re.escape(term) for term in sorted(terms, key=lambda t: (-len(t), t)))
+    delimiter = r"(?:[、，,和及与]\s*)"
+    sequence = re.compile(r"(?<![^的、，,:：\s])(?P<items>(?:" + alternatives + ")" +
+                          delimiter + r"(?:" + alternatives + ")" +
+                          r"(?:" + delimiter + r"(?:" + alternatives + r"))*)$")
+    token = re.compile(alternatives)
+    candidates = []
+    for projection in projections:
+        subject = projection["subject"]
+        scoped = unique_span(quote, subject + projection["statement"])
+        if scoped is None:
+            continue
+        match = sequence.search(subject)
+        if not match:
+            continue
+        hits = list(token.finditer(match["items"]))
+        if len(hits) != len(terms) or {hit.group() for hit in hits} != terms:
+            continue
+        start = scoped[0] + match.start("items")
+        candidates.append((projection["declaration"], {hit.group():
+            (start + hit.start(), start + hit.end()) for hit in hits}))
+    if len(candidates) != 1:
+        return {}
+    projection, hits = candidates[0]
+    return {k: (*span, projection) for k, span in hits.items()}
+
+
 def anchors_for(reading, paragraphs):
     """Use the actual enumeration entries; never split ordinary words here."""
     source = reading["source"]
@@ -64,13 +96,19 @@ def anchors_for(reading, paragraphs):
     for mapping in reading.get("mappings", []):
         if mapping["target"] != reading["declaration"]:
             raise ValueError("Mapping target differs from the displayed Lean model")
-        for entry in mapping.get("entries", []):
-            inner = unique_span(quote, entry["term"])
+        entries = mapping.get("entries", [])
+        projections = [p for p in reading.get("subjectProjections", []) if p["target"] == mapping["target"]]
+        scoped = scoped_terms(quote, entries, projections)
+        for entry in entries:
+            inferred = scoped.get(entry["term"])
+            inner = inferred[:2] if inferred else unique_span(quote, entry["term"])
             if inner is None or not entry["values"]:
                 continue
             start, end = (outer[0] + offset for offset in inner)
             spans.append(dict(paragraph=p["number"], start=start, end=end, term=entry["term"],
                               mapping=mapping["declaration"], values=entry["values"]))
+            if inferred:
+                spans[-1]["subjectProjection"] = inferred[2]
     return spans
 
 

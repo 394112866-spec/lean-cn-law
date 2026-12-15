@@ -85,6 +85,7 @@
         t("条，第", ", paragraph ") + span.paragraph + t("款 · ", " · ") + location.edition);
       pair(dl, t("原文位置", "Character range"), (span.start + 1) + "–" + span.end);
       pair(dl, t("映射声明", "Mapping declaration"), span.mapping);
+      pair(dl, t("词项定位依据", "Term location evidence"), span.subjectProjection);
       el("h3", t("映射值", "Mapped values"), card);
       const ul = el("ul", null, card);
       for (const v of span.values) el("code", v, el("li", null, ul));
@@ -112,12 +113,18 @@
           if (!terms.has(key)) terms.set(key, []);
           terms.get(key).push({span, reading});
         }
-        const sorted = [...terms.values()].sort((a,b) => a[0].span.start-b[0].span.start || b[0].span.end-a[0].span.end);
-        const overlaps = [];
+        const byLength = [...terms.values()].sort((a,b) =>
+          (a[0].span.end-a[0].span.start) - (b[0].span.end-b[0].span.start) || a[0].span.start-b[0].span.start);
+        const inline = [], overlaps = [];
+        for (const entries of byLength) {
+          const {start, end} = entries[0].span;
+          if (inline.some(g => g[0].span.start < end && start < g[0].span.end)) overlaps.push(entries);
+          else inline.push(entries);
+        }
+        inline.sort((a,b) => a[0].span.start-b[0].span.start);
         let pos = 0;
-        for (const entries of sorted) {
+        for (const entries of inline) {
           const {start, end, term} = entries[0].span;
-          if (start < pos) { overlaps.push(entries); continue; }
           line.append(document.createTextNode(chars.slice(pos,start).join("")));
           const marker = button(term, line, () => show(g, entries, marker, true));
           marker.className = "fr-term"; marker.setAttribute("aria-pressed", "false");
