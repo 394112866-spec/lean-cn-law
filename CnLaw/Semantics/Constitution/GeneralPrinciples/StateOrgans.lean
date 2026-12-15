@@ -413,8 +413,6 @@ open CnLaw.Interpretation (Candidate)
   conduct : ProhibitedSystemAct
   nationality : Nationality
   registration : OrganizationRegistration
-  /-- 未证明归属时不能触发窄读；无归属证据不等于制度属于另一国家。 -/
-  systemBelongsTo : OrgId → Prop
 
 /-- 只固定规范来自哪一国家及行为类型；行为是否实际发生须独立认定。 -/
 @[legal_model] private def isSystemProtectionCase (c : SystemProhibitionCase) : Prop :=
@@ -430,9 +428,6 @@ open CnLaw.Interpretation (Candidate)
   match c.conduct.actor with
   | .inl org => restricted = true → c.registration org prcOrgId
   | .inr _ => False
-
-@[legal_model] private def systemDomain (restricted : Bool) (c : SystemProhibitionCase) : Prop :=
-  restricted = true → c.systemBelongsTo prcOrgId
 
 @[legal_model] def allPersonsScope : LegalModel (Candidate SystemProhibitionCase) :=
   ⟨{ fundamentalSystemProhibition.reading with
@@ -498,27 +493,30 @@ open CnLaw.Interpretation (Candidate)
       applies := organizationDomain true
       holds := fun c => organizationDomain true c ∧ isSystemProtectionCase c }⟩
 
-@[legal_model] def chinaSocialistSystemScope : LegalModel (Candidate SystemProhibitionCase) :=
-  ⟨{ fundamentalSystemProhibition.reading with
-      conclusion := "中国的社会主义制度"
-      scopeNote := "把被保护对象限定为中华人民共和国的社会主义制度，需证明该对象的国家归属。"
-      assumptions := ["竞合候选，未由有权解释确认；仅审查变化的这一维度。"] },
-    { id := "art1.2.system.china"
-      provisionId := "cn_01_001:2018-03-11:1:2"
-      methods := [.literal,.systematic]
-      basis := {
-        kind := .statutoryText
-        sourceTitle := "中华人民共和国宪法第1条第2款"
-        scopeNote := "此处仅据条文提出竞争读法，不作为有权解释。" }
-      status := .unverified
-      applies := systemDomain true
-      holds := fun c => systemDomain true c ∧ isSystemProtectionCase c }⟩
+@[legal_model, legal_non_action] structure GeneralSocialistSystemCase where
+  caseFacts : SystemProhibitionCase
+  target : PoliticalSystemId
+  socialistSystems : PoliticalSystemSet
 
-@[legal_model] def generalSocialistSystemScope : LegalModel (Candidate SystemProhibitionCase) :=
+/-- 中国特色是额外的制度属性，不能由地理位置或国家身份代替。 -/
+@[legal_model, legal_non_action] structure ChineseCharacteristicSystemCase extends GeneralSocialistSystemCase where
+  hasChineseCharacteristics : PoliticalSystemId → Prop
+
+@[legal_model] def ChineseCharacteristicSystemCase.chineseCharacteristicSystems
+    (facts : ChineseCharacteristicSystemCase) : PoliticalSystemSet :=
+  facts.socialistSystems.restrict facts.hasChineseCharacteristics
+
+@[legal_model, legal_non_action] structure DatedChineseCharacteristicSystemCase extends ChineseCharacteristicSystemCase where
+  /-- 待对照的事实日期，不是宪法版本的发布日期或生效日期。 -/
+  day : CnLaw.TemporalValidity.Day
+  identifiedSystem : SystemReferenceByDate
+
+@[legal_model] def generalSocialistSystemScope : LegalModel (Candidate GeneralSocialistSystemCase) :=
   ⟨{ fundamentalSystemProhibition.reading with
       conclusion := "一般的社会主义制度"
-      scopeNote := "不限定制度的国家归属，但规则仍是中国宪法条款，不据此推出域外管辖。"
-      assumptions := ["竞合候选，未由有权解释确认；仅审查变化的这一维度。"] },
+      scopeNote := "以成员谓词表示一般集合；对象属于这个集合即可进入本候选，不从中推定任何域外管辖。"
+      assumptions := ["竞争候选，不是对原文解释的采纳。"]
+      externalFacts := ["判断具体制度是否属于一般社会主义制度集合。"] },
     { id := "art1.2.system.general"
       provisionId := "cn_01_001:2018-03-11:1:2"
       methods := [.literal,.systematic]
@@ -527,8 +525,42 @@ open CnLaw.Interpretation (Candidate)
         sourceTitle := "中华人民共和国宪法第1条第2款"
         scopeNote := "此处仅据条文提出竞争读法，不作为有权解释。" }
       status := .unverified
-      applies := systemDomain false
-      holds := fun c => systemDomain false c ∧ isSystemProtectionCase c }⟩
+      applies := fun c => c.socialistSystems c.target
+      holds := fun c => c.socialistSystems c.target ∧ isSystemProtectionCase c.caseFacts }⟩
+
+@[legal_model] def chineseCharacteristicSystemScope : LegalModel (Candidate ChineseCharacteristicSystemCase) :=
+  ⟨{ fundamentalSystemProhibition.reading with
+      conclusion := "中国特色社会主义制度"
+      scopeNote := "这是一般社会主义制度的子集：保留原成员条件，再要求具有中国特色。集合不是某一时点的一项制度。"
+      assumptions := ["竞争候选，不是对原文解释的采纳。"]
+      externalFacts := ["核对该对象具有中国特色的依据；不能仅以位于中国代替。"] },
+    { id := "art1.2.system.chinese-characteristics"
+      provisionId := "cn_01_001:2018-03-11:1:2"
+      methods := [.literal,.systematic]
+      basis := {
+        kind := .statutoryText
+        sourceTitle := "中华人民共和国宪法第1条第2款"
+        scopeNote := "此处仅据条文提出竞争读法，不作为有权解释。" }
+      status := .unverified
+      applies := fun c => c.chineseCharacteristicSystems c.target
+      holds := fun c => c.chineseCharacteristicSystems c.target ∧ isSystemProtectionCase c.caseFacts }⟩
+
+@[legal_model] def datedChineseCharacteristicSystemScope : LegalModel (Candidate DatedChineseCharacteristicSystemCase) :=
+  ⟨{ fundamentalSystemProhibition.reading with
+      conclusion := "特定时点的某种中国特色社会主义制度"
+      scopeNote := "在中国与给定事实日期有证据指向某个具体制度，且该对象属于中国特色社会主义制度子集。不同日期可能指向不同对象；未登记指称不能推出法律结论。"
+      assumptions := ["竞争候选，不是对原文解释的采纳。"]
+      externalFacts := ["补充适用事实日期、该日制度身份及其成员证据。宪法版本日期不能代填。"] },
+    { id := "art1.2.system.chinese-characteristics-at-date"
+      provisionId := "cn_01_001:2018-03-11:1:2"
+      methods := [.literal,.systematic]
+      basis := {
+        kind := .statutoryText
+        sourceTitle := "中华人民共和国宪法第1条第2款"
+        scopeNote := "此处仅据条文提出竞争读法，不作为有权解释。" }
+      status := .unverified
+      applies := fun c => c.identifiedSystem prcOrgId c.day = some c.target ∧ c.chineseCharacteristicSystems c.target
+      holds := fun c => (c.identifiedSystem prcOrgId c.day = some c.target ∧ c.chineseCharacteristicSystems c.target) ∧ isSystemProtectionCase c.caseFacts }⟩
 
 @[legal_model] def fundamentalSystemConditionalFormula :
     LegalModel ((SystemProhibitionActor → Prop) → (ProhibitedSystemAct → Prop) → Prop) :=
@@ -566,6 +598,10 @@ example (facts : SystemProhibitionCase) (prohibited : ProhibitedSystemAct → Pr
   | ordinary (value : Article1Paragraph2Component)
   | alternatives (value : Article1Paragraph2Component)
       (first second : LegalModel (Candidate SystemProhibitionCase))
+  | targetAlternatives (value : Article1Paragraph2Component)
+      (general : LegalModel (Candidate GeneralSocialistSystemCase))
+      (subfamily : LegalModel (Candidate ChineseCharacteristicSystemCase))
+      (atDate : LegalModel (Candidate DatedChineseCharacteristicSystemCase))
 
 example (c : SystemProhibitionCase) (person : CnLaw.Objects.PersonId)
     (h : c.conduct.actor = .inr person) :
@@ -576,12 +612,38 @@ example (c : SystemProhibitionCase) (org : OrgId) (h : c.conduct.actor = .inl or
     chinaRegisteredOrganizationsScope.expected.applies c ↔ c.registration org prcOrgId := by
   simp [chinaRegisteredOrganizationsScope, organizationDomain, h]
 
-example (c : SystemProhibitionCase) :
-    chinaSocialistSystemScope.expected.applies c ↔ c.systemBelongsTo prcOrgId := by
-  simp [chinaSocialistSystemScope, systemDomain]
+example (c : ChineseCharacteristicSystemCase) :
+    chineseCharacteristicSystemScope.expected.applies c →
+      generalSocialistSystemScope.expected.applies c.toGeneralSocialistSystemCase :=
+  fun membership => membership.1
 
-example (c : SystemProhibitionCase) : generalSocialistSystemScope.expected.applies c := by
-  simp [generalSocialistSystemScope, systemDomain]
+example (c : DatedChineseCharacteristicSystemCase) :
+    datedChineseCharacteristicSystemScope.expected.applies c →
+      chineseCharacteristicSystemScope.expected.applies c.toChineseCharacteristicSystemCase :=
+  fun membership => membership.2
+
+example (c : DatedChineseCharacteristicSystemCase)
+    (missing : c.identifiedSystem prcOrgId c.day = none) :
+    ¬ datedChineseCharacteristicSystemScope.expected.applies c := by
+  intro h
+  have known : c.identifiedSystem prcOrgId c.day = some c.target := h.1
+  rw [missing] at known
+  contradiction
+
+example (identify : SystemReferenceByDate) (day : CnLaw.TemporalValidity.Day)
+    (a b : PoliticalSystemId) (ha : identify prcOrgId day = some a)
+    (hb : identify prcOrgId day = some b) : a = b := by
+  rw [ha] at hb
+  exact Option.some.inj hb
+
+/-- 测试见证：不同日期可以指向不同对象，不是任何真实历史断言。 -/
+@[legal_auxiliary "合成测试：日期变化可以改变指称，不断言历史事实"]
+private def exampleSystemHistory : SystemReferenceByDate :=
+  fun _ day => if day = 20000101 then some ⟨"fixture.first"⟩
+    else if day = 20000102 then some ⟨"fixture.second"⟩ else none
+
+example : exampleSystemHistory prcOrgId 20000101 ≠ exampleSystemHistory prcOrgId 20000102 := by decide
+example : exampleSystemHistory prcOrgId 20000103 = none := rfl
 
 @[legal_model] def fundamentalSystemProhibitionComponents :
     OrderedSourceMapping fundamentalSystemProhibition ProhibitionReviewComponent :=
@@ -593,7 +655,7 @@ example (c : SystemProhibitionCase) : generalSocialistSystemScope.expected.appli
     ⟨"个人", "subject", "与组织并列的主体类别。", .alternatives (.subjectClass .person) allPersonsScope chineseNationalsScope⟩,
     ⟨"破坏", "action", "禁止的动作；具体事实是否构成破坏须另核。", .ordinary (.action .undermine)⟩,
     ⟨"社会主义", "modification", "同本款首句，社会主义修饰被保护的制度。", .ordinary (.ideologyModifiesSystem prcSystemProhibitionRule.systemKind)⟩,
-    ⟨"制度", "system", "下列两种解释竞争：限于中国的社会主义制度，或不限定国家归属。", .alternatives (.qualifiedSystem prcSystemProhibitionRule.systemKind) chinaSocialistSystemScope generalSocialistSystemScope⟩,
+    ⟨"制度", "system", "三种候选：一般制度集合、中国特色子集、与日期绑定的子集成员。", .targetAlternatives (.qualifiedSystem prcSystemProhibitionRule.systemKind) generalSocialistSystemScope chineseCharacteristicSystemScope datedChineseCharacteristicSystemScope⟩,
     ⟨"。", "punctuation", "结束禁止规范。", .ordinary (.sentenceEnd)⟩] }
 
 @[legal_model] def socialistFundamentalSystem : LegalModel (List StatePrinciple) :=

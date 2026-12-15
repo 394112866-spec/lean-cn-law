@@ -63,4 +63,28 @@ inductive SystemRole where
   | fundamental
   deriving DecidableEq, Repr
 
+/-- 具体制度有独立身份；不能用思想类别或国家名代替。 -/
+@[legal_auxiliary "具体制度的标识，不把身份等同于制度类别"]
+structure PoliticalSystemId where
+  key : String
+  deriving DecidableEq, Repr
+
+@[legal_auxiliary "由成员谓词表示的制度集合；不预设成员名单"]
+abbrev PoliticalSystemSet := PoliticalSystemId → Prop
+
+@[legal_auxiliary "保留原集合条件并追加限定，所得集合包含在原集合中"]
+def PoliticalSystemSet.restrict (family : PoliticalSystemSet) (condition : PoliticalSystemId → Prop) :
+    PoliticalSystemSet :=
+  fun system => family system ∧ condition system
+
+@[legal_auxiliary "限制所得集合是原集合的子集"]
+theorem PoliticalSystemSet.restrict_subset (family : PoliticalSystemSet)
+    (condition : PoliticalSystemId → Prop) :
+    ∀ id, family.restrict condition id → family id :=
+  fun _ membership => membership.1
+
+@[legal_auxiliary "按国家与日期指向具体制度；无证据记为 none，不自动补齐"]
+abbrev SystemReferenceByDate :=
+  OrgId → CnLaw.TemporalValidity.Day → Option PoliticalSystemId
+
 end CnLaw.Semantics.Shared.PoliticalConcepts
