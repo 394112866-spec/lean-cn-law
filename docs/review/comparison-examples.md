@@ -29,3 +29,5 @@ The Lean entry point produces questions from actual models and their mapping ent
 默认并排看原文与模型读法；真实映射行和原标识可见，例如「批准」和 `.approve` 都保留。可单独展开固定版 Lean 与 Norm 来源。第111条的分片可还原真实 `what` 字段，文字覆盖单列未覆盖字符，不冒充法律意义完整。预览只读，不提交意见。
 
 The default view shows the original and model reading side by side, including actual mapping entries and verbatim identifiers. Pinned Lean and Norm sources are expandable. Article 111’s segments reconstruct the actual `what` field; source coverage separately reports unmapped characters and is not legal completeness. The preview never submits opinions.
+
+[完整形式化与 Norm 错误分类 / Full error taxonomy](formalization-error-taxonomy.md)
