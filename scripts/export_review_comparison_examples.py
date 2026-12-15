@@ -136,7 +136,7 @@ def build(modules: list[str], report: dict | None, *, root: Path = ROOT, models_
     mappings = defaultdict(list)
     subjects = defaultdict(list)
     for m in rows:
-        if m["kind"] == "enumerationMapping":
+        if m["kind"] in {"enumerationMapping", "organizationNames"}:
             mappings[m["target"]].append(m)
         if m["kind"] == "subjectProjection":
             subjects[m["target"]].append(m)

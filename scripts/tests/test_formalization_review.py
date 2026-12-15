@@ -30,10 +30,18 @@ class FormalizationReviewTest(unittest.TestCase):
         count = 0
         for g in s["groups"]:
             source = g["source"] or {}
+            questions = {q["paragraph"]: q for q in g["reviewQuestions"]}
             for reading in g["readings"]:
-                self.assertEqual(reading["anchors"], anchors_for(reading, source.get("paragraphs", [])))
+                spans = [{k: v for k, v in a.items() if k != "pointId"} for a in reading["anchors"]]
+                self.assertEqual(spans, anchors_for(reading, source.get("paragraphs", [])))
                 for a in reading["anchors"]:
                     self.assertTrue(a["values"])
+                    q = questions[a["paragraph"]]
+                    self.assertTrue(q["manifest"]["demo"])
+                    self.assertEqual(q["manifest"]["schema"], "review-points/1")
+                    pt = next(p for p in q["manifest"]["points"] if p["id"] == a["pointId"])
+                    self.assertEqual(pt["anchors"], [{"field": "quote", "quote": a["term"], "start": a["start"]}])
+                    self.assertEqual(q["question"]["quote"][a["start"]:a["end"]], a["term"])
                     count += 1
         self.assertGreater(count, 0)
 
@@ -46,6 +54,17 @@ class FormalizationReviewTest(unittest.TestCase):
                  for a in actual["anchors"] if a.get("subjectProjection")}
         self.assertEqual(spans, {"主任": (50, 52, "chair"), "副主任": (53, 56, "deputyChair"),
                                  "委员": (57, 59, "member")})
+
+    def test_compiled_organization_names_and_manner_phrase(self):
+        snapshot = json.loads((ROOT / SNAPSHOT).read_bytes())
+        spans = [(g["location"]["article"], a) for g in snapshot["groups"]
+                 for r in g["readings"] for a in r["anchors"]]
+        self.assertTrue(any(n == 111 and a["term"] == "居民委员会" and
+                            a.get("category") == "organization" and "prc.residents_committee" in a["values"][0]
+                            for n, a in spans))
+        self.assertTrue(any(n == 119 and a["term"] == "自主地管理本地方的" and
+                            "Action.manage" in a["values"][0] and "Manner.autonomous" in a["values"][0]
+                            for n, a in spans))
 
     def test_online_and_portable_routes(self):
         live = dict(render_outputs(ROOT))

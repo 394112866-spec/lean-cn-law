@@ -22,11 +22,9 @@ TEMPLATE = """<!doctype html>
 <title>{title}</title>
 {style}
 <main id="formalization-review">
-<nav><a href="review.html">{back}</a> | <a href="{other}">{language}</a>{download}</nav>
-<h1>{title}</h1>
+<header class="fr-header"><h1>{title}</h1><nav><a href="review.html">{back}</a> | <a href="{other}">{language}</a>{download}</nav></header>
 <p id="review-scope"></p>
-<label for="provision">{select}</label> <select id="provision"></select>
-<div class="fr-columns"><section id="statute"></section><section id="model" aria-live="polite"></section></div>
+<div class="fr-columns"><aside class="fr-index"><label for="provision">{select}</label> <select id="provision"></select><div id="question-list"></div></aside><section id="statute"></section><section id="model" aria-live="polite"></section></div>
 <noscript>{noscript}</noscript>
 </main>
 <script type="application/json" id="formalization-data">{payload}</script>
@@ -100,6 +98,24 @@ def anchors_for(reading, paragraphs):
         projections = [p for p in reading.get("subjectProjections", []) if p["target"] == mapping["target"]]
         scoped = scoped_terms(quote, entries, projections)
         for entry in entries:
+            if mapping.get("kind") == "organizationNames":
+                term = entry["term"]
+                if not term or not entry["values"]:
+                    continue
+                # All exact mentions of the explicitly registered name in this fixed quotation.
+                # For discontinuous names, link only uniquely located, ordered declared fragments.
+                found = [(m.start(), m.end()) for m in re.finditer(re.escape(term), quote)]
+                if not found and len(entry.get("parts", [])) > 1:
+                    parts = entry["parts"]
+                    slots = [unique_span(quote, part) for part in parts]
+                    if ("".join(parts) == term and all(slots) and
+                            all(a[1] <= b[0] for a, b in zip(slots, slots[1:]))):
+                        found = slots
+                for a, b in found:
+                    spans.append(dict(paragraph=p["number"], start=outer[0] + a, end=outer[0] + b,
+                                      term=quote[a:b], registeredTerm=term, category="organization",
+                                      mapping=mapping["declaration"], values=entry["values"]))
+                continue
             inferred = scoped.get(entry["term"])
             inner = inferred[:2] if inferred else unique_span(quote, entry["term"])
             if inner is None or not entry["values"]:
@@ -152,6 +168,37 @@ def corpus_articles(root, wanted):
     return articles
 
 
+def review_question(group, paragraph, source_ref):
+    """Build a separate draft question and T01 manifests from actual anchored readings."""
+    from build_review import canonical as canonical_packet, digest
+
+    quote = paragraph["text"]
+    l = group["location"]
+    title = f'{l["law"]} · {l["article"]} · {l["edition"]} · {paragraph["number"]}'
+    points = {}
+    for reading in group["readings"]:
+        spans = [s for s in reading["anchors"] if s["paragraph"] == paragraph["number"]]
+        for span in spans:
+            anchor = dict(field="quote", start=span["start"], quote=span["term"])
+            identity = [reading["declaration"], span["mapping"], anchor]
+            pid = digest(canonical_packet(identity))[:24]
+            point = dict(id=pid, prompt=reading["reviewQuestion"], anchors=[anchor])
+            evidence = [reading["type"], reading["expectedExpression"], span["values"]]
+            points[pid] = dict(point=point, key=digest(canonical_packet(point)), evidence=evidence)
+            span["pointId"] = pid
+    if not points:
+        return None
+    edition = source_ref
+    qid = "form-" + digest(canonical_packet([l, paragraph["number"]]))[:22]
+    key = digest(canonical_packet([quote, group["source"]["sha256"], points]))[:24]
+    row = dict(id=qid, key=key, edition=edition, title=title, quote=quote,
+               dep="constitutional", status="open")
+    manifest = dict(schema="review-points/1", demo=True, id=qid, key=key,
+                    edition=edition, points=[p["point"] for p in points.values()])
+    return dict(paragraph=paragraph["number"], question=row, manifest=manifest,
+                pointKeys={pid: p["key"] for pid, p in points.items()})
+
+
 def make_preview(root, packet, source_ref):
     if not re.fullmatch(r"[a-f0-9]{40}", source_ref):
         raise ValueError("Use the full Git commit for source links")
@@ -165,6 +212,9 @@ def make_preview(root, packet, source_ref):
             location=dict(zip(LEGAL_ID, key)), source=articles.get(key), readings=[]))
         paragraphs = (group["source"] or {}).get("paragraphs", [])
         group["readings"].append(dict(reading, anchors=anchors_for(reading, paragraphs)))
+    for group in groups.values():
+        paragraphs = (group["source"] or {}).get("paragraphs", [])
+        group["reviewQuestions"] = [q for p in paragraphs if (q := review_question(group, p, source_ref))]
     return dict(schema=SCHEMA, sourceRef=source_ref, modules=packet["modules"],
                 conclusionsStatus=packet["conclusionsStatus"], findings=packet["findings"],
                 groups=sorted(groups.values(), key=lambda g: (

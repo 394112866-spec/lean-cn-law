@@ -1,4 +1,5 @@
 import CnLawNormVerify.Discovery
+import CnLaw.Kernel.OrganizationIdentity
 
 /-! Read exclusively from the same compiled attributes used by NormVerify.
     This module does not import any particular law or construct a new Reading. -/
@@ -106,6 +107,21 @@ unsafe def exportReviewEvidence (selected : Array Name := #[]) : MetaM Unit := d
           let row ← exportReading args[1]! module decl ty.getAppArgs[1]!
           IO.println ("REVIEW EVIDENCE " ++ row.compress)
           rules := args[2]!
+      else if ty.isAppOf ``CnLaw.Organization.IdentityNames then
+        if let some name := ty.getAppArgs.back?.bind Expr.constName? then
+          let namesExpr ← Meta.mkAppM ``CnLaw.Organization.IdentityNames.names #[mkConst decl]
+          let names ← Meta.evalExpr (List String) (← Meta.inferType namesExpr) namesExpr
+          let composedExpr ← Meta.mkAppM ``CnLaw.Organization.IdentityNames.composedNames #[mkConst decl]
+          let composed ← Meta.evalExpr (List (String × List String)) (← Meta.inferType composedExpr) composedExpr
+          let expected ← Meta.mkAppM ``LegalModel.expected #[mkConst name]
+          let value ← withOptions (fun o => o.setBool `pp.fullNames true) (Meta.ppExpr (← Meta.whnf expected))
+          let entries := names.map fun term =>
+            Json.mkObj [("term", toJson term), ("values", toJson [value.pretty]),
+              ("parts", toJson ((composed.find? (fun x => x.1 == term)).map Prod.snd |>.getD []))]
+          let row := Json.mkObj [("kind", toJson ("organizationNames" : String)),
+            ("module", toJson module.toString), ("declaration", toJson decl.toString),
+            ("target", toJson name.toString), ("terms", toJson names), ("entries", toJson entries)]
+          IO.println ("REVIEW EVIDENCE " ++ row.compress)
       else if ty.isAppOf ``LegalModel.EnumerationMapping then
         let target := ty.getAppArgs.back?.bind Expr.constName?
         if let some name := target then

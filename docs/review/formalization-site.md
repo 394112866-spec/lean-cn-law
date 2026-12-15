@@ -1,13 +1,21 @@
 # 法律形式化复核网页 / Reviewing formalizations
 
-从仓库现有的复核页面进入「形式化复核」。原文标记只来自编译后的 `EnumerationMapping.entries`。点击可查实际模型声明、映射声明和 Lean 值。引文、版别或选区无法唯一确认时不标记。对于重复词项，只在已编译的主体投影成功解码到该模型的实际期望值、且固定原文中能唯一核对完整列表时定位。整句映射另列，不挡住各个词项。不写入现有题包、意见或统计。当前样本未载入 NormVerify，也未实现 Zhang 的 T02.2 正式导入。
+从仓库现有的复核页面进入「形式化复核」。原文标记来自编译后的 `EnumerationMapping.entries` 和 `Organization.IdentityNames`。点击可查实际模型声明、映射声明和 Lean 值。引文、版别或选区无法唯一确认时不标记。对于重复词项，只在已编译的主体投影成功解码到该模型的实际期望值、且固定原文中能唯一核对完整列表时定位。整句映射另列，不挡住各个词项。不写入现有题包、意见或统计。当前样本未载入 NormVerify，也未实现 Zhang 的 T02.2 正式导入。
 
-Open **Review formalizations** from the existing review page. Highlighted terms come from compiled `EnumerationMapping.entries`. Select a term to see its actual declaration and mapped Lean values. Repeated terms are located only if the compiled subject projection decodes to the model’s expected value and the complete list has a unique range in pinned text. Longer sentence mappings remain available separately from the inline terms. Ambiguous spans remain unmarked. The sample does not include NormVerify conclusions and does not write to the existing review queue or voting records.
+Open **Review formalizations** from the existing review page. Highlighted terms come from compiled `EnumerationMapping.entries` and `Organization.IdentityNames`. Select a term to see its actual declaration and mapped Lean values. Repeated terms are located only if the compiled subject projection decodes to the model’s expected value and the complete list has a unique range in pinned text. Longer sentence mappings remain available separately from the inline terms. Ambiguous spans remain unmarked. The sample does not include NormVerify conclusions and does not write to the existing review queue or voting records.
+
+## 草稿复核题包 / Draft review package
+
+词项选区绑定到真实模型及固定版本原文。组织名称从实际身份模型读出；并列省略只标记有明文登记、可唯一且按序定位的片段。合并登记的动作和副词仍按原登记短语展示；未标记不代表未建模。
+
+点选词项后，打开「我的复核」。题包材料与按争点导出的意见采用 Zhang T01 的 `review-points/1` 和 `review-point-record/1` 结构；草稿自有题号与版本，必须按演示模式校验，不可写入正式队列。表单只在当前页面暂存，刷新或关闭前请导出。验证侧须使用同时导出的题包材料，不把与正式题包的兼容性当作已实现。
+
+Term spans refer to compiled models and pinned source text. Compound mappings stay together unless the source has separately established the components. Open **My review** after selecting a term. Draft questions and assessments use Zhang's T01 schemas and validate against the separately exported draft source packet in demo mode. They are not submitted to the official review queue. Export before refreshing or closing the page.
 
 ## Reproduce the generated sample
 
 ```sh
-python scripts/export_review_comparison_examples.py --source-and-model-only --module CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization --output build/site-review-evidence.json
+python scripts/export_review_comparison_examples.py --source-and-model-only --module CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization --module CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.AutonomousEconomyCulture --output build/site-review-evidence.json
 python scripts/formalization_review.py build/site-review-evidence.json --source-ref 726488fca60c9536766a7edabb1cc1a3b78bb654
 python scripts/formalization_review.py build/site-review-evidence.json --source-ref 726488fca60c9536766a7edabb1cc1a3b78bb654 --check
 python scripts/build_site.py --check-links --output-dir build/site
