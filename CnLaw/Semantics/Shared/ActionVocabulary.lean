@@ -25,7 +25,7 @@ inductive Action where
   | conclude | takeMeasure | pass | request | mediate
   | exerciseAuthority | exerciseDelegatedAuthority | takeOffice
   | cooperate | constrain | divideResponsibility | exerciseLegislativePower | electReplacement | receiveDefense | translate | useLanguageInProceedings
-  | postpone | extend
+  | postpone | extend | undermine
   | suspendPayment | withholdPayment | appropriate | divert
   deriving DecidableEq, Repr
 
