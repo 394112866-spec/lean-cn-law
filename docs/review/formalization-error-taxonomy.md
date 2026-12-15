@@ -1,261 +1,36 @@
-# Norm–Semantics 法学复核：错误种类全表 / Review taxonomy
+# 宪法形式化复核：实际差异与待核样例 / Constitutional review evidence
 
-这份清单用于审查**形式化是否忠实于法源**，不是审查法律本身是否冲突或有漏洞。它覆盖本项目目前涉及的法源、规范抽取、解释、可执行模型、证明、对照和覆盖。表中每行列的是一种要检查的**失败方式**，不是说仓库已有这种错误，更不是说 CI 已经能自动检出。使用现有模型和真实 Norm 审查，不用刻意改坏输入来充数。
+复核**模型是否忠实表达法条**，不认定法律本身有漏洞。以下均引用仓库真实版本，没有改动原文、模型或 Norm 来制造问题。证据固定在 `ae294bfe238434684d751a78e55c028d985aba6f`；对修订草稿另作标注。表中 F 为 Semantics 层，N 为 Norm 抽取层，Q 是有真实材料但未认定为错误的复核点。编号只用于引用证据，不代表错误总数或全仓覆盖。
 
-This catalog reviews fidelity to legal sources, not defects in the law itself. Rows name failure modes to check, not confirmed bugs or claims of automatic detection. Review existing models and unmodified Norms.
+Review the formalization, not the law itself. The tables cite unmodified constitutional text, compiled model declarations and stored Norm records. F denotes a Semantics difference, N a Norm extraction difference and Q a review question without a confirmed error. Scope is limited to these verified examples.
 
-## 如何定层 / Attribution
+## 真实宪法对照：已观察到的差异
 
-| 比较 | 确认后的分类 | 尚未确认时 |
+| 条文与类别 | 法条原文 | 仓库实际表达 | 观察结果 |
+| --- | --- | --- | --- |
+| **F1 第105条第2款 · 枚举映射吃掉制度用语** | 「地方各级人民政府实行……镇长负责制」；「实行」「负责制」修饰整份名单。[原文](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2018.txt#L332) | [职务映射](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLaw/Semantics/Constitution/StateInstitutions/LocalOrgans/GovernmentStatus.lean#L45-L59)把「实行省长」和「镇长负责制」分别只映射成 `.governor` 和 `.townHead`；该投影的输出是六项职务。 | **形式化映射的范围过宽、模型表达过窄。** 名称项收进了制度用语，却没有在这项投影中表达「实行负责制」的关系。不是说镇长不在名单里。[#2149 草稿](https://github.com/lean-cn-law/lean-cn-law/pull/2149)已拆分名称和制度；不算 #2152 修复。 |
+| **F2 第115条 · 法源条件压成一个输入** | 自治权受宪法、民族区域自治法及其他法律规定权限限制；执行国家法律、政策另有当地实际情况限定。[原文](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2018.txt#L348) | [授权判断](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLaw/Semantics/Constitution/StateInstitutions/LocalOrgans/AutonomousPowers.lean#L64-L83)把三类职能分开，但自治分支只读取调用方给的 `autonomyAuthority`，执行分支只读取 `localImplementation`。 | **模型粒度缺口。** 读法记录了限制，接口未分别携带这些证据，无法从结果反查哪项已核实。不等于「模型已断言没有限制」；是否需要继续拆由审阅者核对。 |
+| **N1 第74条 · 条件方向** | 「非经……许可，不受逮捕或者刑事审判」。[原文](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2018.txt#L241) | [`i_158`](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLawNational/N/Constitution/S001/Part002.lean#L38)的 `what` 是「不受逮捕或者刑事审判」，`cond` 却写会议期间和闭会期间各自「经……许可」。[Semantics](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLaw/Semantics/Constitution/StateInstitutions/NationalPeopleCongress/DeputyProtection.lean#L28-L41)对适格许可取反。 | **Norm 条件极性与原句不一致。** 原文引句没有丢「非」；差异在规范条件栏，不应归为该 Lean 模型写反。 |
+| **N2 第64条第1款 · 缺一项独立规则** | 提议有常委会或五分之一以上代表路径；通过须全体代表三分之二以上。[原文](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2018.txt#L197) | [`i_136`](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLawNational/N/Constitution/S001/Part002.lean#L16)只有「提议修改宪法」和 `amt = 五分之一以上`。[通过门槛映射](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLaw/Semantics/Constitution/StateInstitutions/NationalPeopleCongress/LegislativePowers.lean#L250-L256)另外表达三分之二及含本数。 | **Norm 漏抽表决规则。** 引句包含三分之二，不等于这个门槛进了结构化结果。 |
+| **N3 第60条第2款 · 漏批准条件** | 非常情况不能选举时，推迟选举与延长任期还须常委会全体组成人员三分之二以上通过。[原文](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2018.txt#L170) | [`i_131`](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLawNational/N/Constitution/S001/Part002.lean#L11)的延期记录，`cond` 只列不能选举的非常情况，数量栏为空；投票条件仍在引句。[表决条件映射](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLaw/Semantics/Constitution/StateInstitutions/NationalPeopleCongress/Congress.lean#L624-L632)另保留全体成员比例。 | **Norm 漏抽延期的表决前提**，不是整款没有抽取，也不是日期算错。 |
+| **N4 第109条 · 漏行动与负责对象** | 审计机关依法独立审计，并「对本级人民政府和上一级审计机关负责」。[原文](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2018.txt#L338) | [`i_233`](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLawNational/N/Constitution/S001/Part002.lean#L113)有设立机关及独立审计，后一个 `quote` 含负责关系，却没有对应行动记录。 | **Norm 漏抽负责关系与两个对象**。不能因正文全文保留或独立审计已抽取就算这一关系也被覆盖。 |
+| **N5 第121条 · 漏法源限定** | 使用当地通用语言文字执行职务，须「依照本民族自治地方自治条例的规定」。[原文](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2018.txt#L355) | [`i_249`](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLawNational/N/Constitution/S001/Part002.lean#L129)只把「在执行职务的时候」放进 `cond`，未把自治条例限定带进结构化条件。 | **Norm 漏抽自治条例这一依据**，不能从许可字段直接推出无条件授权。 |
+
+## 真实宪法对照：复核点，不计为已发现的错误
+
+| 条文与检查方向 | 真实模型或 Norm | 该确认什么 |
 | --- | --- | --- |
-| 独立原文 ↔ Norm | 原文明确支持一边，Norm 漏抽、错抽或放错字段：**N** | 找不到独立原文、无法定版或不能唯一对齐：待证，不把缺材料叫 Norm 错误 |
-| 独立原文和可核法源 ↔ Semantics 实际类型、解释与行为 | 有可核依据表明模型偏离法源：**F** | 语义可多解且无有权依据选择：待解释；没有证实错误 |
-| Norm ↔ Semantics | 两边不一致时，先回到同一版独立原文；**可能 N、F、两者都有，也可能比较错配** | 两边一致只说明本次实际核对的字段相符，不证明整条已审 |
-| 位置、版本、来源、摘要或映射找错 | **对照/关联故障**，在报告里单独标记，不自动归咎 Norm 或 Semantics | 不唯一则保留真实证据、待人工确认，不造题号 |
-| 完全没有抽取、原文缺失、超出模型声明范围 | 分别标明未抽取、证据不可用、未建模；若原文可得且本应抽却漏才可判 **N** | 不计通过也不记为已核实错误；法律文本本身的争议另走漏洞/立法复核 |
+| **Q1 第96条第2款 · 枚举边界** | [原文](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2018.txt#L314)「县级以上」映射成 `.county` 与 `.aboveCounty`：[实际映射](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLaw/Semantics/Constitution/StateInstitutions/LocalOrgans/Organization.lean#L417-L428)。 | 对照值的法律外延是否恰好含县级和更高层级、不纳入县以下。目前没看到该处漏县级。 |
+| **Q2 第111条第2款 · 开放列举** | [原文](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2018.txt#L342)明列三类后有「等」；[模型映射](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLaw/Semantics/Constitution/StateInstitutions/LocalOrgans/Organization.lean#L313-L328)保留 `.otherCommittees`，[`i_237`](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLawNational/N/Constitution/S001/Part002.lean#L117)也保留「等」。 | 继续审模型是否按外部依据处理未列明机构，不能把明列外当一概禁止。此处未发现实际漏「等」，不用故意删字当项目缺陷。 |
+| **Q3 第116条 · 行为、主体、条件** | [原文](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2018.txt#L349)；[现有模型](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLaw/Semantics/Constitution/StateInstitutions/LocalOrgans/AutonomousLegislation.lean#L74-L107)把自治州、自治县的省或自治区人大常委会批准、报全国人大常委会备案区分为 `.approve` 和 `.file`，另有批准生效函数。 | 分开核对：备案是否被当成生效门槛，是否缺批准机关的归属依据。现有代码区分了二者；不列为错误。 |
+| **Q4 第93条第7款 · 期间语义** | [原文](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2018.txt#L307)要求届期相同；[现有模型](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLaw/Semantics/Constitution/StateInstitutions/CentralMilitaryCommission.lean#L90-L100)只比较届期相等，不推算实际日期。 | 核对这种表达有没有额外推定任期起止。该模型的范围说明明确排除了这一推定。 |
+| **Q5 第124／129条 · 版别与机构** | [2004版第124条](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2004.txt#L353)是法院设立；[2018版第124条](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2018.txt#L360)是监察委员会；法院设立移至[2018版第129条](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/corpus/constitution-history/edition-2018.txt#L374)。 | 一定要用版本和位置一起定位。条号相同并不意味着模型相同；这里只举法源事实，不指称现有模型已经接错。 |
+| **Q6 第111条第2款 · 文字覆盖与语义** | [该款生成的原文映射](https://github.com/lean-cn-law/lean-cn-law/blob/ae294bfe238434684d751a78e55c028d985aba6f/CnLaw/Generated/Constitution/NormVerify.lean#L147)记录覆盖跨度；按固定原文码点为 81/88，未覆盖字符另列。 | 这只是文字范围，不足以确认职责主体、兜底语义或权限。覆盖统计本身不是形式化错误。 |
 
-一处问题可多标签：例如把「县级以上」抽成「县级以下」，既涉及比较方向又涉及主体范围；不要仅凭两个标签重复计数。每条发现至少绑定**同版法源和选区、实际 Norm 字段或 Lean 声明、已核对范围、证据差异及状态**。人工可保留意见或要求补证。遇到表里没有的现象记录「新类型待归类」，不得静默跳过。
+## 不计为形式化错误的事项 / Not formalization errors
 
-## F：Semantics / Lean 形式化错误
+拿不到固定版正文、定位冲突、争点题包未匹配、CI 未执行、文字统计口径不一、没有测试、审阅未开展：分别报告为证据、关联、工具或覆盖状态，除非已有可复现的模型或抽取差异，不能把这些状态计成模型错误。存在多种有依据的解读也不等于模型错，先保留争议。
 
-### F01 法源身份、版本和引用
+Missing sources, bad links, unmatched packets, unrun CI, coverage limitations and unresolved interpretations are tracked separately from actual defects.
 
-- `F01.01` 法域、规范或制定机关认错
-- `F01.02` 条、款、项、目、插入号或小数编号错位
-- `F01.03` 原文断章、截断、有重排或人工改写
-- `F01.04` 把历史版、现行版、修正案和整理版当同版
-- `F01.05` 施行、失效、废止、修订和案件适用时间混用
-- `F01.06` 漏转致、例外法源、修正案或支撑解释；或引到不适用来源
-
-### F02 概念、术语和身份
-
-- `F02.01` 同名异义跨法或跨部门强行合并
-- `F02.02` 简称全称、历史名称、同一身份被误拆
-- `F02.03` 不同机构或不同主体被误合并
-- `F02.04` 不知道实体身份却用类别、名称或别名证明身份
-- `F02.05` 把角色、性质、隶属、本级、同级与具体身份混同
-- `F02.06` 定义、适用范围和从属分类错，或将权限偷带进概念定义
-
-### F03 枚举和映射范围
-
-- `F03.01` 整体映射过宽：吸收未指事项、正文从句或限定语
-- `F03.02` 整体映射过窄：遗漏明列对象、子项或隐含限制
-- `F03.03` 遗漏、多加、重复或错配具体枚举项
-- `F03.04` 将开放列举封闭或把封闭列举开放
-- `F03.05` 把开放标记当作一个已授权实体、行为或必然兜底
-- `F03.06` 把示例、残余范围及明文兜底互相替代，或不绑定兜底的证据
-
-### F04 主体、角色、行为和对象
-
-- `F04.01` 责任或权限赋给错误主体、层级、辖区或下属机构
-- `F04.02` 主客体颠倒、代理和本人不分、受益人或相对人错位
-- `F04.03` 把批准、备案、报告、决定、执行或协助当同一行为
-- `F04.04` 将一个动作的范围、对象、目的或方向套给另一动作
-- `F04.05` 把组织关系、事实状态强行当动作，或用自造动作绕过共享语义
-- `F04.06` 同句上多个动作合成一个对象，导致对象、顺序或责任消失
-
-### F05 逻辑、条件和例外
-
-- `F05.01` 与／或／择一／且仅当、包括但不限于的逻辑连接错
-- `F05.02` 否定词丢失、反转或否定作用域错误
-- `F05.03` 必要条件当充分条件、充分当必要、误取逆命题
-- `F05.04` 漏条件、加未载条件、前提接错分支或没有约束结果
-- `F05.05` 一般规则、但书、例外、反例外或优先级颠倒
-- `F05.06` 量词范围／顺序错误，所有、有一个、每类、仅限互换
-- `F05.07` 跨条文合并时错解选择、并行、补充或从属关系
-
-### F06 规范性质、效力和结论
-
-- `F06.01` 义务、禁止、许可、权力、豁免、推定或建议混同
-- `F06.02` 把‘可以’当‘必须’、把‘未规定’当‘禁止’
-- `F06.03` 把规则生效、有效、可适用、个案满足、证据足够混同
-- `F06.04` 未授权却把规则扩成绝对权力；漏资格、范围或程序
-- `F06.05` 将一个局部判定抬高为个案最终合法性或完整法律效果
-- `F06.06` 超出原文新增法律后果、责任、处罚、救济或限制（若该模型以此为目标）
-
-### F07 时间、期间和版本适用
-
-- `F07.01` 起算事件、时点、时区、送达/知悉或公布/施行日期混淆
-- `F07.02` 自然日、工作日、月、年或届期错误互换
-- `F07.03` 算头算尾、端点含不含、闰日和月底规则错误
-- `F07.04` 中止、中断、延长、缓期、重新起算或最长上限错用
-- `F07.05` 漏过渡、溯及力、部分施行、交错起止或版别选择条件
-- `F07.06` 把期限与案件是否适用、任期等长与实际起止混同
-
-### F08 数量、比较、计算和单位
-
-- `F08.01` 数量、比例、基数、币种或计量单位错误
-- `F08.02` 以上/以下/以内和不满/超过漏本数或误收本数
-- `F08.03` 分母用出席而非全体，或资格排除和实到计数混用
-- `F08.04` 阈值、上下限、舍入、截尾、阶梯或区间边界错
-- `F08.05` 分配顺位、比例、归一、零值及不足额分支不对
-- `F08.06` 无依据将‘大量’‘显著’等定性条件改成数字
-
-### F09 程序、授权和关系沿革
-
-- `F09.01` 设立权、实际成立、存续、撤销与行使权混用
-- `F09.02` 授权链、委托、向谁负责、监督对象方向漏一环
-- `F09.03` 把提议、审议、表决、生效、批准和备案的阶段合并
-- `F09.04` 未保留顺序、并发条件、不同机关或补正步骤
-- `F09.05` 跨期机构同名却沿用旧权限，或把旧条改号当作同一规则
-- `F09.06` 身份材料或适格证据不足时假定已授权
-
-### F10 不确定性、事实与解释
-
-- `F10.01` 把未知、不适用、未建模、证据不足、否定或零值混用
-- `F10.02` 开放文本只有一个解释候选却被编码为确定事实
-- `F10.03` 多种读法、外部定义、授权、其他规定或证据缺失时偷填默认
-- `F10.04` 证据存在、来源权威、观点获支持与法律效力混用
-- `F10.05` 未明确裁量、开放概念、人工输入的来源和可变范围
-- `F10.06` 因人工/AI意见或多数赞同，自动推为已证真
-
-### F11 类型和表示失真
-
-- `F11.01` 类型太宽接受不合法输入，或太窄排除依法可能输入
-- `F11.02` 枚举构造子缺失、歧义或捕获所有分支而吞掉出错状态
-- `F11.03` 类型参数、角色标签、字段、索引或顺序交换
-- `F11.04` 结构字段与关联丢失；积拆成互不相关的名单
-- `F11.05` 集合去重、排序、计数、列表重复或乘数处理错误
-- `F11.06` 函数未覆盖分支、默认返回掩盖错误、不可达条件或部分函数冒充全函数
-
-### F12 证明、测试和覆盖
-
-- `F12.01` 证明定理与实际模型分离，只证明替代实现、常量或重复定义
-- `F12.02` 额外假设、不可能前提或极小输入域使证明空真
-- `F12.03` 把证明内部正确当作法源忠实或全国适用
-- `F12.04` 伪覆盖：登记、引用存在、文字覆盖或一项投影冒充整条语义已验
-- `F12.05` 遗漏边界、条件分支、主体与版本；旧测试结果冒充新模型
-- `F12.06` 断言正反结果和预期同源，或把回归只测模型不变当成法律正确
-
-### F13 跨规则作用域与后果
-
-- `F13.01` 错误合并不同章节、部门、地域或期间的同名规则
-- `F13.02` 规范冲突时遗漏特别法、上位法、后法等实际适用条件
-- `F13.03` 把章级通用定义错误作用于除外子范围
-- `F13.04` 权利发生、行使、届满、抗辩与实体消灭混同
-- `F13.05` 前提不足却自动串接多条规范，或越过其他法律要件
-- `F13.06` 同一条文支持多个争点时把其中一个通过传播到其他争点
-
-### F14 输入、接口、生成与跨层一致性
-
-- `F14.01` 调用方传错事实、日期、案件主体、版本或单位却未拒绝
-- `F14.02` 可选字段无来源，或以 0、空串、首项为默认真实值
-- `F14.03` 模型、解释、法律结论与展示界面用了不同提交
-- `F14.04` 适配器丢类型、把 enum 转成错误别名、序列化把精确数转成浮点
-- `F14.05` 跨层取错范围／角色／分支，正确证明绑定到错误报告
-- `F14.06` 新旧版本意见或证据串用，缺失审批却标已审阅
-
-## N：Norm 抽取错误
-
-### N01 来源、定位和文本
-
-- `N01.01` 法名、版别、条款项或位置锚点错误
-- `N01.02` 把非正文标题、题记、修订说明、解读或模板当成规范
-- `N01.03` 正文漏字、多字、错字、错别符号或 Unicode 规范化改变原文
-- `N01.04` 只存局部引句却宣称全条覆盖，或引句跨版拼接
-- `N01.05` 原文、OCR 或机器改写与正式引用混淆
-- `N01.06` 重复记录、错段、跨表或附表指针缺失
-
-### N02 分句、分词和列表
-
-- `N02.01` 按逗号误断主从／但书、把多项条件并到一处
-- `N02.02` 将机构名、术语、复合动作或限定语误分词
-- `N02.03` 吞掉否定词、连词、数量词、标点或量词
-- `N02.04` 将‘等’并入末个词、漏残余标记、把开放列表抽成闭合
-- `N02.05` 列表编号错位、重复、多项压入一项或错把一项拆为多项
-- `N02.06` 排序、并列、从属或跨行续句丢失
-
-### N03 规则拆分和关联
-
-- `N03.01` 不同主体或不同规则合成单条 Norm
-- `N03.02` 一条规则过度拆分且失去共同主体或前提
-- `N03.03` 漏抽整条主规则、条件、例外、授权动作或职权
-- `N03.04` 一条原文多关系时漏掉其中一条，或者重复抽出同义关系
-- `N03.05` 前置条款、定义或分项引导语没传播到对应子项
-- `N03.06` 例外、范围限制或时间条件挂到另一 Norm
-
-### N04 规范类型与动作
-
-- `N04.01` 错误判定义务、禁止、许可、权限、豁免、定义或程序
-- `N04.02` 将要求和结果、规范动作和事实陈述混同
-- `N04.03` 动作词弱化／强化，备案误抽批准、协助误抽独立权限
-- `N04.04` 丢动作对象、接受者、目的、方向或方式限定
-- `N04.05` 把现象描述抽为规则，或将规则抽为空泛‘其他’
-- `N04.06` 把资格和授权、权限和已实际行使混合
-
-### N05 主体、身份和指代
-
-- `N05.01` 主体遗漏或抽错，主语沿用错误
-- `N05.02` 义务转给宾语、下属机关、代理人或错误对象
-- `N05.03` 机构名称、简称、历史名、类别、层级或辖区错配
-- `N05.04` ‘该机关’‘本级’‘其’等指代丢失或被无依据确定
-- `N05.05` 跨部门同名概念过度归并，或同一机构多名被误拆
-- `N05.06` 分别适用多个主体时漏一方或误合并
-
-### N06 否定、逻辑、条件和例外
-
-- `N06.01` 正负方向颠倒，如‘非经许可’抽为‘经许可’
-- `N06.02` 漏否定作用域、双重否定、‘不得’误当‘可以’
-- `N06.03` 并列与择一、联结和分组错
-- `N06.04` 主规则与但书、例外、反例外颠倒或漏抽
-- `N06.05` 缺条件、有条件却填无条件，或多抽未载条件
-- `N06.06` 谓词、量词、依赖的事件主体或必要／充分关系错
-
-### N07 时间、数量、比较和口径
-
-- `N07.01` 数字、汉字数、长单位、比例或范围解析错误
-- `N07.02` 施行、废止、失效、追溯、默认适用日期错
-- `N07.03` 漏起算事件、比较起止、起止点包容关系或期限中断等
-- `N07.04` 自然日、工作日、月、年、币种或金额单位抽错
-- `N07.05` 过半、以上、不满、至多的比较方向或含等号错误
-- `N07.06` 分母、基数、上限、下限、区间与量词错放或缺失
-
-### N08 地域、对象和程序阶段
-
-- `N08.01` 缺地域、层级、对象范围或作用部门
-- `N08.02` 同一表述套错法律行为、期间、资格或人群
-- `N08.03` 发出、收到、送达、核准、备案、公告与完成混用
-- `N08.04` 没保存先后顺序、并行、条件或有权机关授权链
-- `N08.05` 附条件授权被抽成无条件授权
-- `N08.06` 把机关存续、身份分类和实际权限抽成同一个事实
-
-### N09 引用、定义和外部依据
-
-- `N09.01` 漏引或误引条号、解释、定义、例外或转致
-- `N09.02` 引用边界和适用范围扩大或缩小
-- `N09.03` 内部回指和外部法规无法区分或误消解
-- `N09.04` ‘法律另有规定’或‘依法’被删或替为自拟依据
-- `N09.05` 摘要与可核实的原文依据混淆
-- `N09.06` 引用已废止、非权威或未对齐版别证据
-
-### N10 字段表示、失去不确定性和审计状态
-
-- `N10.01` 把未知、不可解析、未读、抽取为空或不适用都当否定
-- `N10.02` 内容抽到了但放错字段，机器只查正确字段时读不到
-- `N10.03` 重复抽取假增覆盖或互相冲突的多行被静默取第一
-- `N10.04` 未保留歧义、解释开放性或置信状态，猜测写成定值
-- `N10.05` 无独立固定原文或快照却将同源引句当作独立验证
-- `N10.06` 规则或字段缺失却标为完整、已审定或排除待核
-
-### N11 校验、证据与生成一致性
-
-- `N11.01` 抽取使用错误、过期或冲突的原文快照并静默覆盖
-- `N11.02` 人工修订字段或覆盖标签而不更新对应记录、版本和来源
-- `N11.03` 抽取输出结构化字段与同条摘要做出相反陈述
-- `N11.04` 输出未知 schema、缺失必填证据或借别条 ID 却通过
-- `N11.05` 分页、截断、采样或去重造成抽取范围不足却宣称全量
-- `N11.06` 辅助分词/提示性模型输出被当成正式 Norm，或同源自检被当成独立证据
-
-## 真实样例 / Real examples
-
-[19 张对照卡与导出方法](comparison-examples.md)。在审阅结果出来前，把以下问题留在待核状态：
-
-- 第96条：「县级以上」映射的两种层级是否恰好覆盖原文字面和适用范围（F03、F04、F08）。
-- 第74条：真实 Norm 记录在条件字段保留的是「经……许可」，正式原文为「非经……许可」。分别核对抽取的字段语义、否定作用域和现有 Semantics 的会期/权限模型（N06、F05、F10）。
-- 第64条第1款：抽取记录的 `amt` 对应提议路径的「五分之一以上」，不能当作通过修宪的「三分之二以上」已经抽出；第2款另有「过半数」及全体分母（N03、N07、F08）。
-- 第116条：「批准」↔ `.approve`、「备案」↔ `.file` 分开，另核批准主体、所属地域、后续备案和生效条件（F04、F05、F09、N04）。
-- 第60、93、111条：把起算事件、期间、届期长度、开放标记和版别分别对照（F03、F07、N02、N07）。
-
-## 使用边界 / Validation boundary
-
-能自动检的确定项（如引句字符、版别、已限定字段或受支持投影）与待人工确认项分开统计。**Norm 缺陷不是 Semantics 无误的证明；真实的模型遗漏也不能被覆盖率或解释未决掩盖。** 分类本身不调整门禁、不开新题包，不把法律效果引入当前不做法律效果的核验。
+[试读卡和导出方法](comparison-examples.md) · [Draft #2152](https://github.com/lean-cn-law/lean-cn-law/pull/2152) · [跟踪 Issue #2154](https://github.com/lean-cn-law/lean-cn-law/issues/2154)
