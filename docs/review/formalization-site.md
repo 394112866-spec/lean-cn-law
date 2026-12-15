@@ -25,6 +25,7 @@ Term spans refer to compiled models and pinned source text. Compound mappings st
 - 右栏复核复用 Zhang 原表单和样式，但替换为当前对象、仓库自己的判断及问题类型，不接原整题评论的记录或提交。
 - 卡片直接显示 Semantics 中登记的法律含义、范围、方法、假设和依据，不从 Lean 类型推写说明。解释字段按项目要求标为 AI 形式化说明，原文及法源不标。Lean 区位于最后，用代码格式显示已登记的映射声明和值；表达式的可点击 AI 溯源标记仍要求字段来源登记与编译值指纹相符。
 - 条文上方和卡片内区分独立条文效力、法源版别窗口、仅登记生效日三种情况。已有的整法及条款效力来自 Semantics 的 Edition 家族和语料效力数据；截至中国法定时区当日显示，不判断个案时际适用。
+- 规则最早生效日期从编译后的 `.retained` 案例沿同一组的连续版别向前追溯。断档、另一案例、无已登记的施行日均不推断；版本键和本版生效日分别显示。
 - 意见按实际模型、法源版别、审阅人和修订号保存。选择其他词项时，如仍对应同一个模型，会看到同一份模型历史；记录保留最初选择的原文选区。只保存在本页。
 - 问题类型使用 NormVerify 导出中已有的 `kind`、`layer`、`reportField`。按条输出保留 `formalizations` 和原生 `formalizationReviews`；`records` 是严格的 Zhang T01 互操作投影，不将新增字段塞进外部格式。
 - 已登记 Norm 快照的原始结构化记录也单独导出；它们沿用实际版别、位置和存档指纹，不与 Semantics 合并成一条复核记录。没有独立可核原文的模型仍导出；题包明确标作仅基于库内引文，不计为独立原文核验完成。
@@ -38,6 +39,7 @@ To refresh validity evidence after the registered edition windows change:
 ```sh
 lake env lean scripts/ExportReviewEditionValidity.lean > build/review-edition-windows.json
 python scripts/export_review_validity.py build/review-edition-windows.json docs/review/formalization-validity.json
+python scripts/export_review_retention.py docs/review/formalization-retention.json
 ```
 
 ```sh

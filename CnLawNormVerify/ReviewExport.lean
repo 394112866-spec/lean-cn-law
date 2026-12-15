@@ -163,6 +163,56 @@ unsafe def exportReviewEvidence (selected : Array Name := #[]) : MetaM Unit := d
     for decl in projectionTag.ext.getModuleEntries env i do
       subjectEvidence module decl (← Meta.whnf (← getConstInfo decl).type)
 
+/-! Preserve the authored retained case partition before fromEditions flattens
+its rules. Equal quotations or equal expected values are not retention evidence. -/
+private unsafe def exportRetainedGroups (decl : Name) (value : Expr) : MetaM Unit := do
+  unless value.isAppOf ``LegalModel.Versioned.fromEditions do return
+  let args := value.getAppArgs
+  let keysExpr ← Meta.mkAppM ``CnLaw.Edition.Family.keys #[args[4]!]
+  let keys ← Meta.evalExpr (List String) (← Meta.inferType keysExpr) keysExpr
+  let mut rest := args[6]!
+  repeat
+    let cases ← Meta.whnf rest
+    if cases.isAppOf ``List.nil then break
+    unless cases.isAppOf ``List.cons do return
+    let caseExpr := cases.getAppArgs[1]!
+    if caseExpr.isAppOf ``LegalModel.Versioned.EditionCase.retained then
+      let mut inputs ← Meta.mkAppM ``LegalModel.Versioned.EditionCase.inputs #[caseExpr]
+      let mut versions := #[]
+      repeat
+        let rows ← Meta.whnf inputs
+        if rows.isAppOf ``List.nil then break
+        unless rows.isAppOf ``List.cons do return
+        let pair ← Meta.whnf rows.getAppArgs[1]!
+        unless pair.isAppOf ``Prod.mk do return
+        let reading := pair.getAppArgs[2]!
+        let reading ← Meta.evalExpr (Reading SourceText) (← Meta.inferType reading) reading
+        versions := versions.push (sourceJson reading.source)
+        inputs := rows.getAppArgs[2]!
+      let row := Json.mkObj [("kind", toJson ("retained" : String)),
+        ("declaration", toJson decl.toString), ("familyKeys", toJson keys),
+        ("versions", toJson versions)]
+      IO.println ("REVIEW RETENTION " ++ row.compress)
+    rest := cases.getAppArgs[2]!
+
+/-- Export only explicit typed retained groups and the compiled caseAt aliases.
+This feed is separate from the review snapshot's legacy evidence rows. -/
+unsafe def exportReviewRetention (selected : Array Name) : MetaM Unit := do
+  let env ← getEnv
+  for i in [:env.header.moduleNames.size] do
+    let module := env.header.moduleNames[i]!
+    unless selected.contains module do continue
+    for decl in modelTag.ext.getModuleEntries env i do
+      let some value := (← getConstInfo decl).value? | continue
+      if versionedModelTag.hasTag env decl then
+        exportRetainedGroups decl value
+      else if value.isAppOf ``LegalModel.Versioned.caseAt then
+        let some parent := value.getAppArgs[3]!.constName? | continue
+        unless versionedModelTag.hasTag env parent do continue
+        let row := Json.mkObj [("kind", toJson ("alias" : String)),
+          ("declaration", toJson decl.toString), ("parent", toJson parent.toString)]
+        IO.println ("REVIEW RETENTION " ++ row.compress)
+
 /-- Review the stored extraction itself; the source registration is checked
     against the actual compiled statute and source fingerprint. -/
 def exportReviewNorms (sourceId law edition effective digest : String) (statute : Statute)

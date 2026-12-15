@@ -2,14 +2,40 @@ from pathlib import Path
 import json
 import unittest
 import sys
+from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from formalization_review import ROOT, SNAPSHOT, anchors_for, attach_field_provenance, canonical, render_outputs, unique_span
-from formalization_review import attach_review_validity
+from formalization_review import attach_retained_start, attach_review_validity
 
 
 class FormalizationReviewTest(unittest.TestCase):
+    def test_retained_start_uses_compiled_group_and_leaves_unrecorded_date_empty(self):
+        data = json.loads((ROOT / SNAPSHOT).read_bytes())
+        attach_review_validity(ROOT, data)
+        rows = [r for g in data["groups"] for r in g["readings"]]
+        retained = next(r for r in rows if r["declaration"].endswith(".cultureBinding"))
+        self.assertEqual(retained["retainedStart"]["edition"], "1982-12-04")
+        self.assertIsNone(retained["retainedStart"]["firstDay"])
+        separate = next(r for r in rows if r["declaration"].endswith(".autonomousManagementActionTerms"))
+        self.assertNotIn("retainedStart", separate)
+
+    def test_retention_does_not_cross_an_unlisted_intermediate_edition(self):
+        loc = {"law":"test", "article":7, "suffix":0, "paragraph":"1", "quotation":"same", "registration":"registered"}
+        a, omitted, b = ["2000-01-01","2005-01-01","2010-01-01"]
+        row = {"declaration":"origin", "source":dict(loc,edition=b)}
+        evidence = [{"kind":"retained", "declaration":"origin", "familyKeys":[a,omitted,b],
+                     "versions":[dict(loc,edition=a),dict(loc,edition=b)]}]
+        with TemporaryDirectory() as work:
+            path=Path(work)/"docs/review/formalization-retention.json"
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps(evidence),encoding="utf-8")
+            attach_retained_start(Path(work),{"groups":[{"readings":[row]}]},
+                                  {("test",a):{"firstDay":20000102},("test",b):{"firstDay":20100102}}, {})
+        self.assertEqual(row["retainedStart"]["edition"],b)
+        self.assertEqual(row["retainedStart"]["firstDay"],20100102)
+
     def test_review_validity_uses_exact_edition_and_provision_scope(self):
         def group(law, edition, article):
             return {"location":{"law":law, "edition":edition, "article":article, "suffix":0}}

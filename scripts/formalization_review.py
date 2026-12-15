@@ -396,6 +396,47 @@ def attach_review_validity(root, data):
             group["provisionValidity"] = whole[0]
         if partial := [r for r in local if r["path"]]:
             group["provisionValidityDetails"] = partial
+    attach_retained_start(root, data, editions, provisions)
+
+
+def attach_retained_start(root, data, editions, provisions):
+    path = root / "docs/review/formalization-retention.json"
+    if not path.is_file():
+        return
+    evidence = json.loads(path.read_bytes())
+    aliases = {r["declaration"]:r["parent"] for r in evidence if r["kind"] == "alias"}
+    source_fields = (*LEGAL_ID, "paragraph", "quotation")
+    index = defaultdict(set)
+    for group in (r for r in evidence if r["kind"] == "retained"):
+        # Only an ISO-date family order has a chronological interpretation here.
+        keys = group["familyKeys"]
+        if not all(re.fullmatch(r"\d{4}-\d{2}-\d{2}", k) for k in keys):
+            continue
+        family = sorted(keys)
+        versions = {s["edition"]:s for s in group["versions"] if s["registration"]=="registered"}
+        if not versions.keys() <= set(family):
+            continue
+        for loc in versions.values():
+            i = family.index(loc["edition"])
+            j = i
+            while j and family[j-1] in versions:
+                j -= 1
+            earliest = versions[family[j]]
+            candidates = provisions.get(tuple(earliest[k] for k in LEGAL_ID), [])
+            matching = [p for p in candidates if not p["path"] or
+                        ".".join(map(str,p["path"])) == earliest["paragraph"]]
+            window = max(matching, key=lambda p:len(p["path"]), default=None) or editions.get(
+                (earliest["law"], earliest["edition"]))
+            identity = (group["declaration"], *(loc[k] for k in source_fields))
+            index[identity].add((family[j], tuple(family[j:i+1]), window["firstDay"] if window else None))
+    for group in data["groups"]:
+        for r in group.get("readings", []):
+            parent = aliases.get(r["declaration"],r["declaration"])
+            loc = r["source"]
+            matches = index.get((parent, *(loc[k] for k in source_fields)), set())
+            if len(matches)==1:
+                first, chain, date = next(iter(matches))
+                r["retainedStart"] = dict(edition=first, editions=list(chain), firstDay=date, model=parent)
 
 
 def render_outputs(root=ROOT, destination=None, snapshot_path=None):
