@@ -74,6 +74,12 @@ def render_zhang(root, data, en):
         raise ValueError("Zhang portable bundle no longer exposes the pinned cross-data slot")
     if en:
         html = html.replace('<html lang="zh-CN">', '<html lang="en">', 1)
+    # Share the pinned statistics stylesheet, including its responsive rules.
+    start = html.index("<style>") + len("<style>")
+    end = html.index("</style>", start)
+    css = re.sub(r"#cr-stats(?:-[a-z]+)?\b",
+                 lambda m: f":is({m[0]},{m[0].replace('#cr-', '#fr-', 1)})", html[start:end])
+    html = html[:start] + css + html[end:]
     payload = '<script type="application/json" id="formalization-data">' + safe(data) + '</script>'
     bridge = '<script type="application/json" id="formalization-cross-index">' + safe(index) + '</script>'
     urls_prefix = "../" if en else ""
