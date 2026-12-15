@@ -257,8 +257,19 @@ example : decodeStateNatureStatement
 @[legal_model, legal_non_action] structure StateSystemAttribute where
   state : OrgId
   role : SystemRole
-  value : IdeologicalSystemClass
+  admissibleClass : IdeologicalSystemClass
   deriving DecidableEq
+
+@[legal_model] def StateSystemAttribute.admitsValue (attributeSpec : StateSystemAttribute)
+    (systems : PoliticalSystemSet) (hasProperty : PoliticalSystemId → Ideology → Prop)
+    (value : PoliticalSystemId) : Prop :=
+  attributeSpec.admissibleClass.members systems hasProperty value
+
+/-- 属性取值是一个具体制度，以及该制度满足类别限制的证据。
+法律资料尚未说明具体制度时，不构造取值。 -/
+@[legal_model] def StateSystemAttribute.Value (attributeSpec : StateSystemAttribute)
+    (systems : PoliticalSystemSet) (hasProperty : PoliticalSystemId → Ideology → Prop) : Type :=
+  { id : PoliticalSystemId // attributeSpec.admitsValue systems hasProperty id }
 
 /-- 行为主体是具体的组织或个人，不是两个类别标签。 -/
 @[legal_model] abbrev SystemProhibitionActor := OrgId ⊕ CnLaw.Objects.PersonId
@@ -314,6 +325,7 @@ example : decodeStateNatureStatement
   | possessive (state : OrgId) (statement : Article1Paragraph2Statement)
   | fundamentalRole (role : SystemRole)
   | systemAttribute (designation : StateSystemAttribute)
+      (allowedValue : PoliticalSystemSet → (PoliticalSystemId → Ideology → Prop) → PoliticalSystemId → Prop)
   | essentialDegree (statement : Article1Paragraph2Statement)
   | characteristicRole (statement : Article1Paragraph2Statement)
   | universalScope (formula : (SystemProhibitionActor → Prop) → (ProhibitedSystemAct → Prop) → Prop)
@@ -350,8 +362,13 @@ private def systemProhibitionReading : CnLaw.Interpretation.Reading CnLaw.LawSou
   ⟨partyLeadershipReading, .essentialCharacteristic communistPartyId .lead
     [.doctrine .socialismWithChineseCharacteristics, .institutionalFamily, .datedInstitutionalMember]⟩
 
+example (systems : PoliticalSystemSet) (hasProperty : PoliticalSystemId → Ideology → Prop)
+    (value : prcFundamentalSystemAttribute.Value systems hasProperty) :
+    systems value.val ∧ hasProperty value.val .socialism :=
+  value.property
+
 @[legal_model] def prcSystemProhibitionRule : SystemProhibitionRule :=
-  ⟨prcFundamentalSystemAttribute.state, .undermine, prcFundamentalSystemAttribute.value⟩
+  ⟨prcFundamentalSystemAttribute.state, .undermine, prcFundamentalSystemAttribute.admissibleClass⟩
 
 @[legal_model] def fundamentalSystemProhibition : LegalModel Article1Paragraph2Statement :=
   ⟨systemProhibitionReading, .prohibition prcSystemProhibitionRule⟩
@@ -401,7 +418,7 @@ open CnLaw.Interpretation (Candidate)
 /-- 只固定规范来自哪一国家及行为类型；行为是否实际发生须独立认定。 -/
 @[legal_model] private def isSystemProtectionCase (c : SystemProhibitionCase) : Prop :=
   c.conduct.state = prcOrgId ∧ c.conduct.action = .undermine ∧
-    c.conduct.target = prcFundamentalSystemAttribute.value
+    c.conduct.target = prcFundamentalSystemAttribute.admissibleClass
 
 @[legal_model] private def personDomain (restricted : Bool) (c : SystemProhibitionCase) : Prop :=
   match c.conduct.actor with
@@ -696,7 +713,7 @@ example : exampleSystemHistory prcOrgId 20000103 = none := rfl
     ⟨"中华人民共和国", "organization", "复用第1款的国家身份。", .ordinary (.organization prcOrgId)⟩,
     ⟨"的", "modification", "将根本制度的归属限定为同一国家。", .ordinary (.possessive prcOrgId fundamentalSystemStatement.expected)⟩,
     ⟨"根本", "qualifier", "限定中华人民共和国的制度属性为根本地位。", .ordinary (.fundamentalRole prcFundamentalSystemAttribute.role)⟩,
-    ⟨"制度", "systemAttribute", "中华人民共和国的制度属性，其值是本句左侧的制度；本词不是关系。", .ordinary (.systemAttribute prcFundamentalSystemAttribute)⟩,
+    ⟨"制度", "systemAttribute", "中华人民共和国的根本制度属性，值必须是一个具体制度（PoliticalSystemId）。社会主义制度集合只限制可取的值，不是属性值；本模型不在无依据时选定某个对象。", .ordinary (.systemAttribute prcFundamentalSystemAttribute prcFundamentalSystemAttribute.admitsValue)⟩,
     ⟨"。", "punctuation", "结束制度地位陈述。", .ordinary (.sentenceEnd)⟩] }
 
 @[legal_model] def partyLeadershipComponents :
