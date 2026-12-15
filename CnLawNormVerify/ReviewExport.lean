@@ -32,15 +32,27 @@ private unsafe def exportReading (value : Expr) (module : Name) (decl : Name)
 
 /-- Discover all marked direct readings and text mappings in the imported
     environment. The caller obtains its import inventory from the registry. -/
-unsafe def exportReviewEvidence : MetaM Unit := do
+unsafe def exportReviewEvidence (selected : Array Name := #[]) : MetaM Unit := do
   let env ← getEnv
   for i in [:env.header.moduleNames.size] do
     let module := env.header.moduleNames[i]!
+    if !selected.isEmpty && !selected.contains module then continue
     for decl in modelTag.ext.getModuleEntries env i do
       let ty ← Meta.whnf (← getConstInfo decl).type
       if ty.isAppOf ``LegalModel then
         let row ← exportReading (mkConst decl) module decl ty.getAppArgs[0]!
         IO.println ("REVIEW EVIDENCE " ++ row.compress)
+      else if ty.isAppOf ``LegalModel.Versioned then
+        let mut rules ← Meta.mkAppM ``LegalModel.Versioned.rules #[mkConst decl]
+        repeat
+          let rule ← Meta.whnf rules
+          if rule.isAppOf ``List.nil then break
+          unless rule.isAppOf ``List.cons do
+            throwError "versioned model rules did not reduce: {decl}"
+          let args := rule.getAppArgs
+          let row ← exportReading args[1]! module decl ty.getAppArgs[1]!
+          IO.println ("REVIEW EVIDENCE " ++ row.compress)
+          rules := args[2]!
       else if ty.isAppOf ``LegalModel.EnumerationMapping then
         let target := ty.getAppArgs.back?.bind Expr.constName?
         if let some name := target then

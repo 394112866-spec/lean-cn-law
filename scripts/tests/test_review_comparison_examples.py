@@ -13,12 +13,20 @@ import export_review_comparison_examples as export
 
 
 class ReviewExportTests(unittest.TestCase):
-    def test_real_unchanged_constitution_leaks_section_heading(self):
-        rows = export.heading_intrusions(export.ROOT)
-        row, = [r for r in rows if (r["law"], r["edition"], r["article"]) ==
-                ("cn_01_001", "2018-03-11", 94)]
-        self.assertEqual((row["layer"], row["line"], row["paragraph"]), ("source-parser", 309, "2"))
-        self.assertTrue(row["heading"].startswith("第五节"))
+    def test_real_unchanged_constitution_keeps_section_heading_outside_body(self):
+        from parsers import article_parts, parse_single_markdown
+
+        root = export.ROOT
+        file = root / "corpus/constitution-history/edition-2018.txt"
+        rows = parse_single_markdown("cn_01_001", file, str(file))
+        by_article = {article_parts(row.article_no)[0]: row for row in rows}
+        for article in (56, 78, 84, 92, 94, 110, 122, 127, 140):
+            with self.subTest(article=article):
+                self.assertFalse(any(export.PRINTED_HEADING.match(p.text) for p in by_article[article].paragraphs))
+        self.assertEqual(len(by_article[94].paragraphs), 1)
+        # Actual text in Article 115 refers to another section. It is not a heading.
+        self.assertIn("宪法第三章第五节", by_article[115].full_text)
+        self.assertIn("第五节", file.read_text(encoding="utf-8").splitlines()[308])
 
     def test_generic_classification_keeps_open_issues_and_norm_reviews_distinct(self):
         article = {"law": "law", "edition": "v", "article": 1, "suffix": 0, "status": "partial",
