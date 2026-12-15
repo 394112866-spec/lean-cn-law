@@ -401,7 +401,9 @@ def render(root, data, lang, pilot, portable=False, *, verdicts=None):
     formalization = ""
     if not pilot and (root / "docs/review/formalization-preview.json").is_file():
         label = "Review formalizations" if en else "形式化复核"
-        formalization = f'<p class="portal-shell"><a href="formalization-review.html">{label}</a></p>'
+        template = root / "docs/review/zhang-cross-review.html"
+        route = "formalization-workbench.html" if template.is_file() and not portable else "formalization-review.html"
+        formalization = f'<p class="portal-shell"><a href="{route}">{label}</a></p>'
     raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
     styles, scripts = "", ""
     for sheet, script in (("style", "app"), ("review", "review")):

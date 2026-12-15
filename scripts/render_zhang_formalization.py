@@ -1,0 +1,66 @@
+"""Use the original pinned Zhang review workspace, not a rebuilt look-alike."""
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+
+TEMPLATE = Path("docs/review/zhang-cross-review.html")
+TEMPLATE_SHA256 = "2dd164b0227467248aa9218032c7b45c825972601f75de1bedabeab3334d0a5b"
+CROSS_DATA = re.compile(r'(<script type="application/json" id="cross-data">)(.*?)(</script>)', re.S)
+
+
+def compact(obj):
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def safe(obj):
+    return compact(obj).replace("<", r"\u003c")
+
+
+def material(data):
+    editions = {}
+    index = {}
+    for i, group in enumerate(data["groups"]):
+        loc = group["location"]
+        law, edition = loc["law"], loc["edition"]
+        # Corpus IDs remain authoritative; the display name is not a join key.
+        name = "宪法" if law == "cn_01_001" else law
+        batch_id = "draft-" + re.sub(r"[^a-z0-9]+", "-", (law + "-" + edition).lower()).strip("-")
+        batch_id = batch_id[:38] + "-" + sha256(compact([law, edition]).encode()).hexdigest()[:8]
+        article = str(loc["article"]) + (f'之{loc["suffix"]}' if loc["suffix"] else "")
+        quote = "\n".join(p["text"] for p in (group["source"] or {}).get("paragraphs", []))
+        qid = "draft-" + sha256(compact(loc).encode()).hexdigest()[:24]
+        packet = {"id": qid, "key": sha256(compact([loc, group["reviewQuestions"]]).encode()).hexdigest()[:24],
+                  "edition": data["sourceRef"], "group": "premises", "quote": quote,
+                  "dep": name, "title": f"《{name}》第{article}条", "summary": "",
+                  "headline": "", "aliases": [], "choices": {"yes": "原文支持", "no": "原文不支持",
+                    "depends": "取决于条件", "unknown": "材料不足"}}
+        batch = editions.setdefault(batch_id, ([], f"{name} · {edition}"))
+        batch[0].append(packet)
+        index[qid] = i
+    batches = [
+        {"id": k, "demo": True, "questions": rows, "prompts": {},
+         "replay": {"annotations": [], "participants": [], "round": 1},
+         "sha256": sha256(compact(rows).encode()).hexdigest(),
+         "displayName": title} for k, (rows, title) in editions.items()
+    ]
+    return {"portable": True, "batches": batches, "stale": []}, index
+
+
+def render_zhang(root, data, en):
+    original = (root / TEMPLATE).read_text(encoding="utf-8")
+    if sha256(original.encode("utf-8")).hexdigest() != TEMPLATE_SHA256:
+        raise ValueError("Pinned Zhang portable reference differs")
+    catalogue, index = material(data)
+    html, count = CROSS_DATA.subn(lambda m: m[1] + safe(catalogue) + m[3], original, count=1)
+    if count != 1:
+        raise ValueError("Zhang portable bundle no longer exposes the pinned cross-data slot")
+    if en:
+        html = html.replace('<html lang="zh-CN">', '<html lang="en">', 1)
+    payload = '<script type="application/json" id="formalization-data">' + safe(data) + '</script>'
+    bridge = '<script type="application/json" id="formalization-cross-index">' + safe(index) + '</script>'
+    urls_prefix = "../" if en else ""
+    scripts = (f'<link rel="stylesheet" href="{urls_prefix}assets/formalization-cross.css">'
+               f'<script src="{urls_prefix}assets/formalization-cross.js"></script>'
+               f'<script src="{urls_prefix}assets/formalization-review.js"></script>')
+    return html.replace("</body>", payload + bridge + scripts + "</body>", 1)

@@ -66,6 +66,46 @@ class FormalizationReviewTest(unittest.TestCase):
                             "Action.manage" in a["values"][0] and "Manner.autonomous" in a["values"][0]
                             for n, a in spans))
 
+    def test_ordinary_models_and_separate_action_and_manner_are_reviewable(self):
+        snapshot = json.loads((ROOT / SNAPSHOT).read_bytes())
+        ordinary = 0
+        for g in snapshot["groups"]:
+            for r in g["readings"]:
+                model = r.get("modelReview")
+                if not model:
+                    continue
+                q = next(q for q in g["reviewQuestions"] if q["paragraph"] == model["paragraph"])
+                points = {pt["id"]: pt for pt in q["manifest"]["points"]}
+                self.assertIn(model["pointId"], points)
+                self.assertEqual(q["question"]["quote"][model["start"]:model["end"]], r["source"]["quotation"])
+                self.assertTrue(r["methods"])
+                ordinary += 1
+        self.assertGreater(ordinary, 0)
+        group = next(g for g in snapshot["groups"] if
+                     (g["location"]["article"], g["location"]["edition"]) == (119, "2018-03-11"))
+        actual = {a["term"]: (a.get("category"), a["values"][0]) for r in group["readings"] for a in r["anchors"]
+                  if r["declaration"].endswith(("autonomousManagementActionTerms", "autonomousManagementAdverbTerms"))}
+        self.assertEqual(set(actual), {"管理", "自主地"})
+        self.assertEqual(actual["管理"][0], "action")
+        self.assertTrue(actual["管理"][1].endswith(".Action.manage"))
+        self.assertEqual(actual["自主地"][0], "manner")
+        self.assertTrue(actual["自主地"][1].endswith(".Manner.autonomous"))
+
+    def test_workbench_preserves_original_shell_and_uses_no_demo_opinions(self):
+        from render_zhang_formalization import CROSS_DATA, material, render_zhang
+        data = json.loads((ROOT / SNAPSHOT).read_bytes())
+        batch, index = material(data)
+        rows = [q for b in batch["batches"] for q in b["questions"]]
+        self.assertEqual(len(rows), len(data["groups"]))
+        self.assertEqual(set(index), {q["id"] for q in rows})
+        self.assertTrue(all(b["demo"] and not b["replay"]["annotations"] for b in batch["batches"]))
+        for en in (False, True):
+            rendered = render_zhang(ROOT, data, en)
+            self.assertIn('id="cross-review"', rendered)
+            self.assertIn('class="cr-header', rendered)
+            self.assertIn('id="formalization-cross-index"', rendered)
+            self.assertEqual(json.loads(CROSS_DATA.search(rendered)[2]), batch)
+
     def test_online_and_portable_routes(self):
         live = dict(render_outputs(ROOT))
         self.assertIn(ROOT / "site/formalization-evidence.json", live)

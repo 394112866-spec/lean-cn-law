@@ -123,6 +123,8 @@ def anchors_for(reading, paragraphs):
             start, end = (outer[0] + offset for offset in inner)
             spans.append(dict(paragraph=p["number"], start=start, end=end, term=entry["term"],
                               mapping=mapping["declaration"], values=entry["values"]))
+            if mapping.get("category", "mapped") != "mapped":
+                spans[-1]["category"] = mapping["category"]
             if inferred:
                 spans[-1]["subjectProjection"] = inferred[2]
     return spans
@@ -178,7 +180,15 @@ def review_question(group, paragraph, source_ref):
     points = {}
     for reading in group["readings"]:
         spans = [s for s in reading["anchors"] if s["paragraph"] == paragraph["number"]]
-        for span in spans:
+        source = reading["source"]
+        full = unique_span(quote, source["quotation"]) if source["registration"] == "registered" and source["paragraph"] == paragraph["number"] else None
+        whole = None
+        if full and not spans:
+            whole = dict(start=full[0], end=full[1], term=quote[slice(*full)],
+                         paragraph=paragraph["number"], mapping=reading["declaration"],
+                         values=[reading["expectedExpression"]], category="whole-model")
+            reading["modelReview"] = whole
+        for span in spans + ([whole] if whole else []):
             anchor = dict(field="quote", start=span["start"], quote=span["term"])
             identity = [reading["declaration"], span["mapping"], anchor]
             pid = digest(canonical_packet(identity))[:24]
@@ -248,6 +258,14 @@ def render_outputs(root=ROOT, destination=None):
         yield home / ("en" if en else "") / file, html
     if destination is None:
         yield home / "formalization-evidence.json", canonical(data)
+        from render_zhang_formalization import render_zhang
+        if (root / "docs/review/zhang-cross-review.html").is_file():
+            for asset in ("formalization-cross.js", "formalization-cross.css"):
+                ref = Path("assets") / asset
+                yield home / ref, (root / "site" / ref).read_text(encoding="utf-8")
+            for en in (False, True):
+                page = (home / "en" if en else home) / "formalization-workbench.html"
+                yield page, render_zhang(root, data, en)
 
 
 def main():

@@ -15,6 +15,20 @@ private def sourceJson (s : SourceText) : Json :=
     ("suffix", articleSuffixJson p.article), ("paragraph", toJson p.paragraph),
     ("quotation", toJson s.quotation)]
 
+private def methodLabel : Method → String
+  | .literal => "literal"
+  | .systematic => "systematic"
+  | .purposive => "purposive"
+  | .historical => "historical"
+  | .constitutional => "constitutional"
+  | .custom label => label
+
+private def roleLabel : SupportRole → String
+  | .relatedProvision => "relatedProvision"
+  | .companionNorm => "companionNorm"
+  | .authoritativeInterpretation => "authoritativeInterpretation"
+  | .historicalText => "historicalText"
+
 private unsafe def exportReading (value : Expr) (module : Name) (decl : Name)
     (modelType : Expr) : MetaM Json := do
   let term ← Meta.mkAppM ``LegalModel.reading #[value]
@@ -28,6 +42,12 @@ private unsafe def exportReading (value : Expr) (module : Name) (decl : Name)
     ("declaration", toJson decl.toString), ("source", sourceJson reading.source),
     ("conclusion", toJson reading.conclusion), ("scopeNote", toJson reading.scopeNote),
     ("supporting", toJson (reading.supporting.map (fun basis => sourceJson basis.source))),
+    ("methods", toJson (reading.methods.map methodLabel)),
+    ("assumptions", toJson reading.assumptions),
+    ("externalFacts", toJson reading.externalFacts),
+    ("supportingDetails", toJson (reading.supporting.map fun basis => Json.mkObj [
+      ("source", sourceJson basis.source), ("role", toJson (roleLabel basis.role)),
+      ("scopeNote", toJson basis.scopeNote)])),
     ("type", toJson typeDoc.pretty), ("expectedExpression", toJson expectedDoc.pretty),
     ("reviewQuestion", toJson question)]
 
@@ -128,9 +148,16 @@ unsafe def exportReviewEvidence (selected : Array Name := #[]) : MetaM Unit := d
           let termsExpr ← Meta.mkAppM ``LegalModel.EnumerationMapping.terms #[mkConst decl]
           let terms ← Meta.evalExpr (List String) (← Meta.inferType termsExpr) termsExpr
           let entries ← mappingEntriesJson decl
+          let elementType ← Meta.whnf ty.getAppArgs[0]!
+          let category := match elementType.getAppFn.constName?.map Name.toString with
+            | some "CnLaw.Semantics.Shared.ActionVocabulary.Action" => "action"
+            | some "CnLaw.Semantics.Shared.ActionManners.Manner" => "manner"
+            | some "CnLaw.Organization.OrgType" => "organization"
+            | _ => "mapped"
           let row := Json.mkObj [("kind",toJson ("enumerationMapping" : String)),
             ("module",toJson module.toString),("declaration",toJson decl.toString),
-            ("target",toJson name.toString),("terms",toJson terms),("entries",toJson entries)]
+            ("target",toJson name.toString),("terms",toJson terms),("entries",toJson entries),
+            ("category",toJson category)]
           IO.println ("REVIEW EVIDENCE " ++ row.compress)
     for decl in projectionTag.ext.getModuleEntries env i do
       subjectEvidence module decl (← Meta.whnf (← getConstInfo decl).type)

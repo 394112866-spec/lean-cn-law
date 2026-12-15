@@ -4,6 +4,12 @@
 
 Open **Review formalizations** from the existing review page. Highlighted terms come from compiled `EnumerationMapping.entries` and `Organization.IdentityNames`. Select a term to see its actual declaration and mapped Lean values. Repeated terms are located only if the compiled subject projection decodes to the model’s expected value and the complete list has a unique range in pinned text. Longer sentence mappings remain available separately from the inline terms. Ambiguous spans remain unmarked. The sample does not include NormVerify conclusions and does not write to the existing review queue or voting records.
 
+## Zhang 工作台 / Zhang workspace
+
+`formalization-workbench.html` 保留 Zhang #1853 在 `db6c81725ce8aac7bc4b98248e04a279a890db74` 的原始 HTML、样式与运行脚本。构建只换入独立草稿批次，通过附加脚本把源文标注、编译模型和 T01 争点接入原有中央阅读区。无模拟模型意见被复制到宪法题包；原版文件保留作对照。
+
+The workbench reuses Zhang's pinned original HTML, styles and scripts. Its generated draft batches carry actual model evidence, not the demonstration opinions. The added integration inserts evidence into the original reading pane.
+
 ## 草稿复核题包 / Draft review package
 
 词项选区绑定到真实模型及固定版本原文。组织名称从实际身份模型读出；并列省略只标记有明文登记、可唯一且按序定位的片段。合并登记的动作和副词仍按原登记短语展示；未标记不代表未建模。
@@ -16,8 +22,8 @@ Term spans refer to compiled models and pinned source text. Compound mappings st
 
 ```sh
 python scripts/export_review_comparison_examples.py --source-and-model-only --module CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization --module CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.AutonomousEconomyCulture --output build/site-review-evidence.json
-python scripts/formalization_review.py build/site-review-evidence.json --source-ref 726488fca60c9536766a7edabb1cc1a3b78bb654
-python scripts/formalization_review.py build/site-review-evidence.json --source-ref 726488fca60c9536766a7edabb1cc1a3b78bb654 --check
+python scripts/formalization_review.py build/site-review-evidence.json --source-ref 02b68f6d4340664c04a65e7fedee2ec1e07da579
+python scripts/formalization_review.py build/site-review-evidence.json --source-ref 02b68f6d4340664c04a65e7fedee2ec1e07da579 --check
 python scripts/build_site.py --check-links --output-dir build/site
 ```
 
