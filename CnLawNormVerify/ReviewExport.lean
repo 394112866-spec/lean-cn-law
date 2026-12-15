@@ -30,6 +30,33 @@ private unsafe def exportReading (value : Expr) (module : Name) (decl : Name)
     ("type", toJson typeDoc.pretty), ("expectedExpression", toJson expectedDoc.pretty),
     ("reviewQuestion", toJson question)]
 
+private unsafe def mappingEntriesJson (decl : Name) : MetaM (List Json) := do
+  let mut entries ← Meta.mkAppM ``LegalModel.EnumerationMapping.entries #[mkConst decl]
+  let mut rows := []
+  repeat
+    let entryList ← Meta.whnf entries
+    if entryList.isAppOf ``List.nil then break
+    unless entryList.isAppOf ``List.cons do
+      throwError "mapping entries did not reduce: {decl}"
+    let entry ← Meta.whnf entryList.getAppArgs[1]!
+    unless entry.isAppOf ``Prod.mk do
+      throwError "mapping entry is not a pair: {decl}"
+    let term ← Meta.evalExpr String (mkConst ``String) entry.getAppArgs[2]!
+    let mut values := entry.getAppArgs[3]!
+    let mut rendered := []
+    repeat
+      let valueList ← Meta.whnf values
+      if valueList.isAppOf ``List.nil then break
+      unless valueList.isAppOf ``List.cons do
+        throwError "mapped values did not reduce: {decl}"
+      let value := valueList.getAppArgs[1]!
+      let pretty ← withOptions (fun o => o.setBool `pp.fullNames true) (Meta.ppExpr value)
+      rendered := pretty.pretty :: rendered
+      values := valueList.getAppArgs[2]!
+    rows := Json.mkObj [("term", toJson term), ("values", toJson rendered.reverse)] :: rows
+    entries := entryList.getAppArgs[2]!
+  return rows.reverse
+
 /-- Discover all marked direct readings and text mappings in the imported
     environment. The caller obtains its import inventory from the registry. -/
 unsafe def exportReviewEvidence (selected : Array Name := #[]) : MetaM Unit := do
@@ -58,7 +85,8 @@ unsafe def exportReviewEvidence (selected : Array Name := #[]) : MetaM Unit := d
         if let some name := target then
           let termsExpr ← Meta.mkAppM ``LegalModel.EnumerationMapping.terms #[mkConst decl]
           let terms ← Meta.evalExpr (List String) (← Meta.inferType termsExpr) termsExpr
+          let entries ← mappingEntriesJson decl
           let row := Json.mkObj [("kind",toJson ("enumerationMapping" : String)),
             ("module",toJson module.toString),("declaration",toJson decl.toString),
-            ("target",toJson name.toString),("terms",toJson terms)]
+            ("target",toJson name.toString),("terms",toJson terms),("entries",toJson entries)]
           IO.println ("REVIEW EVIDENCE " ++ row.compress)
