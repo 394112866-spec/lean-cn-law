@@ -7,6 +7,7 @@ import re
 TEMPLATE = Path("docs/review/zhang-cross-review.html")
 TEMPLATE_SHA256 = "2dd164b0227467248aa9218032c7b45c825972601f75de1bedabeab3334d0a5b"
 CROSS_DATA = re.compile(r'(<script type="application/json" id="cross-data">)(.*?)(</script>)', re.S)
+CSS_RULE = re.compile(r"^([^\n{}]+)\{([^{}]*)\}", re.M)
 
 
 def compact(obj):
@@ -15,6 +16,19 @@ def compact(obj):
 
 def safe(obj):
     return compact(obj).replace("<", r"\u003c")
+
+
+def draft_editor_styles(original):
+    """Apply the pinned form's ID selectors to its isolated draft DOM clone."""
+    css = original.split("<style>", 1)[1].split("</style>", 1)[0]
+    rules = []
+    for head, body in CSS_RULE.findall(css):
+        selectors = [s.strip() for s in head.split(",") if "#comments" in s or "#review-comment-" in s]
+        if selectors:
+            rules.append(", ".join(s.replace("#comments", "#formalization-editor")
+                                  .replace("#review-comment-", "#fr-review-comment-") for s in selectors)
+                         + "{" + body + "}")
+    return "<style>" + "\n".join(rules) + "</style>"
 
 
 def material(data):
@@ -68,7 +82,8 @@ def render_zhang(root, data, en):
         revision = sha256((root / "site" / path).read_text(encoding="utf-8").encode()).hexdigest()[:12]
         return f"{urls_prefix}{path.as_posix()}?v={revision}"
 
-    scripts = (f'<link rel="stylesheet" href="{asset("formalization-cross.css")}">'
+    scripts = (draft_editor_styles(original) +
+               f'<link rel="stylesheet" href="{asset("formalization-cross.css")}">'
                f'<script src="{asset("formalization-cross.js")}"></script>'
                f'<script src="{asset("formalization-review.js")}"></script>')
     return html.replace("</body>", payload + bridge + scripts + "</body>", 1)
