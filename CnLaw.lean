@@ -971,6 +971,7 @@ import CnLaw.Semantics.Shared.ActionManners
 import CnLaw.Semantics.Shared.ActionVocabulary
 import CnLaw.Semantics.Shared.ComparisonConditions
 import CnLaw.Semantics.Shared.FixedFine
+import CnLaw.Semantics.Shared.LegalIdentityRelations
 import CnLaw.Semantics.Shared.LookupProvisionGenerated
 import CnLaw.Semantics.Shared.NumericBounds
 import CnLaw.Semantics.Shared.OpenEnumeration
