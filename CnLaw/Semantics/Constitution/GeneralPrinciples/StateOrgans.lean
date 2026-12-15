@@ -123,6 +123,8 @@ structure Article1SystemFacts where
   classifications : (id : IdeologyId) → (reading : ConceptReading) → List (SystemClassification reading)
   validity : CnLaw.LawSource.Provision → Option ProvisionWindow
   systemAttributes : List (TemporalProperty Day OrgId SystemRole PoliticalSystemId CnLaw.LawSource.SourceText)
+  fundamentalSystemSets :
+    List (TemporalProperty Day OrgId SystemRole PoliticalSystemSet CnLaw.LawSource.SourceText)
 
 @[legal_auxiliary "把稳定的主义身份与输入的法源解释组成同一时变对象"]
 def Article1SystemFacts.ideology (facts : Article1SystemFacts) (id : IdeologyId) : Ideology :=
@@ -358,41 +360,56 @@ example : decodeStateNatureStatement
 def article1OnEffectiveDays (assertion : Day → Prop) : Prop :=
   ∀ day, article1Paragraph2Window.statusAt day = .inForce → assertion day
 
-@[legal_auxiliary "制度成员关系本身不含时间；时间决定传入哪一项制度与集合"]
-def systemMember (system : PoliticalSystemId) (systems : PoliticalSystemSet) : Prop :=
-  systems system
+@[legal_auxiliary "具名制度与按日给出的根本制度集合分别建模；不把任何单项制度自动升格为全集"]
+def Article1SystemFacts.fundamentalSetOn (facts : Article1SystemFacts) (day : Day) :
+    Option PoliticalSystemSet :=
+  let object : TemporalObject Day OrgId SystemRole PoliticalSystemSet CnLaw.LawSource.SourceText :=
+    ⟨prcOrgId, [], facts.fundamentalSystemSets⟩
+  match object.attributesAt (fun reading date => sourceInForce facts.validity date reading.source)
+      .fundamental day with
+  | [entry] => some entry.value
+  | _ => none
 
-@[legal_auxiliary "待核实的国家根本制度属性值随日查询"]
-abbrev FundamentalSystemHistory := OrgId → SystemRole → Day → Option PoliticalSystemId
+@[legal_model, legal_non_action] inductive FundamentalSystemSetRelation where
+  | equalInScope | fundamentalSubset
+  deriving DecidableEq
 
-/-- 专题可由通用时变属性取得根本制度，不改变既有组织身份或函数接口。 -/
-@[legal_auxiliary "根本制度属性的法源记录适配；无记录或有冲突时不默认补出值"]
-def fundamentalSystemHistoryOf
-    (entries : List (TemporalProperty Day OrgId SystemRole PoliticalSystemId CnLaw.LawSource.SourceText))
-    (validity : CnLaw.LawSource.Provision → Option ProvisionWindow) : FundamentalSystemHistory :=
-  fun state role day =>
-    let object : TemporalObject Day OrgId SystemRole PoliticalSystemId CnLaw.LawSource.SourceText :=
-      ⟨state, [], entries⟩
-    object.uniqueAttributeAt (fun reading date => sourceInForce validity date reading.source) role day
+@[legal_auxiliary "分别表达集合逐项相等与单向包含；不能把包含反过来用"]
+def FundamentalSystemSetRelation.holds (reading : FundamentalSystemSetRelation)
+    (socialist fundamental : PoliticalSystemSet) : Prop :=
+  match reading with
+  | .equalInScope => ∀ system, socialist system ↔ fundamental system
+  | .fundamentalSubset => ∀ system, fundamental system → socialist system
 
-@[legal_auxiliary "获取根本制度的具体值；无证据时不补造制度"]
-def prcFundamentalSystemAt (values : FundamentalSystemHistory) (day : Day) : Option PoliticalSystemId :=
-  values prcOrgId .fundamental day
+@[legal_auxiliary "首句的解释输入：比较哪段制度范围与采用哪一种集合关系是明确的，不隐式选择"]
+structure FundamentalSystemStatementInputs where
+  facts : Article1SystemFacts
+  scopeOn : Day → PoliticalSystemSet
+  relation : FundamentalSystemSetRelation
 
-@[legal_auxiliary "由同一时变属性对象取得该日的根本制度；不再额外输入一份属性值"]
-def Article1SystemFacts.fundamentalSystemOn (facts : Article1SystemFacts) (day : Day) :
-    Option PoliticalSystemId :=
-  facts.systemForRoleAt .fundamental day
-
-@[legal_auxiliary "第一句的按日判断：所指制度在当天属于社会主义制度集合"]
-def fundamentalSystemAt (facts : Article1SystemFacts) (day : Day) : Prop :=
-  ∃ (system : PoliticalSystemId) (members : PoliticalSystemSet),
-    facts.fundamentalSystemOn day = some system ∧
-    facts.uniqueSystemsAt .socialism day = some members ∧ systemMember system members
+@[legal_auxiliary "在同一日取两个集合；缺失或多条根本制度集合记录不默认填写"]
+def fundamentalSystemAt (inputs : FundamentalSystemStatementInputs) (day : Day) : Prop :=
+  ∃ (socialist fundamental : PoliticalSystemSet),
+    inputs.facts.uniqueSystemsAt .socialism day = some socialist ∧
+    inputs.facts.fundamentalSetOn day = some fundamental ∧
+    inputs.relation.holds (socialist.restrict (inputs.scopeOn day)) fundamental
 
 @[legal_auxiliary "第一句的效力范围限定"]
-def fundamentalSystemMembership (facts : Article1SystemFacts) : Prop :=
-  article1OnEffectiveDays (fundamentalSystemAt facts)
+def fundamentalSystemMembership (inputs : FundamentalSystemStatementInputs) : Prop :=
+  article1OnEffectiveDays (fundamentalSystemAt inputs)
+
+example (socialist fundamental : PoliticalSystemSet) (system : PoliticalSystemId)
+    (equivalent : FundamentalSystemSetRelation.equalInScope.holds socialist fundamental)
+    (belongs : socialist system) : fundamental system := (equivalent system).1 belongs
+
+example (socialist fundamental : PoliticalSystemSet) (system : PoliticalSystemId)
+    (included : FundamentalSystemSetRelation.fundamentalSubset.holds socialist fundamental)
+    (belongs : fundamental system) : socialist system := included system belongs
+
+example (facts : Article1SystemFacts) (inputs : FundamentalSystemStatementInputs)
+    (day : Day) (same : inputs.facts = facts) (missing : facts.fundamentalSetOn day = none) :
+    ¬ fundamentalSystemAt inputs day := by
+  simp [fundamentalSystemAt, same, missing]
 
 @[legal_auxiliary "最本质特征与具体领导关系的对应；不涉及是否有特定职权"]
 def isLeadershipFeature (feature : Option (OrgId × Action)) (leader : OrgId) (act : Action) : Prop :=
@@ -513,7 +530,7 @@ def Article1ActorScope.conditionAt (scope : Article1ActorScope) (evidence : Arti
   | possessive (state : OrgId) (statement : Article1Paragraph2Statement)
   | fundamentalRole (role : SystemRole)
   | systemAttribution (designation : StateSystemAttribute) (window : ProvisionWindow)
-      (formula : Article1SystemFacts → Prop)
+      (formula : FundamentalSystemStatementInputs → Prop)
   | systemAttribute (designation : StateSystemAttribute)
   | datedSystemReference (reference : Article1SystemFacts → Day → PoliticalSystemId → Prop)
   | essentialDegree (statement : Article1Paragraph2Statement)
@@ -805,12 +822,12 @@ example (facts : Article1SystemFacts) (day : Day) (reading : Article1ProtectionT
     OrderedSourceMapping fundamentalSystemStatement Article1Paragraph2ReviewComponent :=
   { components := [
     ⟨"社会主义", "setCriterion", "词项表示时变概念对象；按日期另查既有通用解释，不把查询结果当作词项的类型。", .typed (.ideology .socialism) (.termInContext (fun (context : Article1SystemFacts) => context.ideology .socialism))⟩,
-    ⟨"制度", "system", "给定一条解释及其独立的制度归类判据，取得一个制度集合；按日查得的其他解释不并入此集合。", .typed (.classifiedSystemFamily socialistSystemClass) (.termInContext (fun (context : Article1SystemFacts) (reading : ConceptReading) (classification : SystemClassification reading) => context.systemsUnder classification.criterion))⟩,
-    ⟨"是", "relation", "在宪法本版效力区间内，任意一日的根本制度都是社会主义制度集合的成员。", .typed (.systemAttribution prcFundamentalSystemAttribute article1Paragraph2Window fundamentalSystemMembership) (.term systemMember)⟩,
+    ⟨"制度", "system", "给定一条解释及其制度归类判据，取得左侧制度集合；右侧根本制度也以集合表示。", .typed (.classifiedSystemFamily socialistSystemClass) (.termInContext (fun (context : Article1SystemFacts) (reading : ConceptReading) (classification : SystemClassification reading) => context.systemsUnder classification.criterion))⟩,
+    ⟨"是", "relation", "在本版效力区间内逐日比较两侧制度集合；须明示左侧适用范围和所采集合关系。", .typed (.systemAttribution prcFundamentalSystemAttribute article1Paragraph2Window fundamentalSystemMembership) (.termInContext (fun (relation : FundamentalSystemSetRelation) => relation.holds))⟩,
     ⟨"中华人民共和国", "organization", "复用第1款的国家身份。", .ordinary (.organization prcOrgId)⟩,
     ⟨"的", "modification", "将根本制度的归属限定为同一国家。", .ordinary (.possessive prcOrgId fundamentalSystemStatement.expected)⟩,
     ⟨"根本", "qualifier", "限定中华人民共和国的制度属性为根本地位。", .ordinary (.fundamentalRole prcFundamentalSystemAttribute.role)⟩,
-    ⟨"制度", "systemAttribute", "根本制度是中华人民共和国的制度属性；其值是该日的一项具体制度。", .typed (.systemAttribute prcFundamentalSystemAttribute) (.referent (fun (input : Article1SystemFacts × Day) => input.1.fundamentalSystemOn input.2))⟩,
+    ⟨"制度", "systemAttribute", "根本制度是中华人民共和国的制度属性；其值是当日的制度集合，不是单一制度。", .typed (.systemAttribute prcFundamentalSystemAttribute) (.referent (fun (input : Article1SystemFacts × Day) => input.1.fundamentalSetOn input.2))⟩,
     ⟨"。", "punctuation", "制度地位分句的按日命题；版别效力范围另由 Editions 提供。", .typed .sentenceEnd (.clauseEnd fundamentalSystemAt)⟩] }
 
 @[legal_model] def partyLeadershipComponents :
