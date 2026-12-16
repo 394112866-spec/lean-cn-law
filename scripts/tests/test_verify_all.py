@@ -36,6 +36,7 @@ class VerifyAllTests(unittest.TestCase):
             ("scripts/sync_registry.py", "--check-topic"),
             ("scripts/build_defect_ledger.py", "--check-topic"),
             ("scripts/build_site.py", "--check-topic", "--check-links"),
+            ("scripts/check_time_period_hygiene.py", "--check-topic"),
             ("scripts/search_boundaries.py", "--check"),
             ("scripts/sync_contributors.py", "--check"),
             ("scripts/check_department_builds.py",),
@@ -67,7 +68,8 @@ class VerifyAllTests(unittest.TestCase):
             cwd=verify_all.ROOT, text=True,
         )
         self.assertEqual([cmd[0] for cmd in self.commands() if "--base" in cmd],
-                         ["scripts/sync_registry.py", "scripts/build_defect_ledger.py", "scripts/build_site.py"])
+                         ["scripts/sync_registry.py", "scripts/build_defect_ledger.py",
+                          "scripts/build_site.py", "scripts/check_time_period_hygiene.py"])
         for cmd in self.commands():
             if "--check-topic" in cmd:
                 self.assertEqual(cmd[-2:], ("--base", "a" * 40))
@@ -83,7 +85,9 @@ class VerifyAllTests(unittest.TestCase):
         self.run.side_effect = [
             subprocess.CompletedProcess([], 1, stdout=""),
             subprocess.CompletedProcess([], 0, stdout=base + "\n"),
-        ] + [subprocess.CompletedProcess([], 0)] * 9
+        ] + [subprocess.CompletedProcess([], 0)] * (
+            sum(len(verify_all.STAGES[stage]) for stage in verify_all.LOCAL_STAGES) + 1
+        )
         self.assertEqual(verify_all.main(["--pr"]), 0)
         commands = [invocation.args[0] for invocation in self.run.call_args_list]
         self.assertEqual(commands[:2], [
@@ -105,10 +109,11 @@ class VerifyAllTests(unittest.TestCase):
                  cwd=verify_all.ROOT, text=True)
             for n in (2, 1, 2, 1)
         ])
-        self.assertEqual(self.commands()[:3], [
+        self.assertEqual(self.commands()[:4], [
             ("scripts/sync_registry.py", "--check-topic", "--base", "a" * 40),
             ("scripts/build_defect_ledger.py", "--check-topic", "--base", "a" * 40),
             ("scripts/build_site.py", "--check-topic", "--check-links", "--base", "a" * 40),
+            ("scripts/check_time_period_hygiene.py", "--check-topic", "--base", "a" * 40),
         ])
 
     def test_dispatched_wall_check_uses_single_parent(self) -> None:

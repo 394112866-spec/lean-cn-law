@@ -2329,15 +2329,16 @@ Articles 6 and 7 of the [Supreme People's Court interpretation on sale contracts
 
 ## Civil Code Sale Inspection Periods, Quality Warranty & Two-Year Notice Limit (`CnLaw/Semantics/CivilCommercial/Contracts/SaleInspectionPeriod.lean`)
 
-Corpus source: `corpus/civil_code_contracts.md` (Arts. 620–623). Positive rule verification (10 public theorems, without citing `corpus/sale_contract_interp.md`); adds no `SEMANTIC_FAULTS` or amendment proposals.
+Corpus source: `corpus/civil_code_contracts.md` (Arts. 620–623); Art. 12 of `corpus/sale_contract_interp.md` is cited only as supporting authority that the "reasonable period" is determined by the court case by case and that "two years" is the longest reasonable period. Positive rule verification (19 public theorems); adds no `SEMANTIC_FAULTS` or amendment proposals.
 
 | Statutory provision / verification purpose | Model symbols | Theorems |
 |---|---|---|
-| Arts. 620–621: agreed-period default, two-year cap (730-day approx.), quality-warranty override, seller bad-faith exemption, and `deliveryDay = none` fallback | `evaluateInspectionNotice` | `art621_two_year_and_warranty_switch_concrete`, `art621_seller_bad_faith_always_unrestricted`, `art621_missing_delivery_day_undetermined`, `art621_agreed_period_no_notice_deemed_conforming`, `art621_warranty_overrides_two_year_cap` |
-| Art. 622: overly short agreed period restricted to apparent defects; statutory floor never shortened | `effectivePeriodWithStatutoryFloor`, `evaluateInspectionNotice` | `art622_art623_short_period_and_receipt_concrete`, `art622_statutory_floor_never_shortened`, `art622_too_short_agreed_period_only_binds_apparent` |
+| Arts. 620–621: agreed-period default and period boundary, two-year cap (730-day approx.), quality-warranty override, seller bad-faith exemption, and `deliveryDay = none` fallback | `evaluateInspectionNotice`, `outerNoticeCapDays` | `art621_two_year_and_warranty_switch_concrete`, `art621_seller_bad_faith_always_unrestricted`, `art621_missing_delivery_day_undetermined`, `art621_agreed_period_no_notice_deemed_conforming`, `art621_agreed_period_boundary`, `art621_warranty_overrides_two_year_cap` |
+| Art. 621(2): the reasonable period and the outer cap are independent limits; a missing discovery day or a missing reasonable period yields undetermined rather than timely; notice beyond the outer cap is independently deemed conforming; last-day boundary of the reasonable period | `evaluateInspectionNotice`, `outerNoticeCapDays`, `outerLimitKind` | `art621_reasonable_period_missing_input_concrete`, `art621_outer_limit_kind_matches_cap`, `art621_missing_discovery_day_within_cap_undetermined`, `art621_missing_reasonable_period_within_cap_undetermined`, `art621_beyond_outer_cap_deemed_conforming`, `art621_reasonable_period_boundary`, `art621_timely_without_agreed_period_requires_reasonable_period` |
+| Art. 622: overly short agreed period restricted to apparent defects; statutory floor never shortened | `effectivePeriodWithStatutoryFloor`, `evaluateInspectionNotice` | `art622_art623_short_period_and_receipt_concrete`, `art622_statutory_floor_never_shortened`, `art622_statutory_floor_single_sided`, `art622_too_short_agreed_period_only_binds_apparent` |
 | Art. 623: signed receipt presumption when no inspection period is agreed and rebuttal by contrary evidence | `receiptPresumesApparentInspection` | `art623_contrary_evidence_rebuts_presumption`, `art623_presumption_requires_no_agreed_period_and_listed_specs` |
 
-**Scope boundaries:** Two years is modeled as 730 days (common-year arithmetic approximation); reasonableness of periods, trade usage, seller knowledge, and rebuttal proof remain external determinations.
+**Scope boundaries:** Two years is modeled as 730 days (common-year arithmetic approximation); the length of the reasonable period, the day the buyer discovered or ought to have discovered the nonconformity, trade usage, seller knowledge, and rebuttal proof remain external determinations. Where no agreed inspection period applies and the notice is within the outer cap, a missing discovery day or reasonable period yields `.undetermined`; an unexpired two-year or warranty period alone never yields a timely result.
 ---
 
 ## Civil Code Construction Price Priority Period, Ranking & Waiver Limits (`CnLaw/Semantics/CivilCommercial/Contracts/ConstructionPricePriority.lean`)
@@ -19833,6 +19834,24 @@ All theorems below belong to the namespace identified above.
 - Inputs concern the relevant estate and presuppose the necessary consistency review of the factual record. The enumerated model does not replace legal or evidentiary adjudication.
 
 The theorems establish rule effects and boundaries within the stated factual model. They do not purport to establish a legislative defect.
+
+---
+
+## Civil Code · Execution order and conflicting provisions in wills dated the same day
+
+Two handwritten wills bear the same date. Each leaves the same apartment in full to a different person. Assume both dispositions remain valid and unrevoked. If evidence such as a recording establishes that B was executed later, B controls that disposition. The dates alone cannot establish priority. A dispute over the apartment leaves compatible provisions about a bank deposit outside this comparison.
+
+[The PRC Civil Code](https://www.court.gov.cn/zixun/xiangqing/233181.html) was adopted on 28 May 2020 and took effect on 1 January 2021. Article 1142(3) supplies the priority rule. Article 1134 supplies the date requirement for handwritten wills only. See the [item-by-item model](../../CnLaw/Semantics/CivilCommercial/Succession/WillPriority.lean) and [review of same-day wills](https://github.com/lean-cn-law/lean-cn-law/issues/2263#issuecomment-7757024888).
+
+| Question | Scope | Public theorems |
+| --- | --- | --- |
+| When does the rule apply? | The candidate and at least one other operative disposition conflict. Different beneficiaries alone do not establish conflict. | `applies_iff`, `no_rival`, `irrelevant_item` |
+| Can execution order be established? | Evidence can order two wills dated the same day. Unknown order and proven simultaneity are separate. A contradiction between verified dates and a separate finding of order requires review. | `pair_order`, `same_date_evidence`, `later_date_check`, `earlier_date` |
+| What if there are three or more wills? | Check every potential conflict. Disregard a withdrawn disposition. If a potentially later rival may have been withdrawn, preserve the uncertainty. Input order has no effect. | `strictly_last_iff`, `third_will`, `permutation`, `strict_priority_asymmetric` |
+
+`priority` tests one candidate disposition for strict priority under this paragraph. Supply all other dispositions relevant to the disputed portion and assess validity, withdrawal, amendment and conflict separately. Compare the candidate with each rival consistently across calls. Use `datedRival` only with verified execution dates. Where dates are uncertain, supply the independently established order to the general model or leave it unknown.
+
+The [existing date comparison and proposed amendment](../../CnLaw/Semantics/CivilCommercial/Succession/Basic.lean) remain available for research. Failure to establish strict priority does not select the rival, invalidate a will, split the estate equally or trigger intestacy. Intent, evidentiary consequences, transitional law and distribution require separate assessment.
 
 ---
 

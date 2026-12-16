@@ -2335,15 +2335,16 @@ Penryn-wu 在 [#239](https://github.com/lean-cn-law/lean-cn-law/issues/239) 对�
 
 ## 《民法典》买卖合同检验期间、质量保证期与二年通知期限（`CnLaw/Semantics/CivilCommercial/Contracts/SaleInspectionPeriod.lean`）
 
-语料依据：`corpus/civil_code_contracts.md`（第 620–623 条）。本专题为现行规则正面实现核验（10 条公开定理，未引用 `corpus/sale_contract_interp.md`），不新增 `SEMANTIC_FAULTS` 或修法草案。
+语料依据：`corpus/civil_code_contracts.md`（第 620–623 条）；`corpus/sale_contract_interp.md` 第 12 条仅作“合理期限由人民法院个案认定、二年是最长的合理期限”的支持依据。本专题为现行规则正面实现核验（19 条公开定理），不新增 `SEMANTIC_FAULTS` 或修法草案。
 
 | 法定条款项 / 核验目的 | 建模符号 | 证明定理 |
 |---|---|---|
-| 第 620–621 条：约定检验期怠于通知、二年上限（730 日近似）、质保期替代二年、出卖人恶意豁免与收货日 `none` 兜底 | `evaluateInspectionNotice` | `art621_two_year_and_warranty_switch_concrete`, `art621_seller_bad_faith_always_unrestricted`, `art621_missing_delivery_day_undetermined`, `art621_agreed_period_no_notice_deemed_conforming`, `art621_warranty_overrides_two_year_cap` |
-| 第 622 条：约定检验期过短仅限外观瑕疵、法定最低期限底线不可缩短 | `effectivePeriodWithStatutoryFloor`, `evaluateInspectionNotice` | `art622_art623_short_period_and_receipt_concrete`, `art622_statutory_floor_never_shortened`, `art622_too_short_agreed_period_only_binds_apparent` |
+| 第 620–621 条：约定检验期怠于通知与期限边界、二年上限（730 日近似）、质保期替代二年、出卖人恶意豁免与收货日 `none` 兜底 | `evaluateInspectionNotice`, `outerNoticeCapDays` | `art621_two_year_and_warranty_switch_concrete`, `art621_seller_bad_faith_always_unrestricted`, `art621_missing_delivery_day_undetermined`, `art621_agreed_period_no_notice_deemed_conforming`, `art621_agreed_period_boundary`, `art621_warranty_overrides_two_year_cap` |
+| 第 621 条第 2 款：合理期限与外部上限相互独立；发现或者应当发现之日、合理期限任一缺失时为未定而非及时；超过外部上限独立判定为视为符合约定；合理期限末日边界 | `evaluateInspectionNotice`, `outerNoticeCapDays`, `outerLimitKind` | `art621_reasonable_period_missing_input_concrete`, `art621_outer_limit_kind_matches_cap`, `art621_missing_discovery_day_within_cap_undetermined`, `art621_missing_reasonable_period_within_cap_undetermined`, `art621_beyond_outer_cap_deemed_conforming`, `art621_reasonable_period_boundary`, `art621_timely_without_agreed_period_requires_reasonable_period` |
+| 第 622 条：约定检验期过短仅限外观瑕疵、法定最低期限底线不可缩短 | `effectivePeriodWithStatutoryFloor`, `evaluateInspectionNotice` | `art622_art623_short_period_and_receipt_concrete`, `art622_statutory_floor_never_shortened`, `art622_statutory_floor_single_sided`, `art622_too_short_agreed_period_only_binds_apparent` |
 | 第 623 条：未约定检验期限时签收单载明数量型号规格的推定与相反证据推翻 | `receiptPresumesApparentInspection` | `art623_contrary_evidence_rebuts_presumption`, `art623_presumption_requires_no_agreed_period_and_listed_specs` |
 
-**建模边界：**二年按 730 日平年整日算术近似；合理期限长短、约定过短与交易习惯、出卖人明知/应知及相反证据推翻标准由外部事实认定。
+**建模边界：**二年按 730 日平年整日算术近似；合理期限长短、发现或者应当发现之日、约定过短与交易习惯、出卖人明知/应知及相反证据推翻标准由外部事实认定。无适用的约定检验期限且通知未超过外部上限时，发现日或合理期限未提供的，结果为未定（`.undetermined`），不因二年或质量保证期未届满而判为及时。
 ---
 
 ## 《民法典》建设工程价款优先受偿权行使期限、顺位与放弃限制（`CnLaw/Semantics/CivilCommercial/Contracts/ConstructionPricePriority.lean`）
@@ -18136,6 +18137,24 @@ https://github.com/orgs/lean-cn-law/projects/1/views/1?pane=issue&itemId=3396929
 - 输入针对相关遗产，已经完成必要的事实一致性核对；法律事实与证据认定不由枚举模型替代。
 
 上述定理刻画给定事实模型的规则效果及边界，不宣称证明立法瑕疵。
+
+---
+
+## 民法典 · 同日遗嘱的设立先后与抵触范围
+
+两份自书遗嘱都写着同一天，甲将同一套房屋全部给一人，乙全部给另一人。假定两项处分均有效且未撤回。若录像等证据足以证明乙在后，房屋这一项以乙为准。若只能证明同日，单凭日期无法指定在后者。另有一笔存款的处分互不抵触时，房屋的争议不决定存款归属。
+
+[《中华人民共和国民法典》](https://www.court.gov.cn/zixun/xiangqing/233181.html)（2020 年 5 月 28 日通过，2021 年 1 月 1 日起施行）第 1142 条第 3 款为主，第 1134 条仅提供自书遗嘱的日期记载要求。[逐项比较模型](../CnLaw/Semantics/CivilCommercial/Succession/WillPriority.lean)与[同日遗嘱复核意见](https://github.com/lean-cn-law/lean-cn-law/issues/2263#issuecomment-7757024888)对应。
+
+| 核验问题 | 判断范围 | 公开定理 |
+| --- | --- | --- |
+| 何时需要比较 | 候选处分与至少一项仍可参与比较的处分抵触。受益人不同不能替代抵触认定。 | `applies_iff`、`no_rival`、`irrelevant_item` |
+| 先后能否确定 | 同日可补充已查明的顺序。顺序未知与确属同时分列。已核实的异日日期与其他顺序认定不一致时退回待核。 | `pair_order`、`same_date_evidence`、`later_date_check`、`earlier_date` |
+| 三份以上如何处理 | 逐项核对所有可能抵触的处分。另一项已撤回则排除，撤回待核且可能在后则保留争议。输入顺序不影响结果。 | `strictly_last_iff`、`third_will`、`permutation`、`strict_priority_asymmetric` |
+
+`priority` 每次只问一项处分能否据本款严格在后而优先。调用方须列全同一争议部分的其他处分并核定效力、撤回、变更与抵触范围。顺序以候选相对另一项为准，跨次比较须一致。`datedRival` 仅接收已经核实的实际设立日期。日期待核时直接使用全案查明的顺序，仍不明则留空。
+
+[既有日期比较与一期修法设想](../CnLaw/Semantics/CivilCommercial/Succession/Basic.lean)保留用于研究。未证实严格在后，不自动推定另一份在后、遗嘱无效、均分或转为法定继承。真实意思解释、举证后果、跨期适用及财产分配另审。
 
 ---
 
