@@ -479,7 +479,48 @@ example (needed : Requirement) (preconditions : Prop) :
   fun status => status.2
 
 /-- 任意时点的有据成员范围。未知是 none，已知为空是 some (fun _ => False)。 -/
-abbrev TemporalMemberSet (Instant Member : Type) := Instant → Option (Member → Prop)
+abbrev TemporalMemberSet (Instant : Type u) (Member : Type v) :=
+  Instant → Option (Member → Prop)
+
+/-- Combine two known member predicates at the same instant. Unknown input stays unknown. -/
+def TemporalMemberSet.combine (op : Prop → Prop → Prop)
+    (left right : TemporalMemberSet Instant Member) : TemporalMemberSet Instant Member := fun instant => do
+  let l ← left instant
+  let r ← right instant
+  return fun member => op (l member) (r member)
+
+/-- Combine a nonempty family without silently choosing an empty or universal starting set. -/
+def TemporalMemberSet.combineAll (op : Prop → Prop → Prop)
+    (first : TemporalMemberSet Instant Member) (rest : List (TemporalMemberSet Instant Member)) :
+    TemporalMemberSet Instant Member :=
+  rest.foldl (TemporalMemberSet.combine op) first
+
+def TemporalMemberSet.union (left right : TemporalMemberSet Instant Member) :
+    TemporalMemberSet Instant Member :=
+  left.combine Or right
+
+def TemporalMemberSet.inter (left right : TemporalMemberSet Instant Member) :
+    TemporalMemberSet Instant Member :=
+  left.combine And right
+
+/-- Apply an additional predicate that the caller supplies independently for each instant. -/
+def TemporalMemberSet.restrict (members : TemporalMemberSet Instant Member)
+    (criterion : Instant → Member → Prop) : TemporalMemberSet Instant Member :=
+  members.inter (fun instant => some (criterion instant))
+
+example (right : TemporalMemberSet Instant Member) (instant : Instant) :
+    (TemporalMemberSet.union (fun _ => none) right) instant = none ∧
+    (TemporalMemberSet.inter (fun _ => none) right) instant = none :=
+  ⟨rfl, rfl⟩
+
+example (set : Member → Prop) (instant : Instant) :
+    (TemporalMemberSet.union (fun _ => some (fun _ => False)) (fun _ => some set)) instant =
+      some (fun member => False ∨ set member) := rfl
+
+example (a b c : Member → Prop) (condition : Instant → Member → Prop) (instant : Instant) :
+    (((TemporalMemberSet.combineAll Or (fun _ => some a) [fun _ => some b]).inter
+        (fun _ => some c)).restrict condition) instant =
+      some (fun member => ((a member ∨ b member) ∧ c member) ∧ condition instant member) := rfl
 
 /-- 对象状态的时间范围可以用任何时间类型表示；不强制日历粒度或排序。 -/
 structure PropertyPeriod (Instant : Type) where

@@ -42,6 +42,7 @@ def enacted1982Window : CnLaw.TemporalValidity.ProvisionWindow :=
   ⟨.corpus "constitution-history/edition-1982.txt", 19821204, some (19880412, .superseded)⟩
 
 /-- 已核对施行公告的1982宪法及修正文本；不假定重建文本是独立固定正文。 -/
+@[legal_auxiliary "统一版别目录投影；不另行定义宪法版别的生效时间"]
 def constitutionEditionWindows :
     List (Edition × CnLaw.TemporalValidity.ProvisionWindow × String) :=
   [(.enacted1982, enacted1982Window, "https://www.gov.cn/gongbao/shuju/1982/gwyb198220.pdf#page=3"),

@@ -15,11 +15,13 @@ open CnLaw.Organization (OrgId FactStatus)
 open CnLaw.Objects (PersonId)
 
 /-- 两种具体待核事实；它们可出现在条件性结论，不由调用方改写为任意命题。 -/
+@[legal_auxiliary "条件结论可引用的身份事实种类；不判定任何主体满足该事实"]
 inductive IdentityRequirement where
   | organizationRegistration (organization jurisdiction : OrgId)
   | nationality (person : PersonId) (country : OrgId)
   deriving DecidableEq
 
+@[legal_auxiliary "把待核事实交给调用者提供的事实关系；不补造国籍或登记结论"]
 def IdentityRequirement.holds (registration : OrganizationRegistration) (nationality : Nationality) :
     IdentityRequirement → Prop
   | .organizationRegistration organization jurisdiction => registration organization jurisdiction
@@ -61,6 +63,7 @@ inductive PersonStatusKind where
 abbrev TemporalPersonStatus := TemporalConcept PersonStatusKind
 
 /-- 身份证据是人的时变属性，和群体的成员谓词是不同类型。 -/
+@[legal_auxiliary "人的时变身份的证据记录类型；与群体成员资格分别建模"]
 abbrev PersonStatusRecord (Instant : Type) :=
   TemporalProperty Instant PersonId PersonStatusKind Bool CnLaw.LawSource.SourceText
 
@@ -72,44 +75,36 @@ def TemporalPersonStatus.statusAt (status : TemporalPersonStatus)
   identityFactStatus (TemporalProperty.uniqueValueAt records readingApplies person status.id instant)
 
 @[legal_auxiliary "在同一时点合并两个已知的成员范围；未知范围不是空集合"]
-def unionPersonRangesAt (left right : Instant → Option (PersonId → Prop))
-    (instant : Instant) : Option (PersonId → Prop) := do
-  let first ← left instant
-  let second ← right instant
-  pure (fun person => first person ∨ second person)
+def unionPersonRangesAt (left right : TemporalMemberSet Instant PersonId) :
+    TemporalMemberSet Instant PersonId :=
+  left.union right
 
 example (right : Nat → Option (PersonId → Prop)) (instant : Nat) :
     unionPersonRangesAt (fun _ => none) right instant = none := rfl
 
 -- 合成回归数据，不断言任何现实身份或国籍。
-private def identityHistoryFixture : IdentityHistory CnLaw.TemporalValidity.Day Nat :=
-  let older := PropertyPeriod.ofDays 20000101 (some 20010101)
-  let newer := PropertyPeriod.ofDays 20010101 (some 20020101)
-  { nationality := [
-      ⟨⟨"person"⟩, ⟨"country"⟩, true, older, .recorded 1⟩,
-      ⟨⟨"person"⟩, ⟨"country"⟩, false, newer, .recorded 2⟩]
-    registration := [
-      ⟨⟨"org"⟩, ⟨"country"⟩, false, older, .recorded 3⟩,
-      ⟨⟨"org"⟩, ⟨"country"⟩, true, newer, .recorded 4⟩] }
-
-example : identityHistoryFixture.nationalityAt (fun _ _ => false) ⟨"person"⟩ ⟨"country"⟩
-    20000101 = .established := by decide
-example : identityHistoryFixture.nationalityAt (fun _ _ => false) ⟨"person"⟩ ⟨"country"⟩
-    20010101 = .negated := by decide
-example : identityHistoryFixture.nationalityAt (fun _ _ => false) ⟨"person"⟩ ⟨"country"⟩
-    20020101 = .undetermined := by decide
-example : identityHistoryFixture.registrationAt (fun _ _ => false) ⟨"org"⟩ ⟨"country"⟩
-    20000101 = .negated := by decide
-example : identityHistoryFixture.registrationAt (fun _ _ => false) ⟨"org"⟩ ⟨"country"⟩
-    20010101 = .established := by decide
-example : identityHistoryFixture.registrationAt (fun _ _ => false) ⟨"org"⟩ ⟨"country"⟩
-    19991231 = .undetermined := by decide
-example : identityHistoryFixture.registrationAt (fun _ _ => false) ⟨"org"⟩ ⟨"other-jurisdiction"⟩
-    20010101 = .undetermined := by decide
 example :
+    let identityHistoryFixture : IdentityHistory CnLaw.TemporalValidity.Day Nat :=
+      let older := PropertyPeriod.ofDays 20000101 (some 20010101)
+      let newer := PropertyPeriod.ofDays 20010101 (some 20020101)
+      { nationality := [
+          ⟨⟨"person"⟩, ⟨"country"⟩, true, older, .recorded 1⟩,
+          ⟨⟨"person"⟩, ⟨"country"⟩, false, newer, .recorded 2⟩]
+        registration := [
+          ⟨⟨"org"⟩, ⟨"country"⟩, false, older, .recorded 3⟩,
+          ⟨⟨"org"⟩, ⟨"country"⟩, true, newer, .recorded 4⟩] }
+    let nationalityAt := identityHistoryFixture.nationalityAt (fun _ _ => false) ⟨"person"⟩ ⟨"country"⟩
+    let registrationAt := identityHistoryFixture.registrationAt (fun _ _ => false) ⟨"org"⟩
     let conflict := { identityHistoryFixture with nationality :=
       ⟨⟨"person"⟩, ⟨"country"⟩, false, PropertyPeriod.ofDays 20000101 none, .recorded 5⟩ ::
         identityHistoryFixture.nationality }
+    nationalityAt 20000101 = .established ∧
+    nationalityAt 20010101 = .negated ∧
+    nationalityAt 20020101 = .undetermined ∧
+    registrationAt ⟨"country"⟩ 20000101 = .negated ∧
+    registrationAt ⟨"country"⟩ 20010101 = .established ∧
+    registrationAt ⟨"country"⟩ 19991231 = .undetermined ∧
+    registrationAt ⟨"other-jurisdiction"⟩ 20010101 = .undetermined ∧
     conflict.nationalityAt (fun _ _ => false) ⟨"person"⟩ ⟨"country"⟩ 20000101 = .undetermined :=
   by decide
 

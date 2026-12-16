@@ -5,6 +5,7 @@ namespace CnLaw.Semantics.Shared.Qualifiers
 open CnLaw.LegalModel
 
 /-- 共用的限定词身份，不在这里规定任何特定法源的含义。 -/
+@[legal_auxiliary "跨法源共用的限定词标识；不预设具体条文中的适用范围"]
 inductive QualifierKind where
   | foundation
   | fundamental
@@ -15,6 +16,7 @@ inductive QualifierKind where
 abbrev TemporalQualifier := TemporalConcept QualifierKind
 
 /-- 程度副词的身份；最高程度不预设比较域、数值刻度或唯一最高项。 -/
+@[legal_auxiliary "程度副词的通用标识；不预设比较域或唯一最高项"]
 inductive DegreeAdverbKind where
   | superlative
   deriving DecidableEq

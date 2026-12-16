@@ -11,8 +11,8 @@ abbrev TemporalPersonCollection (Instant CollectionId : Type) :=
 /-- 只有唯一适用的记录给出成员范围。缺项或多项未决都不是空集合。 -/
 def TemporalPersonCollection.membersAt [DecidableEq CollectionId]
     (collection : TemporalPersonCollection Instant CollectionId)
-    (readingApplies : ConceptReading → Instant → Bool) (instant : Instant) :
-    Option (PersonId → Prop) :=
+    (readingApplies : ConceptReading → Instant → Bool) :
+    TemporalMemberSet Instant PersonId := fun instant =>
   match collection.attributesAt readingApplies () instant with
   | [record] => some record.value
   | _ => none
