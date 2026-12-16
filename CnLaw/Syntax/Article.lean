@@ -321,13 +321,17 @@ namespace CnLaw.Syntax
 open Lean
 
 declare_syntax_cat articleSentenceSpec
+declare_syntax_cat articleStaticModelSpec
+syntax "defining_model " ident &" returns " term " source_reading " term:max
+  " assembled_value " term : articleStaticModelSpec
+syntax "compose_model " ident &" returns " term " source_reading " term:max
+  &" from_phrase " ident " : " term " := " term " with_value " term : articleStaticModelSpec
 syntax "syntax_clause " term (" subreadings_by " term)? (" syntax_bindings " term)? " => " command : articleSentenceSpec
 syntax (name := articleTreeSpec) "syntax_tree " ident " : " term
   (" deriving_model " ident " (" ident " : " term ")" &" returns " term
     " source_reading " term " assembled_value " term " review_at " term:max
     " compatibility " "{" command* "}")?
-  (" defining_model " ident &" returns " term " source_reading " term:max
-     (" assembled_value " term)? (&" from_phrase " ident " : " term " := " term " with_value " term)?)?
+  (articleStaticModelSpec)?
   (" of " term:max)? (" at " "." &"retained " term " in " ident)?
   " history_as " ident (" aliases_by_edition " term)?
   (&" review_using " term:max)?
@@ -369,9 +373,7 @@ macro_rules
           $[deriving_model $model:ident ($instant:ident : $index:term) returns $valueType:term
             source_reading $reading:term assembled_value $value:term review_at $reviewIndex:term
             compatibility { $viewsBefore:command* }]?
-          $[defining_model $staticModel:ident returns $staticType:term
-            source_reading $staticReading:term $[assembled_value $staticValue:term]?
-            $[from_phrase $phrase:ident : $phraseType:term := $phraseTree:term with_value $finish:term]?]?
+          $[$staticSpec:articleStaticModelSpec]?
           $[of $existingBase:term]? $[at .retained $explicitEditions:term in $explicitFamily:ident]?
           history_as $history:ident $[aliases_by_edition $names:term]?
           $[review_using $inlineAdapter:term]?
@@ -391,28 +393,35 @@ macro_rules
               | none => `([])
             let stem := quote history.getId.getString!
             `(CnLaw.Edition.Family.historyAliases $family $editions $stem $suffixes)
-        let staticValue ← match staticValue.join, phrase.join, phraseType.join, phraseTree.join, finish.join with
-          | none, some phrase, some ty, some tree, some finish =>
-            commands := commands.push (← `(@[legal_auxiliary "AI: typed phrase declared at its sentence entry"]
-              def $phrase : ComposedPhrase $component $ty := $tree))
-            some <$> `($finish (ComposedPhrase.value $phrase))
-          | some inline, none, none, none, none => pure (some inline)
-          | none, none, none, none, none => pure none
-          | _, _, _, _, _ => Macro.throwErrorAt item "choose either an assembled value or a composed phrase"
+        let staticBinding ← match staticSpec with
+          | none => pure none
+          | some spec =>
+            match spec with
+            | `(articleStaticModelSpec|
+                defining_model $model:ident returns $ty:term source_reading $reading:term assembled_value $value:term) =>
+              pure (some (model, ty, reading, value))
+            | `(articleStaticModelSpec|
+                compose_model $model:ident returns $ty:term source_reading $reading:term
+                  from_phrase $phrase:ident : $phraseType:term := $tree:term with_value $finish:term) =>
+              commands := commands.push (← `(@[legal_auxiliary "AI: typed phrase declared at its sentence entry"]
+                def $phrase : ComposedPhrase $component $phraseType := $tree))
+              let value ← `($finish (ComposedPhrase.value $phrase))
+              pure (some (model, ty, reading, value))
+            | other => Macro.throwErrorAt other "expected a supported static model form"
         let base ← match model, instant, index, valueType, reading, value, reviewIndex, viewsBefore,
-            staticModel, staticType, staticReading, staticValue, existingBase with
+            staticBinding, existingBase with
           | some model, some instant, some index, some valueType, some reading, some value,
-              some reviewIndex, some viewsBefore, none, _, _, _, none =>
+              some reviewIndex, some viewsBefore, none, none =>
             clauseCommands := clauseCommands.push (← `(@[legal_model] def $model ($instant : $index) :
               LegalModel $valueType := ⟨$reading, $value⟩))
             clauseCommands := clauseCommands ++ viewsBefore
             `(($model $reviewIndex))
-          | none, _, _, _, _, _, _, _, some model, some ty, some reading, some value, none =>
+          | none, _, _, _, _, _, _, _, some (model, ty, reading, value), none =>
             commands := commands.push (← `(@[legal_model] def $model : LegalModel $ty :=
               ⟨$reading, $value⟩))
             `($model)
-          | none, _, _, _, _, _, _, _, none, _, _, _, some chosen => pure chosen
-          | _, _, _, _, _, _, _, _, _, _, _, _, _ =>
+          | none, _, _, _, _, _, _, _, none, some chosen => pure chosen
+          | _, _, _, _, _, _, _, _, _, _ =>
             Macro.throwErrorAt item "use exactly one inline or existing clause model"
         let adapter ← match inlineAdapter, adapter with
           | some fn, none =>

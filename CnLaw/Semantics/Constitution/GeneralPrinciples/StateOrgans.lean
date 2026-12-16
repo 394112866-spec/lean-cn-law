@@ -519,7 +519,7 @@ formalized_article article1Formalization
   }
 
   syntax_tree partyLeadershipComponents : Article1Paragraph2ReviewComponent
-    defining_model partyLeadershipStatement returns Article1Paragraph2Statement
+    compose_model partyLeadershipStatement returns Article1Paragraph2Statement
       source_reading partyLeadershipReading
       from_phrase partyLeadershipSubject : (OrgId × Action) :=
         CnLaw.Syntax.ComposedPhrase.binary (Component := Article1Paragraph2ReviewComponent) .nominal "「中国共产党领导」整体是这一断定的左项；领导的主体是中国共产党。"
@@ -621,9 +621,12 @@ formalized_article article1Formalization
   }
 
   syntax_tree fundamentalSystemProhibitionComponents : Article1Paragraph2ReviewComponent
-    defining_model fundamentalSystemProhibition returns SystemProhibitionRule
+    compose_model fundamentalSystemProhibition returns SystemProhibitionRule
       source_reading systemProhibitionReading
-      assembled_value ⟨PRC.id, systemUnderminingAction.id, fundamentalSystemStatement.expected.admissibleClass⟩
+      from_phrase prohibitedActionPhrase : TemporalAction :=
+        CnLaw.Syntax.ComposedPhrase.word systemUnderminingAction (fun action =>
+          ⟨"破坏", "action", "禁令所指的动作；按时点和法源查询解释，具体事实是否构成破坏须另核。", .typed (.action action) (.term action), [⟨"动作范围", "只指禁令中的破坏动作，个案是否构成破坏另须核对。"⟩], [.conclusion, .scopeFacets]⟩)
+      with_value (fun action => ⟨PRC.id, action.id, fundamentalSystemStatement.expected.admissibleClass⟩)
   history_as article1ProhibitionHistory
   review_using (fun components source =>
       let contextual := protectionReadingContext.admittedIn source
@@ -673,7 +676,7 @@ formalized_article article1Formalization
             .word ⟨"个人", "subject", "与组织并列的主体类别。", .alternatives (.subjectClass .person) allPersonsScope chineseNationalsScope
               (.alternativePolymorphicTerm ``Article1ActorScope.conditionAtInstant), [⟨"主体类别", "指禁令中的个人主体；是否要求中国国籍由所选候选解释决定。"⟩], [.conclusion, .scopeFacets]⟩]],
         .phrase .predicate "「破坏」及其宾语构成被禁止的行为；不在这一层判定什么实际行为构成破坏。" [
-          .word ⟨"破坏", "action", "禁令所指的动作；按时点和法源查询解释，具体事实是否构成破坏须另核。", .typed (.action systemUnderminingAction) (.term systemUnderminingAction), [⟨"动作范围", "只指禁令中的破坏动作，个案是否构成破坏另须核对。"⟩], [.conclusion, .scopeFacets]⟩,
+          prohibitedActionPhrase.syntaxTree,
           .phrase .nominal "「社会主义制度」整体是「破坏」的宾语；这一句法关系本身不决定它指哪些制度。" [
             .word ⟨"社会主义", "setCriterion", "和首句复用同一时点的社会主义含义；不因处于末句而另造认识标准。", .typed (.ideology .socialism) (.polymorphicTerm ``socialistIdeologyBy), [⟨"概念范围", "复用首句的时变社会主义概念，不单凭该词项确定禁令客体。"⟩], [.conclusion, .scopeFacets]⟩,
             (

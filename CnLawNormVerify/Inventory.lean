@@ -102,13 +102,14 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
     let category := cmd[9].getId
     if (articleGrammar && ((category == `articleSentenceSpec &&
         ["syntax_clause", "syntax_tree", "syntax_setup", "syntax_context"].contains keyword) ||
+        (category == `articleStaticModelSpec && ["defining_model", "compose_model"].contains keyword) ||
         (category == `command && keyword == "formalized_article"))) ||
       (clauseGrammar && category == `command && keyword == "reviewed_clause") ||
       (editionGrammar && ((category == `editionIdentityRow && keyword == "|") ||
         (category == `editionHistoryAlias && ["legacy_year", "legacy_suffix"].contains keyword) ||
         (category == `command && keyword == "edition_keys"))) then return #[]
   if kind == ``Parser.Command.syntaxCat &&
-      ((articleGrammar && cmd[2].getId == `articleSentenceSpec) ||
+      ((articleGrammar && [`articleSentenceSpec, `articleStaticModelSpec].contains cmd[2].getId) ||
        (editionGrammar && #[`editionIdentityRow, `editionHistoryAlias].contains cmd[2].getId)) then return #[]
   if kind == `Lean.Parser.Command.macro_rules then
     let alternatives := cmd[5][0].getArgs
