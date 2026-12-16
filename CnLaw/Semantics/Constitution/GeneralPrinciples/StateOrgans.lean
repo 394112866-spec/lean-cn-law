@@ -370,7 +370,7 @@ structure Article1StateNatureAssertion (Instant : Type) where
   ideology : IdeologyId
   validity : ProvisionWindow
 
-@[legal_auxiliary "整款声明复用同一主体、国家类别和四项性质；不拷贝或补造日内成员记录"]
+@[legal_auxiliary "整款声明复用同一主体和五项属性（含国家类别）；不拷贝或补造日内成员记录"]
 def article1StateNatureAssertionFor (Instant : Type) : Article1StateNatureAssertion Instant :=
   ⟨PRC, prcStateCategory.value, (workerClassFor Instant, prcLeadership.value.2),
     ⟨prcFoundation.value.subject, workerPeasantAllianceFor Instant⟩,
@@ -430,7 +430,7 @@ def stateNaturePropertyAt (organization : TemporalOrganization)
   | [entry] => some entry.value
   | _ => none
 
-@[legal_auxiliary "国家类别和四项性质都在该时点归于同一个组织"]
+@[legal_auxiliary "五项属性（含国家类别）都在该时点归于同一个组织"]
 def hasRecordedStateNature (organization : TemporalOrganization) (day : Day) : Prop :=
   article1StateCategoryAt CnLaw.TemporalValidity.dateClock organization day = .established ∧
   (stateNaturePropertyAt organization prcLeadership day).isSome = true ∧
@@ -438,7 +438,7 @@ def hasRecordedStateNature (organization : TemporalOrganization) (day : Day) : P
   (stateNaturePropertyAt organization prcPoliticalSystem day).isSome = true ∧
   (stateNaturePropertyAt organization prcIdeology day).isSome = true
 
-@[legal_auxiliary "原文直接记载四项性质；不以另行选择主义的解释为前提"]
+@[legal_auxiliary "原文直接记载五项属性；不以另行选择主义的解释为前提"]
 def stateNatureOn (day : Day) : Prop :=
   hasRecordedStateNature PRC day
 
@@ -499,8 +499,8 @@ def leadershipBasisCoordination :
 @[legal_auxiliary "Template for retained edition mappings; not an independent review registration"] def constitutionalStateNatureComponents :
     OrderedSourceMapping constitutionalStateNature StateNatureComponent :=
   { components := [
-      ⟨"中华人民共和国", "organization", "引用共享国家对象。类别和四项性质由本款绑定；本款不认定国家成立日期。", ⟨.term PRC⟩, [⟨"主体", "仅指共享的中华人民共和国组织身份，不据本款认定成立日期。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"是", "relation", "将国家类别和四项性质赋予同一个可按时点查询的国家对象。", ⟨.term hasRecordedStateNature⟩, [⟨"述谓", "给同一组织标记类别和性质，不表示两个机构相同，也不授予职权。"⟩], [.conclusion, .scopeFacets]⟩,
+      ⟨"中华人民共和国", "organization", "引用共享国家对象。五项属性（含国家类别）由本款绑定；本款不认定国家成立日期。", ⟨.term PRC⟩, [⟨"主体", "仅指共享的中华人民共和国组织身份，不据本款认定成立日期。"⟩], [.conclusion, .scopeFacets]⟩,
+      ⟨"是", "relation", "把五项属性（含国家类别）归于同一个可按时点查询的组织。", ⟨.term hasRecordedStateNature⟩, [⟨"述谓", "给同一组织标记类别和性质，不表示两个机构相同，也不授予职权。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"工人", "qualifier", "以工人身份限定此处所指的阶级。第一款不把工人身份直接等同于阶级成员资格。", ⟨.term workerClassQualifier⟩, [⟨"身份限定", "工人身份限定所涉阶级，不直接推出阶级成员资格。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"阶级", "collective", "这里指工人阶级，是时变的人的集合，不是组织。本款不登记具体成员。", ⟨.term workerClass⟩, [⟨"集合范围", "指工人阶级这一时变人的集合，不指组织，也不列举成员。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"领导", "action", "工人阶级的领导动作；保留同一动作标识并绑定本款解释。", ⟨.term workerLeadershipAction⟩, [⟨"动作范围", "限于工人阶级的领导，不直接认定某机关或个人有具体权限。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -519,7 +519,7 @@ def leadershipBasisCoordination :
       ⟨"的", "modification", "把人民民主专政制度标记为同一国家的性质。", ⟨.term peoplesDemocraticSystemAttribution⟩, [⟨"修饰范围", "只把人民民主专政这一制度归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"社会主义", "ideology", "第四项国家性质引用同一时变社会主义概念；具体含义按日期及法源取得。", ⟨.termInContext (fun (context : Article1SystemFacts) => context.ideology .socialism)⟩, [⟨"概念范围", "指国家性质中的时变社会主义概念，具体含义按时点和法源核对，不指制度集合。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"国家", "organizationType", "「国家」是本款赋予该组织的类别属性，不是另一个组织。", ⟨.term article1StateCategoryConcept⟩, [⟨"类别范围", "本款只给该组织作明文归类；国家类别的含义可依法源和时点区分，本款不是其他组织的认定标准。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"。", "punctuation", "以同一国家为主体的整款声明：五项属性：一个组织类别，另有四项性质。", ⟨.term article1StateNatureAssertion⟩,
+      ⟨"。", "punctuation", "同一组织的五项属性：国家类别、工人阶级领导、以工农联盟为基础、人民民主专政、社会主义。", ⟨.term article1StateNatureAssertion⟩,
         [⟨"主体与类别", "声明只归于共享中华人民共和国对象；国家是五项属性中的组织类别，不是另一个组织。"⟩,
          ⟨"领导与基础", "工人阶级的领导与以工农联盟为基础并列，均指向同一国家；两者是人的集合，不据本款认定具体成员。"⟩,
          ⟨"政治制度与主义", "人民民主专政是政治制度性质；社会主义是主义性质。概念身份与按时点所采的具体解释分开。"⟩,
