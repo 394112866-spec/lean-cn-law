@@ -28,6 +28,17 @@ def NodeProjection.modelAt? (node : NodeProjection Sentence Subject Value)
     selected.project? node.anchor.slot node.anchor.role (node.project Instant)
   else none
 
+/-- AI: A paired marker can reuse the same typed field without defining another model. -/
+def NodeProjection.field {Sentence Value : Type → Type} {Subject : Type}
+    (sentence : BoundSentenceSyntax Sentence Subject) (slot : Lean.Name) (role : PhraseKind)
+    (select : ∀ {Instant : Type}, Sentence Instant → Value Instant) :
+    NodeProjection Sentence Subject Value :=
+  ⟨⟨slot, role⟩, sentence, fun Instant => select (sentence.syntax.model Instant)⟩
+
+def NodeProjection.atSlot (node : NodeProjection Sentence Subject Value) (key : Lean.Name) :
+    NodeProjection Sentence Subject Value :=
+  {node with anchor := {node.anchor with slot := key}}
+
 def NodeProjection.modification {Sentence Value : Type → Type} {Subject : Type} (sentence : BoundSentenceSyntax Sentence Subject)
     (slot : Lean.Name) (field : ∀ {Instant : Type}, Sentence Instant → Value Instant) :
     NodeProjection Sentence Subject (fun Instant => CnLaw.Objects.PropertyAttribution Subject (Value Instant)) :=
@@ -44,5 +55,18 @@ def NodeProjection.coordination {Sentence Left Right : Type → Type} {Subject :
 def NodeProjection.fixedReview (node : NodeProjection Sentence Subject (fun _ => Value)) :
     ReviewTypeBinding :=
   .reducedTerm (node.project CnLaw.TemporalValidity.Day)
+
+/-- AI: Reuse the one authored typed node in the layout, review and model exports. -/
+def NodeProjection.leaf (node : NodeProjection Sentence Subject Value) : Layout :=
+  .projected ⟨node.anchor, node.review, fun selected Instant =>
+    match node.modelAt? selected Instant with
+    | some model => some ⟨Value Instant, model⟩
+    | none => none⟩
+
+def NodeProjection.fixedLeaf (node : NodeProjection Sentence Subject (fun _ => Value)) : Layout :=
+  .projected ⟨node.anchor, node.fixedReview, fun selected Instant =>
+    match node.modelAt? selected Instant with
+    | some model => some ⟨Value, model⟩
+    | none => none⟩
 
 end CnLaw.Syntax

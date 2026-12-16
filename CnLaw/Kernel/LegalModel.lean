@@ -796,6 +796,8 @@ structure ReviewExample where
 /-- Optional type evidence on a source component. The author supplies a real
     term, referent resolver, or dated predicate; clients do not guess from punctuation. -/
 inductive ReviewTypeBinding where
+  /-- AI: A tree supplies this value before export; an unresolved slot is an export error. -/
+  | fromSyntax
   | term {α : Type} (value : α)
   /-- 通过真实声明展示包含类型参数的签名；不是把声明路径充当类型。 -/
   | polymorphicTerm (declaration : Lean.Name)

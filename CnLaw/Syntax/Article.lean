@@ -6,9 +6,20 @@ namespace CnLaw.Syntax
 
 open CnLaw.LegalModel
 
+/-- AI: A node's model and presentation are produced by the same typed projection. -/
+structure GeneratedNodeModel where
+  Value : Type
+  model : LegalModel Value
+
+structure LeafProjection where
+  anchor : Anchor
+  review : ReviewTypeBinding
+  generate : ReadingTree → (Instant : Type) → Option GeneratedNodeModel
+
 inductive Layout where
   | token (slot : Option Lean.Name := none)
   | anchored (expected : Anchor)
+  | projected (projection : LeafProjection)
   | span (count : Nat)
   | phrase (kind : PhraseKind) (children : List Layout)
   deriving Inhabited
@@ -20,6 +31,8 @@ mutual
     | .token _, [] => none
     | .anchored expected, text :: rest => some ([.word text (some expected.slot)], rest)
     | .anchored _, [] => none
+    | .projected projection, text :: rest => some ([.word text (some projection.anchor.slot)], rest)
+    | .projected _, [] => none
     | .span count, xs =>
       if count ≤ xs.length then some ((xs.take count).map (fun text => .word text), xs.drop count)
       else none
@@ -40,6 +53,7 @@ end
 mutual
   def Layout.requiredAnchors : Layout → List Anchor
     | .anchored expected => [expected]
+    | .projected projection => [projection.anchor]
     | .phrase _ children => Layout.requiredAnchorsList children
     | _ => []
   def Layout.requiredAnchorsList : List Layout → List Anchor
@@ -52,6 +66,57 @@ def Layout.tree? (layout : Layout) (tokens : List String) : Option Tree := do
   if layout.requiredAnchors.all (fun expected =>
       tree.anchors.filter (fun anchor => anchor.slot == expected.slot) == [expected]) then
     some tree else none
+
+mutual
+  def Layout.indexedProjections (layout : Layout) (n : Nat) : Nat × List (Nat × LeafProjection) :=
+    match layout with
+    | .projected projection => (n + 1, [(n, projection)])
+    | .token _ | .anchored _ => (n + 1, [])
+    | .span count => (n + count, [])
+    | .phrase _ children => Layout.indexedProjectionsList children n
+  def Layout.indexedProjectionsList (layouts : List Layout) (n : Nat) :
+      Nat × List (Nat × LeafProjection) :=
+    match layouts with
+    | [] => (n, [])
+    | first :: rest =>
+      let (k, left) := first.indexedProjections n
+      let (stop, right) := Layout.indexedProjectionsList rest k
+      (stop, left ++ right)
+end
+
+private def mapReviewValues (build : Nat → Component → Component)
+    (n : Nat) : List (SourceComponent Component) → List (SourceComponent Component)
+  | [] => []
+  | x :: xs => { x with value := build n x.value } :: mapReviewValues build (n + 1) xs
+
+private theorem mapReviewValues_keepsText (build : Nat → Component → Component)
+    (n : Nat) (components : List (SourceComponent Component)) :
+    (mapReviewValues build n components).map SourceComponent.text =
+      components.map SourceComponent.text := by
+  induction components generalizing n with
+  | nil => rfl
+  | cons x xs ih => simp [mapReviewValues, ih]
+
+private theorem mapReviewValues_keepsNonempty (build : Nat → Component → Component)
+    (n : Nat) (components : List (SourceComponent Component)) :
+    (mapReviewValues build n components).all (fun c => !c.text.isEmpty) =
+      components.all (fun c => !c.text.isEmpty) := by
+  induction components generalizing n with
+  | nil => rfl
+  | cons x xs ih => simp [mapReviewValues, ih]
+
+/-- AI: Install the model's generated review value at the same leaf position. Authors
+supply the original review text but do not restate the leaf's semantic projection. -/
+def Layout.bindReview (layout : Layout) (put : ReviewTypeBinding → Component → Component)
+    (mapping : OrderedSourceMapping base Component) : OrderedSourceMapping base Component :=
+  let nodes := (layout.indexedProjections 0).2
+  let build := fun index component =>
+    match nodes.find? (fun row => row.1 == index) with
+    | some (_, projection) => put projection.review component
+    | none => component
+  ⟨mapReviewValues build 0 mapping.components,
+    (mapReviewValues_keepsNonempty build 0 mapping.components).trans mapping.nonempty,
+    congrArg String.join (mapReviewValues_keepsText build 0 mapping.components) |>.trans mapping.exactQuotation⟩
 
 /-- AI: A typed subreading retained from a named candidate, not a synthetic parser interpretation. -/
 structure ArticleSubreading where
@@ -70,6 +135,7 @@ structure ArticleSentence where
   reviewTokens : List String
   subreadings : List (Nat × ArticleSubreading)
   tree : ReadingTree
+  generatedSyntaxModels : (Instant : Type) → List (Nat × GeneratedNodeModel)
 
 abbrev Article (Edition : Type) := Edition → List ArticleSentence
 
@@ -92,7 +158,9 @@ def ArticleSentence.atEdition? {Edition Value : Type} {Component : Type u} [Deci
       | some bound =>
         let selected := components.zipIdx.flatMap fun (component, i) =>
           (interpretations component.value).map fun sub => (i, sub)
-        some ⟨key, Value, model, components.map SourceComponent.text, selected, bound⟩
+        let generated := fun Instant => (layout.indexedProjections 0).2.filterMap fun (i, node) =>
+          (node.generate bound Instant).map (fun value => (i, value))
+        some ⟨key, Value, model, components.map SourceComponent.text, selected, bound, generated⟩
 
 /-- AI: Resolve the retained edition before constructing its sentence views. Only the
 source-window operation uses day precision; the authored reading filter receives the full instant. -/
@@ -124,7 +192,7 @@ namespace CnLaw.Syntax
 open Lean
 
 declare_syntax_cat articleSentenceSpec
-syntax "syntax_clause " term (" subreadings_by " ident)? " => " command : articleSentenceSpec
+syntax "syntax_clause " term (" subreadings_by " ident)? (" syntax_bindings " term)? " => " command : articleSentenceSpec
 syntax "syntax_setup " command : articleSentenceSpec
 syntax "reviewed_article " ident " where " articleSentenceSpec+ : command
 
@@ -138,24 +206,35 @@ macro_rules
       match item with
       | `(articleSentenceSpec| syntax_setup $cmd:command) =>
         commands := commands.push cmd
-      | `(articleSentenceSpec| syntax_clause $layout:term $[subreadings_by $extract:ident]? => $cmd:command) =>
-        commands := commands.push cmd
+      | `(articleSentenceSpec| syntax_clause $layout:term $[subreadings_by $extract:ident]? $[syntax_bindings $put:term]? => $cmd:command) =>
         let extract ← match extract with
           | some fn => `($fn)
           | none => `(fun _ => [])
         match cmd with
-        | `(reviewed_clause $mapping:ident : $_component:term of $_base:term at .retained
-            $_editions:term in $_family:ident as $history:ident aliases_by_edition $_names:term
-            $[with_review_adapter $adapter:ident]? := $_fields:term) =>
+        | `(reviewed_clause $mapping:ident : $component:term of $base:term at .retained
+            $editions:term in $family:ident as $history:ident aliases_by_edition $names:term
+            $[with_review_adapter $adapter:ident]? := $fields:term) =>
+          let command ← match put with
+            | none => pure cmd
+            | some setter => `(reviewed_clause $mapping : $component of $base at .retained
+                $editions in $family as $history aliases_by_edition $names $[with_review_adapter $adapter]? :=
+                  Layout.bindReview $layout $setter $fields)
+          commands := commands.push command
           let adapt ← match adapter with
             | some fn => `($fn)
             | none => `(fun components _ => components)
           let key := quote mapping.getId
           views := views.push (← `(fun edition =>
             ArticleSentence.atEdition? $key $history $mapping $layout $adapt edition $extract))
-        | `(reviewed_clause $mapping:ident : $_component:term of_temporal $_base:ident at .retained
-            $_editions:term in $_family:ident as $history:ident aliases_by_edition $_names:term
-            syntax_subject $_subject:term := fun $_sentence:ident => $_fields:term) =>
+        | `(reviewed_clause $mapping:ident : $component:term of_temporal $base:ident at .retained
+            $editions:term in $family:ident as $history:ident aliases_by_edition $names:term
+            syntax_subject $subject:term := fun $sentence:ident => $fields:term) =>
+          let command ← match put with
+            | none => pure cmd
+            | some setter => `(reviewed_clause $mapping : $component of_temporal $base at .retained
+                $editions in $family as $history aliases_by_edition $names
+                syntax_subject $subject := fun $sentence => Layout.bindReview $layout $setter $fields)
+          commands := commands.push command
           let key := quote mapping.getId
           views := views.push (← `(fun edition =>
             ArticleSentence.atEdition? $key $history $mapping $layout (fun components _ => components) edition $extract))
