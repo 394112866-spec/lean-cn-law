@@ -38,8 +38,13 @@ private def articleSourceCommands? (cmd : Syntax) : Option (Array Syntax) := do
       guard (item.getArgs.size == 19 && item[0].getAtomVal == "syntax_tree" && item[17].getAtomVal == ":=")
       let compatibility := item[4]
       unless compatibility.getArgs.isEmpty do
-        guard (compatibility.getArgs.size == 19 && compatibility[15].getAtomVal == "compatibility")
-        clauseCommands := clauseCommands ++ compatibility[17].getArgs
+        guard (compatibility.getArgs.size == 21 &&
+          compatibility[0].getAtomVal == "deriving_model" &&
+          compatibility[11].getAtomVal == "from_nodes" &&
+          compatibility[13].getAtomVal == "with_value" &&
+          compatibility[15].getAtomVal == "review_at" &&
+          compatibility[17].getAtomVal == "compatibility")
+        clauseCommands := clauseCommands ++ compatibility[19].getArgs
       let review := item[11]
       unless review.getArgs.isEmpty do
         guard (review.getArgs.size == 2 && review[0].getAtomVal == "review_using")
