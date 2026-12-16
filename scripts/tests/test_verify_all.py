@@ -76,6 +76,24 @@ class VerifyAllTests(unittest.TestCase):
         self.assertEqual(missing.exception.code, 2)
         self.run.assert_not_called()
 
+    def test_agent_pr_preflight_discovers_base_without_shard_selection(self) -> None:
+        base = "a" * 40
+        self.git.side_effect = [base + "\n", "b" * 40 + "\n"]
+        self.run.side_effect = [
+            subprocess.CompletedProcess([], 1, stdout=""),
+            subprocess.CompletedProcess([], 0, stdout=base + "\n"),
+        ] + [subprocess.CompletedProcess([], 0)] * 9
+        self.assertEqual(verify_all.main(["--pr"]), 0)
+        commands = [invocation.args[0] for invocation in self.run.call_args_list]
+        self.assertEqual(commands[:2], [
+            ["git", "merge-base", "upstream/main", "HEAD"],
+            ["git", "merge-base", "origin/main", "HEAD"],
+        ])
+        self.assertEqual(commands[-1], [
+            sys.executable, "scripts/check_semantics_conformance.py", "--base", base,
+        ])
+        self.assertFalse(any("shard" in token for command in commands for token in command))
+
     def test_pr_stages_use_the_actual_merge_first_parent(self) -> None:
         self.git.side_effect = ["b" * 40 + "\n", "a" * 40 + "\n"] * 2
         with patch.dict(os.environ, GITHUB_EVENT_NAME="pull_request"):

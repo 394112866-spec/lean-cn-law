@@ -14,7 +14,7 @@ description: "Lean 4 法条形式化建模、漏洞反例证明、语义架构�
 - **有证明的候选**先读原定理，改变一个争议前提，检验正例、边界和反例。**只有法学问题的候选**先查依据，可计算的部分建模，保留尚须人判断的分歧。查多个来源合并的旧 ID、[复核意见](../../../reports/national_300_semantic_audit/review-ledger.md)、关联 PR 和现有模块，避免重证。
 - **收到法学纠偏**先复现旧反例，固定能区分两种前提的最小场景和应保持不变的正例。若错误来自共同的抽取规则或生成器，追到上游修复，重跑同类题；改完现有 Lean 定义或定理前后分别运行 `python scripts/review_impact.py snapshot --lean -o before.json` 与 `snapshot --lean -o after.json`，再执行 `diff before.json after.json` 计算受影响复核题，并通过 `review_queue.py` / `review_diff.py` 生成增量复核包回传[复核者](../lean-cn-law-legal-review/SKILL.md)。跨法推广要先核对各自的法定作用域。
 - **工程任务**直接走实现与核验。先复现失败，找出同类输入，修改共用脚本并补正反例测试。给出修复前后同输入的结果、覆盖范围和剩余异常。**只读会话**也要用手头数据做一次实际核对，直接逐项核对并交付带证据的差异和检验用例。若材料包含看板，数出可见样本和各状态，列明每个编号的处理依据。
-- 沿用现有模块、生成器和映射分片。按章或专题合批，独立缺陷与定向修复可单独提交。跨越多个独立子系统时先交付可复用且能独立核验的部分，说明下一批怎样接续。
+- 沿用现有模块、生成器和专题映射。切分、调度和受影响模块由仓库工具处理；普通条文 PR 不手选 CI 分片或重建顺序。按章或专题合批，独立缺陷与定向修复可单独提交。跨越多个独立子系统时先交付可复用且能独立核验的部分，说明下一批怎样接续。
 - 有认领授权和权限时按[开发指南](../../../docs/developer-guide.md)查重、复用并回读 Project #1 卡片。发布前再查一遍变化，避免抢占他人任务。无写权限时本地完成并附可粘贴的交接说明。
 
 ## 二、建模与证明四大铁律（零妥协）
@@ -101,24 +101,17 @@ description: "Lean 4 法条形式化建模、漏洞反例证明、语义架构�
 - 全量新增与修改文件必须为 **UTF-8（无 BOM）+ LF（`\n`）换行**。
 - Windows 下通过 WSL 运行 Lean 时，**严禁并发运行多个 `lake build`**，以免触发 Lake 锁冲突。
 - 每次提交前先检查 `git status -sb`，**严禁 `git add -A` 或 `git add .`**，始终按显式路径暂存。
-- 按[开发指南第二节](../../../docs/developer-guide.md)分**提交前**与**提交进入本地 `HEAD` 后**两阶段运行核验（`<base-ref>` 替换为本次 PR 的基线提交或 `origin/main`；如修改了由 `build_site.py` 渲染的文档页面，提交前先执行 `python scripts/build_site.py --exclude-phase3`；单独调用 `build_site.py --check-topic --base` 时须传 40 位完整提交 SHA）：
-
-```sh
-python -m pip install -r scripts/search-requirements.txt
-# 1) 提交前（工作区就绪时）：运行全量本地核验
-python scripts/verify_all.py --base "<base-ref>"
-# 2) 变更进入本地 HEAD 后、提请审查（Ready）前：运行增量语义架构门禁（仅检查 base..HEAD 已提交改动；追加或 amend 提交后须重跑）
-python scripts/check_semantics_conformance.py --base "<base-ref>"
-```
+- 普通条文 PR：提交到本地分支后运行 `python scripts/verify_all.py --pr`，不填 CI 分片、反向依赖或常规基线。工具从本地 `upstream/main`（或 `origin/main`）与当前提交找共同基线，自动运行现有检查；目标不是主分支时才用 `--base` 明示。只记录实际通过或未运行的项目。新模块只写表达法律模型所需的直接 `import`；依赖发现、生成登记和分片调度不由普通条文作者手写。
+- 若检查报告共用语法、生成器或依赖问题，在 PR 写清具体失败和受影响范围；不为凑绿灯改无关条文或移除检查。
 
 - 在 `main` 或同步分支上执行无基线核验时，`verify_all.py` 改用 `--no-base`，并额外执行 `python scripts/sync_registry.py --check-semantics-imports` 检查全仓语义模块可达性；`check_semantics_conformance.py` 不接受 `--no-base`，全仓盘点请用 `python scripts/check_semantics_conformance.py --inventory`。
-- **NormVerify 区分「重新生成」与「只读校验」**（详见 [`semantics-architecture-ref.md`](semantics-architecture-ref.md#f-存量迁移及提交验收)）：① **所有新增/修改的语义模型**在变更进入本地 `HEAD` 后，均须运行只读校验 `python scripts/build_norm_verify.py --check`、`--required-base "<base-ref>"`、`--require-complete-base "<base-ref>"` 与 `python scripts/norm_verify_advisory.py`；② 当修改 `@[norm_projection]`、NormVerify 登记、**已纳入生成基线的词义映射**或其他生成输入时（或当 `--check` 报告生成物过期时），核查原因后先执行 `python scripts/build_norm_verify.py` 重新生成并运行 `lake build CnLaw.Generated.NormVerify CnLawNormVerify`，再重跑只读校验。
+- **NormVerify 专项**：只在有独立同版证据时核查条件、排除等关系的忠实度，不能替代由正式句法入口导出的完整度核查。只修改旧 Norm 生成输入时，才按[存量迁移参考](semantics-architecture-ref.md#f-存量迁移及提交验收)处理生成物；不要手写与正式模型平行的抽取模型。
 - 新模块快速单文件预检可先执行 `lake env lean <path/to/Module.lean>` 与独立 `#print axioms` 检查；环境不全时如实记录已过与未跑项。
 
 ### 2. 提交 PR 前内置自检（对齐独立审查焦点）
 在创建 PR（或转为 `Ready for review`）前，按 [`.github/PULL_REQUEST_TEMPLATE.md`](../../../.github/PULL_REQUEST_TEMPLATE.md) 与将命中的专项清单做简洁自检，不在 PR 正文预填独立审查结论：
 - **核心三底线（Intent / System / Safety）**：写明源需求（Issue/Discussion/卡片）与可证伪验收边界；反查受影响的文档、Skills、测试与解析器消费者保持同步；零版权书原文、零敏感信息、不手改全局热点与冻结归档。
-- **按改动命中的专项自查**：涉法条与 Lean 建模时自查原文忠实、反隐藏冲突、术语相对性、纯内核零 `sorry`/自定义公理、`verify_all.py --base` 与提交后的 `check_semantics_conformance.py --base`、深度语义覆盖实质门槛（拒绝仅照搬单句固定罚款的浅层占位模型）与双语映射成对同步；涉高影响基建路径时在 PR 正文写明**在途开放 PR 影响评估**与过渡方案（对照 [`../lean-cn-law-pr-review/high-impact.md`](../lean-cn-law-pr-review/high-impact.md)）。
+- **按改动命中的专项自查**：涉法条与 Lean 建模时自查原文忠实、反隐藏冲突、术语相对性、纯内核零 `sorry`/自定义公理、提交后的统一核验 `verify_all.py --pr`、深度语义覆盖实质门槛（拒绝仅照搬单句固定罚款的浅层占位模型）与双语映射成对同步；涉高影响基建路径时在 PR 正文写明**在途开放 PR 影响评估**与过渡方案（对照 [`../lean-cn-law-pr-review/high-impact.md`](../lean-cn-law-pr-review/high-impact.md)）。
 
 ### 3. 交付后贡献价值回执（按需加载）
 PR 提交或本地核验交付完成后，仅面向对话中的贡献者本人按需读取 [`../lean-cn-law-start/contributor-feedback-loop.md`](../lean-cn-law-start/contributor-feedback-loop.md) 对应阶段交付简洁价值回执（绝不写入代码注释、Commit、PR 正文或评审差异）。
