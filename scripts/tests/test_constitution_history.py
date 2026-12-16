@@ -69,7 +69,7 @@ set_option linter.deprecated false
                        cwd=root, check=True, capture_output=True, text=True)
         code = """import CnLaw.Semantics.Constitution.Editions
 open CnLaw.Semantics.Constitution
-#eval IO.println (String.intercalate "\\n" constitutionFamily.keys)
+#eval IO.println (String.intercalate "\\n" editionFamily.keys)
 """
         result = subprocess.run(["lake", "env", "lean", "--stdin"], cwd=root,
                                 input=code, check=True, capture_output=True, text=True)
