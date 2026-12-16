@@ -202,10 +202,6 @@ formalized_article article1Formalization
         workerPeasantCandidatesAt range instant = some (fun person => workers person ∨ peasants person) := by
       simp [workerPeasantCandidatesAt, unionPersonRangesAt, TemporalMemberSet.union, TemporalMemberSet.combine, hw, hp]
 
-    @[legal_auxiliary "该款指称人民民主专政这个制度概念，不要求给出某日的具体制度标识"]
-    def peoplesDemocraticDictatorshipConcept : PoliticalSystemConcept :=
-      ⟨.peoplesDemocraticDictatorship, stateNatureReadings⟩
-
     @[legal_auxiliary "「国家」的类别身份稳定；这里只登记第一条如何使用这一类别，不给出普遍认定标准"]
     def article1StateCategoryConcept : OrganizationCategory :=
       ⟨stateOrgType, stateNatureReadings.map fun reading => { reading with
@@ -222,9 +218,6 @@ formalized_article article1Formalization
       organization.categoryStatusAt records
         (fun source t => sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) (clock.legalDay t) source)
         article1StateCategoryConcept.id instant
-
-    @[legal_auxiliary "工人阶级语境中的领导动作；与其他领导用法共享动作标识"]
-    def workerLeadershipAction : TemporalAction := ⟨.lead, stateNatureReadings⟩
 
     /-- AI：第一款的法律断言；国家及其五项性质在这个结构中一起声明。 -/
     @[legal_auxiliary "整款的可复用数据结构，不另定法律判断"]
@@ -342,7 +335,7 @@ formalized_article article1Formalization
             (model_word workers : ((Time : Type) → TemporalPersonCollection Time CollectiveConcept) := workerClassFor as_value _workers =>
               ⟨"阶级", "collective", "这里是人的集合概念，不是组织。成员判据在「工人阶级」短语层核查。", .term workerClassConcept, [⟨"概念范围", "不凭这个词就判定任何人是否属于工人阶级。"⟩], [.conclusion, .scopeFacets]⟩)]
               (some ``workerClassFor),
-            (model_word leading : TemporalAction := workerLeadershipAction as_value action =>
+            (model_word leading : TemporalAction := ⟨.lead, stateNatureReadings⟩ as_value action =>
                 CnLaw.Syntax.classifiedComponent "领导" "工人阶级的领导动作；保留同一动作标识并绑定本款解释。" action
                   .term [⟨"动作范围", "限于工人阶级的领导，不直接认定某机关或个人有具体权限。"⟩] [.conclusion, .scopeFacets]),
             (CnLaw.Syntax.NodeProjection.modification sentence `leadership (·.leadership)).classifiedLeaf
@@ -372,7 +365,7 @@ formalized_article article1Formalization
             (CnLaw.Syntax.NodeProjection.modification sentence `foundation (·.foundation)).classifiedLeaf
               "的" "把工农联盟为基础标记为同一国家的性质。" .fromSyntax [⟨"修饰范围", "只把以工农联盟为基础归为同一国家的性质。"⟩] [.conclusion, .scopeFacets]]],
         .phrase .modifier "「人民民主专政」整体经「的」修饰国家，不拆成若干独立性质。" [
-          (model_word regime : PoliticalSystemConcept := peoplesDemocraticDictatorshipConcept as_value system =>
+          (model_word regime : PoliticalSystemConcept := ⟨.peoplesDemocraticDictatorship, stateNatureReadings⟩ as_value system =>
             CnLaw.Syntax.classifiedComponent "人民民主专政" "对象类别是政治制度。" system
             .term [⟨"概念范围", "指人民民主专政这一政治制度，不从词项推出具体机关权限。"⟩] [.conclusion, .scopeFacets]),
           (CnLaw.Syntax.NodeProjection.modification sentence `politicalSystem
@@ -525,9 +518,6 @@ formalized_article article1Formalization
         methods := [.literal],conclusion := "中国共产党领导是中国特色社会主义最本质的特征。"
         scopeNote := "使用既有具名政治组织身份；不产生本条未具体列明的国家职权。" }
 
-    @[legal_auxiliary "中国共产党语境中的领导动作；不从动作标识推定具体职权"]
-    def partyLeadershipAction : TemporalAction := ⟨.lead, [partyLeadershipReading]⟩
-
     @[legal_auxiliary "AI：同一法源下由程度副词与本质性限定组合而成"]
     def essentialFeatureQualification : DegreeQualification :=
       ⟨⟨.superlative, [partyLeadershipReading]⟩, ⟨.essential, [partyLeadershipReading]⟩⟩
@@ -542,7 +532,7 @@ formalized_article article1Formalization
             CnLaw.Syntax.classifiedComponent "中国共产党" "领导动作的主体是同一个共享时变组织；其身份与时点事实分开。" organization
               (fun organization => .typed (.organization organization.id) (.term organization))
               [⟨"主体", "只认定这句所指的领导主体，不从条文新增的日期推定组织成立，也不据此推定组织类别或具体职权。"⟩] [.conclusion, .scopeFacets]))
-          (CnLaw.Syntax.ComposedPhrase.word partyLeadershipAction (fun action =>
+          (CnLaw.Syntax.ComposedPhrase.word (⟨.lead, [partyLeadershipReading]⟩ : TemporalAction) (fun action =>
             ⟨"领导", "action", "党的领导动作，按该句法源核对解释；不推定具体职权。", .typed (.action action) (.term action),
               [⟨"动作范围", "指被第二句规定为最本质特征的党的领导，不推定某项具体职权。"⟩], [.conclusion, .scopeFacets]⟩))
           (fun organization action => (organization.id, action.id))
@@ -637,11 +627,6 @@ formalized_article article1Formalization
         scopeNote := "是否构成具体破坏及法律责任须另依法源认定。"
         externalFacts := ["具体行为及适用法律的破坏行为认定。"] }
 
-    @[legal_auxiliary "破坏动作绑定宪法第1条第2款；具体行为是否构成破坏另依法认定"]
-    def systemUnderminingAction : TemporalAction :=
-      ⟨.undermine, Versioned.readingsForRetainedSource constitutionFamily
-        article1Formalization.retainedEditions systemProhibitionReading⟩
-
     example : CPC.id = cpcOrgId ∧ CPC.id ≠ PRC.id := ⟨rfl, by decide⟩
     example (instant : Instant) :
         CPC.categoryStatusAt [] (fun _ _ => true) stateOrgType instant = .undetermined := rfl
@@ -701,7 +686,8 @@ formalized_article article1Formalization
             .word ⟨"个人", "subject", "与组织并列的主体类别。", .alternatives (.subjectClass .person) allPersonsScope chineseNationalsScope
               (.alternativePolymorphicTerm ``Article1ActorScope.conditionAtInstant), [⟨"主体类别", "指禁令中的个人主体；是否要求中国国籍由所选候选解释决定。"⟩], [.conclusion, .scopeFacets]⟩]],
         .phrase .predicate "「破坏」及其宾语构成被禁止的行为；不在这一层判定什么实际行为构成破坏。" [
-          (model_word action : TemporalAction := systemUnderminingAction as_value act =>
+          (model_word action : TemporalAction := ⟨.undermine, Versioned.readingsForRetainedSource constitutionFamily
+                article1Formalization.retainedEditions systemProhibitionReading⟩ as_value act =>
             ⟨"破坏", "action", "禁令所指的动作；按时点和法源查询解释，具体事实是否构成破坏须另核。",
               .typed (.action act) (.term act), [⟨"动作范围", "只指禁令中的破坏动作，个案是否构成破坏另须核对。"⟩],
               [.conclusion, .scopeFacets]⟩),
@@ -1146,7 +1132,7 @@ example : constitutionalStateNature.expected.length = 5 ∧
 -- AI: A changed typed value cannot match under the same field name.
 example :
     ``Article1StateNatureAssertion.leadership ∉ stateNatureNormFields.matching (stateNatureStatement Day).expected
-      { (stateNatureStatement Day).expected with leadership := (workerPeasantAllianceFor Day, workerLeadershipAction) } := by decide
+      { (stateNatureStatement Day).expected with leadership := (workerPeasantAllianceFor Day, (stateNatureStatement Day).expected.leadership.2) } := by decide
 example : constitutionalStateNatureProjection.decode constitutionalStateNature.quotation = none := rfl
 example (Instant : Type) : ((stateNatureStatement Instant).expected).foundation.subject = PRC.id ∧
     ((stateNatureStatement Instant).expected).foundation.basis.id = .workerPeasantAlliance ∧
