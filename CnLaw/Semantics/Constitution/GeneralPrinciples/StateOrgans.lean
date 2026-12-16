@@ -3,6 +3,7 @@ import CnLaw.Kernel.LegalModel.StructuredProjection
 import CnLaw.Kernel.LegalModel.TemporalQuery
 import CnLaw.Kernel.TemporalPersonCollection
 import CnLaw.Syntax.Projection
+import CnLaw.Syntax.Continuity
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
 import CnLaw.Semantics.Shared.ActionVocabulary
@@ -1027,6 +1028,17 @@ reviewed_article article1Formalization where
 -- AI：六个已登记版本均从同一条文声明导出，旧版没有依赖 2018 中句的两项客体对照。
 example : (stateStatusArticle.editions.map fun edition =>
     ((article1Formalization edition).flatMap (·.subreadings)).length) = [4, 4, 4, 4, 4, 6] := by decide
+
+-- AI：措辞没改不代表候选解释没改。末句的客体子树在两版均存，
+-- 但只在后版将需要同版中句依据的限缩读法列作候选。
+#guard match CnLaw.Syntax.Article.compareFragmentAcross? article1Formalization
+    `fundamentalSystemProhibitionComponents .amended2004 .amended2018 [0, 2, 1] [0, 2, 1] with
+  | none => false
+  | some change =>
+    change.syntaxChange.sameWording && change.syntaxChange.sameShape &&
+      !change.syntaxChange.pathChanged &&
+      !(change.priorReadingIds.any (·.startsWith "art1.2.system.chinese-characteristics-at-date")) &&
+      (change.nextReadingIds.contains "art1.2.system.chinese-characteristics-at-date")
 
 /-- AI：第一款的树只读自同一条文声明；法律日选版，完整时点仍交给解释条件。 -/
 @[legal_auxiliary "第一款句法按法源和完整时点查询，不另写原文词表"]
