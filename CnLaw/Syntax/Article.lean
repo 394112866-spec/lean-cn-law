@@ -358,7 +358,7 @@ private partial def bindModelWord (slot : Name) (bound : TSyntax `ident) (tree :
 syntax "syntax_clause " term (" subreadings_by " term)? (" syntax_bindings " term)? " => " command : articleSentenceSpec
 syntax (name := articleTreeSpec) "syntax_tree " ident " : " term
   (" deriving_model " ident " (" ident " : " term ")" &" returns " term
-    " source_reading " term " assembled_value " term " review_at " term:max
+    " source_reading " term " from_nodes " ident+ " with_value " term " review_at " term:max
     " compatibility " "{" command* "}")?
   (articleStaticModelSpec)?
   (" of " term:max)? (" at " "." &"retained " term " in " ident)?
@@ -400,7 +400,7 @@ macro_rules
         commands := commands.push cmd
       | `(articleSentenceSpec| syntax_tree $mapping:ident : $component:term
           $[deriving_model $model:ident ($instant:ident : $index:term) returns $valueType:term
-            source_reading $reading:term assembled_value $value:term review_at $reviewIndex:term
+            source_reading $reading:term from_nodes $temporalSlots:ident* with_value $value:term review_at $reviewIndex:term
             compatibility { $viewsBefore:command* }]?
           $[$staticSpec:articleStaticModelSpec]?
           $[of $existingBase:term]? $[at .retained $explicitEditions:term in $explicitFamily:ident]?
@@ -460,6 +460,20 @@ macro_rules
             staticBinding, existingBase with
           | some model, some instant, some index, some valueType, some reading, some value,
               some reviewIndex, some viewsBefore, none, none =>
+            let mut value := value
+            let mut boundNames : Array Name := #[]
+            for slot in temporalSlots.getD #[] |>.reverse do
+              if boundNames.contains slot.getId then
+                Macro.throwErrorAt slot "duplicate model input name"
+              boundNames := boundNames.push slot.getId
+              let bound := mkIdentFrom slot (mapping.getId ++ slot.getId)
+              let (next, found) ← bindModelWord slot.getId bound authoredTree.raw
+              let [(nodeType, nodeValue)] := found |
+                Macro.throwErrorAt slot "model input must name exactly one word in this syntax tree"
+              authoredTree := ⟨next⟩
+              clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "AI: typed value of the named syntax node"]
+                def $bound : $nodeType := $nodeValue))
+              value ← `(let $slot := $bound; $value)
             clauseCommands := clauseCommands.push (← `(@[legal_model] def $model ($instant : $index) :
               LegalModel $valueType := ⟨$reading, $value⟩))
             clauseCommands := clauseCommands ++ viewsBefore

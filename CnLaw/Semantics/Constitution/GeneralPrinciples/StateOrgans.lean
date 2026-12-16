@@ -254,13 +254,14 @@ formalized_article article1Formalization
     deriving_model stateNatureStatement (Instant : Type) returns
       (Article1StateNatureAssertion (TemporalPersonCollection Instant CollectiveConcept))
     source_reading stateNatureReading
-    assembled_value {
-      organization := PRC
-      category := article1StateCategoryConcept.id
-      leadership := (workerClassFor Instant, workerLeadershipAction)
-      foundation := ⟨PRC.id, workerPeasantAllianceFor Instant⟩
-      politicalSystem := peoplesDemocraticDictatorshipConcept.id
-      ideology := .socialism
+    from_nodes subject category workers leading alliance regime ideology
+    with_value {
+      organization := subject
+      category := category.id
+      leadership := (workers Instant, leading)
+      foundation := ⟨subject.id, alliance Instant⟩
+      politicalSystem := regime.id
+      ideology := ideology
       validity := article1Formalization.retainedWindow }
     review_at Day
     compatibility {
@@ -324,11 +325,11 @@ formalized_article article1Formalization
     syntax_bindings (fun binding _ => binding)
     review_norm_structure constitutionalStateNatureProjection for constitutionalStateNature :=
     let sentence := BoundSentenceSyntax.mk stateNatureStatement (·.organization.id)
-    let fields := (stateNatureStatement Day).expected
     let foundation := CnLaw.Syntax.NodeProjection.field sentence `foundationIntro .modifier (·.foundation)
     .phrase .sentence "用一个判断把五项属性归于中华人民共和国。" [
       .phrase .nominal "句子的主语是中华人民共和国。" [
-      .word (CnLaw.Syntax.classifiedComponent "中华人民共和国" "引用共享国家对象。五项属性（含国家类别）由本款绑定；本款不认定国家成立日期。" fields.organization
+      (model_word subject : TemporalOrganization := PRC as_value organization =>
+        CnLaw.Syntax.classifiedComponent "中华人民共和国" "引用共享国家对象。五项属性（含国家类别）由本款绑定；本款不认定国家成立日期。" organization
           .term [⟨"主体", "仅指共享的中华人民共和国组织身份，不据本款认定成立日期。"⟩] [.conclusion, .scopeFacets])],
       .phrase .predicate "述部由「是」与后续名词短语组成，说明主语的类别及性质。" [
       .word ⟨"是", "relation", "把五项属性（含国家类别）归于同一个可按时点查询的组织。", .polymorphicTerm ``hasRecordedStateNatureAt, [⟨"述谓", "给同一组织标记类别和性质，不表示两个机构相同，也不授予职权。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -338,9 +339,11 @@ formalized_article article1Formalization
             .phrase .nominal "「工人阶级」是整体所指的人的集合；工人身份限定阶级的范围，并非直接给出所有成员。" [
             .word ⟨"工人", "qualifier", "以工人身份限定此处所指的阶级。第一款不把工人身份直接等同于阶级成员资格。", .term (⟨workerClassConcept.id, workerStatus⟩ :
               PropertyAttribution CollectiveConcept TemporalPersonStatus), [⟨"身份限定", "工人身份限定所涉阶级，不直接推出阶级成员资格。"⟩], [.conclusion, .scopeFacets]⟩,
-            .word ⟨"阶级", "collective", "这里是人的集合概念，不是组织。成员判据在「工人阶级」短语层核查。", .term workerClassConcept, [⟨"概念范围", "不凭这个词就判定任何人是否属于工人阶级。"⟩], [.conclusion, .scopeFacets]⟩]
+            (model_word workers : ((Time : Type) → TemporalPersonCollection Time CollectiveConcept) := workerClassFor as_value _workers =>
+              ⟨"阶级", "collective", "这里是人的集合概念，不是组织。成员判据在「工人阶级」短语层核查。", .term workerClassConcept, [⟨"概念范围", "不凭这个词就判定任何人是否属于工人阶级。"⟩], [.conclusion, .scopeFacets]⟩)]
               (some ``workerClassFor),
-            .word (CnLaw.Syntax.classifiedComponent "领导" "工人阶级的领导动作；保留同一动作标识并绑定本款解释。" fields.leadership.2
+            (model_word leading : TemporalAction := workerLeadershipAction as_value action =>
+                CnLaw.Syntax.classifiedComponent "领导" "工人阶级的领导动作；保留同一动作标识并绑定本款解释。" action
                   .term [⟨"动作范围", "限于工人阶级的领导，不直接认定某机关或个人有具体权限。"⟩] [.conclusion, .scopeFacets]),
             (CnLaw.Syntax.NodeProjection.modification sentence `leadership (·.leadership)).classifiedLeaf
               "的" "把工人阶级领导标记为同一国家的性质。" .fromSyntax [⟨"修饰范围", "只把工人阶级领导归为同一国家的性质。"⟩] [.conclusion, .scopeFacets]],
@@ -357,8 +360,9 @@ formalized_article article1Formalization
                   .term [⟨"身份范围", "用于识别同一时点的工人候选，不直接认定联盟成员。"⟩] [.conclusion, .scopeFacets]),
                 .word (CnLaw.Syntax.classifiedComponent "农" "指农民，复用时变个人身份；本款不规定具体认定标准。" peasantStatus
                   .term [⟨"身份范围", "用于识别同一时点的农民候选，不直接认定联盟成员。"⟩] [.conclusion, .scopeFacets])],
-              .word ⟨"联盟", "collective", "标示工、农构成联盟；联盟实际成员不由这个词确定。", .term workerPeasantAllianceConcept,
-                [⟨"概念范围", "联盟的参与方与成员范围在「工农联盟」短语层核查。"⟩], [.conclusion, .scopeFacets]⟩]
+              (model_word alliance : ((Time : Type) → TemporalPersonCollection Time CollectiveConcept) := workerPeasantAllianceFor as_value _alliance =>
+                ⟨"联盟", "collective", "标示工、农构成联盟；联盟实际成员不由这个词确定。", .term workerPeasantAllianceConcept,
+                  [⟨"概念范围", "联盟的参与方与成员范围在「工农联盟」短语层核查。"⟩], [.conclusion, .scopeFacets]⟩)]
               (some ``workerPeasantAllianceModelFor)
               [("若同一时点两类人的范围都有依据，可以算出候选人的并集；这不是联盟成员结论。",
                 ``workerPeasantCandidatesAt_of_known)],
@@ -368,14 +372,16 @@ formalized_article article1Formalization
             (CnLaw.Syntax.NodeProjection.modification sentence `foundation (·.foundation)).classifiedLeaf
               "的" "把工农联盟为基础标记为同一国家的性质。" .fromSyntax [⟨"修饰范围", "只把以工农联盟为基础归为同一国家的性质。"⟩] [.conclusion, .scopeFacets]]],
         .phrase .modifier "「人民民主专政」整体经「的」修饰国家，不拆成若干独立性质。" [
-          .word (CnLaw.Syntax.classifiedComponent "人民民主专政" "对象类别是政治制度。"
-            (⟨fields.politicalSystem, stateNatureReadings⟩ : PoliticalSystemConcept)
+          (model_word regime : PoliticalSystemConcept := peoplesDemocraticDictatorshipConcept as_value system =>
+            CnLaw.Syntax.classifiedComponent "人民民主专政" "对象类别是政治制度。" system
             .term [⟨"概念范围", "指人民民主专政这一政治制度，不从词项推出具体机关权限。"⟩] [.conclusion, .scopeFacets]),
           (CnLaw.Syntax.NodeProjection.modification sentence `politicalSystem
               (Value := fun _ => PoliticalSystem) (·.politicalSystem)).classifiedFixedLeaf
               "的" "把人民民主专政制度标记为同一国家的性质。" .fromSyntax [⟨"修饰范围", "只把人民民主专政这一制度归为同一国家的性质。"⟩] [.conclusion, .scopeFacets]],
-        .word ⟨"社会主义", "ideology", "此词项引用同一时变社会主义概念；具体含义按查询时点和法源取得。", .polymorphicTerm ``socialistIdeologyBy, [⟨"概念范围", "指国家性质中的时变社会主义概念，具体含义按时点和法源核对，不指制度集合。"⟩], [.conclusion, .scopeFacets]⟩,
-        .word ⟨"国家", "organizationType", "「国家」是本款赋予该组织的类别属性，不是另一个组织。", .term article1StateCategoryConcept, [⟨"类别范围", "本款只给该组织作明文归类；国家类别的含义可依法源和时点区分，本款不是其他组织的认定标准。"⟩], [.conclusion, .scopeFacets]⟩]],
+        (model_word ideology : IdeologyId := IdeologyId.socialism as_value _ideology =>
+          ⟨"社会主义", "ideology", "此词项引用同一时变社会主义概念；具体含义按查询时点和法源取得。", .polymorphicTerm ``socialistIdeologyBy, [⟨"概念范围", "指国家性质中的时变社会主义概念，具体含义按时点和法源核对，不指制度集合。"⟩], [.conclusion, .scopeFacets]⟩),
+        (model_word category : OrganizationCategory := article1StateCategoryConcept as_value concept =>
+          ⟨"国家", "organizationType", "「国家」是本款赋予该组织的类别属性，不是另一个组织。", .term concept, [⟨"类别范围", "本款只给该组织作明文归类；国家类别的含义可依法源和时点区分，本款不是其他组织的认定标准。"⟩], [.conclusion, .scopeFacets]⟩)]],
       .word ⟨"。", "punctuation", "句号标记本句结束。", .term ("。" : String), [⟨"句法范围", "只标记本句边界；法律适用范围见整句节点。"⟩], [.scopeFacets]⟩]
       (some ``stateNatureStatement) (scope := [("主体与类别", "声明只归于共享中华人民共和国对象；国家是五项属性中的组织类别，不是另一个组织。"),
         ("领导与基础", "工人阶级的领导与以工农联盟为基础并列，均指向同一国家；两者是人的集合，不据本款认定具体成员。"),
