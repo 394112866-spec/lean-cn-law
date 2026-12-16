@@ -1,0 +1,55 @@
+import CnLaw.Kernel.LegalModel
+
+/-! Generic temporal classification and clause-query combinators. -/
+namespace CnLaw.LegalModel
+open LawSource
+
+/-- 只给某项归类查询提供解释、判据及其法源效力；不装入其他案件事实。 -/
+structure ClassificationEvidence (Instant Key : Type) (Criterion : ConceptReading → Type) where
+  readingsAt : Instant → Key → List ConceptReading
+  classificationsAt : Instant → (key : Key) → (reading : ConceptReading) → List (Criterion reading)
+  sourceValid : SourceText → Instant → Bool
+
+/-- 按实际时点和明确选择验证一个集合，不把未知全集充成空集。 -/
+def ClassificationEvidence.membersAt {Instant Key Member : Type} {Criterion : ConceptReading → Type}
+    (evidence : ClassificationEvidence Instant Key Criterion)
+    (knownMembersAt : Instant → Option (Member → Prop)) (key : Key)
+    (choiceAt : Instant → Option (SelectedReading Criterion))
+    (criterionModel : (reading : ConceptReading) → Criterion reading → LegalModel (Member → Prop))
+    (instant : Instant) (members : Member → Prop) : Prop :=
+  ∃ all : Member → Prop, knownMembersAt instant = some all ∧
+    SelectedReading.holdsFor (choiceAt instant)
+      ((evidence.readingsAt instant key).filter fun reading => evidence.sourceValid reading.source instant)
+      (evidence.classificationsAt instant key)
+      (fun reading criterion => evidence.sourceValid (criterionModel reading criterion).reading.source instant)
+      (fun selected => members = fun member =>
+        all member ∧ (criterionModel selected.reading selected.classification).expected member)
+
+/-- 任意时点上的集合相等；两个集合都须独立有据。 -/
+def sourcedSetEqualityAt {Instant Member : Type} (active : Instant → Prop) (left : Instant → (Member → Prop) → Prop)
+    (right : Instant → Option (Member → Prop)) (instant : Instant) : Prop :=
+  active instant ∧ ∃ l r : Member → Prop, left instant l ∧ right instant = some r ∧ l = r
+
+/-- 给定时间、对象和主体范围的全称禁止。内核不规定具体主体、行为或客体。 -/
+def scopedProhibitionAt {Instant Target Actor Action : Type} (active : Instant → Prop) (targets : Instant → (Target → Prop) → Prop)
+    (eligible : Instant → Actor → Prop) (action : Action)
+    (prohibited : Instant → Actor → Action → Target → Prop) (instant : Instant) : Prop :=
+  active instant ∧ ∃ members : Target → Prop, targets instant members ∧
+    ∀ actor, eligible instant actor → ∀ target, members target → prohibited instant actor action target
+
+/-- An individual prohibition query retains unresolved actor evidence as a typed condition.
+It does not invent a fact or decide whether the alleged conduct occurred. -/
+def scopedCaseAt {Instant Target Actor Action Requirement : Type}
+    (active : Instant → Prop) (targets : Instant → (Target → Prop) → Prop)
+    (ruleAction : Action) (actorCondition : Instant → Actor → ScopeCondition Requirement)
+    (instant : Instant) (actor : Actor) (action : Action) (target : Target) :
+    ConditionalApplicability Requirement :=
+  ⟨active instant ∧ action = ruleAction ∧ (∃ members, targets instant members ∧ members target),
+    actorCondition instant actor⟩
+
+/-- Quantify over the effective instants of the supplied source window. -/
+def holdsDuring {Instant : Type} (window : TemporalValidity.ProvisionWindow)
+    (clock : TemporalValidity.EditionClock Instant) (assertion : Instant → Prop) : Prop :=
+  ∀ instant, window.statusAtInstant clock instant = .inForce → assertion instant
+
+end CnLaw.LegalModel

@@ -707,6 +707,14 @@ example (source : SourceText) :
     readAt [am, am] (fun _ _ => true) 1 2 (1, 9) = .multiple am am [] ∧
     readAt [am] (fun _ _ => false) 1 2 (1, 9) = .missing := ⟨rfl, rfl, rfl, rfl⟩
 
+/-- 可判定相等的值允许去除重复同值证据；不同值不任取。 -/
+def uniqueVerifiedValueAt [DecidableEq Subject] [DecidableEq Key] [DecidableEq Value]
+    (facts : Facts Instant Subject Key Value) (sourceValid : SourceText → Instant → Bool)
+    (subject : Subject) (key : Key) (instant : Instant) : Option Value :=
+  match ((facts.verifiedAt sourceValid subject key instant).map (·.value)).eraseDups with
+  | [value] => some value
+  | _ => none
+
 end Facts
 
 /-- 时变对象共用一份身份，解释和属性是不同查询；日期精度由调用者选择。 -/
