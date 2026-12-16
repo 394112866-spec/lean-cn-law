@@ -3,6 +3,7 @@ import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
 import CnLaw.Semantics.Shared.ActionVocabulary
 import CnLaw.Semantics.Shared.PoliticalConcepts
+import CnLaw.Semantics.Shared.PoliticalOrganizations
 import CnLaw.Semantics.Shared.LegalIdentityRelations
 import CnLaw.Semantics.Shared.StateOrganizations
 import CnLaw.Semantics.Shared.Qualifiers
@@ -19,11 +20,13 @@ namespace CnLaw.Semantics.Constitution.StateInstitutions
 open CnLaw CnLaw.Organization CnLaw.Semantics.OrganizationAuthority
 open CnLaw.Semantics.Constitution.LocalOrgans
 open CnLaw.Semantics.Shared.StateOrganizations (PRC)
+open CnLaw.Semantics.Shared.PoliticalOrganizations (CPC cpcOrgId)
 open CnLaw.Semantics.Shared.Qualifiers (QualifierKind DegreeAdverbKind TemporalQualifier TemporalDegreeAdverb DegreeQualification)
 
 /-! ## 第1条第2款：中国共产党的指称 -/
 
-@[legal_model] def communistPartyId : OrgId := ⟨"cn-cpc"⟩
+@[legal_auxiliary "兼容既有引用；复用中国共产党的共享身份"]
+abbrev communistPartyId := cpcOrgId
 
 /-! ## 序言第10、6段：具名统一战线组织和历史叙述中的人民解放军 -/
 
@@ -974,12 +977,15 @@ def systemUnderminingAction : TemporalAction :=
   ⟨socialistFundamentalReading, .fundamentalSystem prcFundamentalSystemAttribute⟩
 
 @[legal_model] def partyLeadershipStatement : LegalModel Article1Paragraph2Statement :=
-  ⟨partyLeadershipReading, .essentialCharacteristic communistPartyId partyLeadershipAction.id⟩
+  ⟨partyLeadershipReading, .essentialCharacteristic CPC.id partyLeadershipAction.id⟩
 
 @[legal_model] def prcSystemProhibitionRule : SystemProhibitionRule :=
   ⟨PRC.id, systemUnderminingAction.id, prcFundamentalSystemAttribute.admissibleClass⟩
 
 example : workerLeadershipAction.id = partyLeadershipAction.id := rfl
+example : CPC.id = cpcOrgId ∧ CPC.id ≠ PRC.id := ⟨rfl, by decide⟩
+example (instant : Instant) :
+    CPC.categoryStatusAt [] (fun _ _ => true) stateOrgType instant = .undetermined := rfl
 example : prcSystemProhibitionRule.normState = PRC.id := rfl
 example : prcSystemProhibitionRule.action = systemUnderminingAction.id := rfl
 example : (systemUnderminingAction.meaningAt (fun _ => none) 20180311).isEmpty = true := rfl
@@ -1441,7 +1447,7 @@ def essentialFeatureQualification : DegreeQualification :=
 def partyLeadershipFeature : IdeologyFeature :=
   { subject := .socialismWithChineseCharacteristics
     key := (essentialFeatureQualification.degree.id, essentialFeatureQualification.qualifier.id)
-    value := (communistPartyId, partyLeadershipAction.id)
+    value := (CPC.id, partyLeadershipAction.id)
     period := PropertyPeriod.ofDays edition2018.firstDay (edition2018.ending.map Prod.fst)
     basis := .interpreted partyLeadershipReading }
 
@@ -1475,7 +1481,7 @@ def Article1IdeologyObject.leadershipStatusAt (object : Article1IdeologyObject)
   if article1Paragraph2Window.statusAt day == .inForce &&
       object.id == partyLeadershipFeature.subject &&
       (object.featuresAt validity partyLeadershipFeature.key day).any
-        (fun feature => feature.value == (communistPartyId, partyLeadershipAction.id))
+        (fun feature => feature.value == (CPC.id, partyLeadershipAction.id))
   then .established else .undetermined
 
 @[legal_auxiliary "第二句从同一个中国特色社会主义对象查询，不接收另传的属性清单或具体制度"]
@@ -1581,7 +1587,7 @@ private def prohibitionScope (hasRestrictiveContext : Bool) : List ReviewScopeFa
 @[legal_auxiliary "Template for retained edition mappings; not an independent review registration"] def partyLeadershipComponents :
     OrderedSourceMapping partyLeadershipStatement Article1Paragraph2ReviewComponent :=
   { components := [
-    ⟨"中国共产党", "organization", "领导动作的组织主体，复用现有组织身份。", .ordinary (.organization communistPartyId), [⟨"主体", "只指本句实施领导的中国共产党，不从这一指称推出具体职权。"⟩], [.conclusion, .scopeFacets]⟩,
+    ⟨"中国共产党", "organization", "领导动作的主体是同一个共享时变组织；其身份与时点事实分开。", .typed (.organization CPC.id) (.term CPC), [⟨"主体", "只认定这句所指的领导主体，不从条文新增的日期推定组织成立，也不据此推定组织类别或具体职权。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"领导", "action", "党的领导动作，按该句法源核对解释；不推定具体职权。", .typed (.action partyLeadershipAction) (.term partyLeadershipAction), [⟨"动作范围", "指被第二句规定为最本质特征的党的领导，不推定某项具体职权。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"是", "relation", "把中国共产党领导赋为该特征的值；本词项不承载整句的时效命题。", .typed (.predication partyLeadershipStatement.expected) (.term isLeadershipFeature), [⟨"述谓", "把党的领导赋为该特征的值，不表示两个制度集合相等。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"中国特色社会主义", "referent", "与既有主义概念共用身份和解释；特征由同一时变对象按时点查询，不指某日实行的具体制度。", .typed (.ideology .socialismWithChineseCharacteristics) (.termInContext (fun (context : Article1SystemFacts) => context.ideologyObject .socialismWithChineseCharacteristics)), [⟨"概念范围", "指时变中国特色社会主义这个主义概念，不指某时点实行的一项具体制度。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -1775,7 +1781,7 @@ example : (article1ProhibitionHistory.rules.map fun rule =>
     decode := fun text => socialistFundamentalSystemMapping.decode ("社会主义制度" ++ text) }
 
 @[legal_model] def communistPartyIdentity : LegalModel OrgId :=
-  ⟨partyLeadershipStatement.reading, communistPartyId⟩
+  ⟨partyLeadershipStatement.reading, cpcOrgId⟩
 
 @[legal_model, legal_organization] def communistPartyNames : IdentityNames communistPartyIdentity :=
   ⟨["中国共产党"], by decide, by decide, by decide, false, []⟩
@@ -2053,5 +2059,8 @@ example : fundamentalSystemProhibitedConduct .undetermined = .undetermined := rf
 attribute [deprecated "Use Article1ProhibitionInputs.appliesTo with the date and selected interpretation." (since := "2026-12-16")]
   fundamentalSystemProhibitedConduct fundamentalSystemProhibitionBinding
   fundamentalSystemProhibitionApplies scopedSystemProhibitionApplies
+
+attribute [deprecated "Use the shared temporal organization CnLaw.Semantics.Shared.PoliticalOrganizations.CPC; use CPC.id only where an identity key is required." (since := "2026-12-16")]
+  communistPartyId
 
 end CnLaw.Semantics.Constitution.StateInstitutions

@@ -978,6 +978,7 @@ import CnLaw.Semantics.Shared.LookupProvisionGenerated
 import CnLaw.Semantics.Shared.NumericBounds
 import CnLaw.Semantics.Shared.OpenEnumeration
 import CnLaw.Semantics.Shared.PoliticalConcepts
+import CnLaw.Semantics.Shared.PoliticalOrganizations
 import CnLaw.Semantics.Shared.PublicAffairs
 import CnLaw.Semantics.Shared.Qualifiers
 import CnLaw.Semantics.Shared.QuantityCriteria
