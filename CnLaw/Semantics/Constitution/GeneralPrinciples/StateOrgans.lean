@@ -264,6 +264,24 @@ formalized_article article1Formalization
     example : (article1StateNatureAtInstant (⟨Prod.fst⟩ :
         CnLaw.TemporalValidity.EditionClock (Day × Nat)) (19821204, 0)).isSome = true := by decide
 
+    /-- AI: Read one typed property of the named organization at the requested
+    instant. Its value comes from the sentence; its evidence is the text in force. -/
+    @[legal_auxiliary "AI: Temporal organization property projected from the typed sentence"]
+    def article1StateNaturePropertyAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
+        (organization : TemporalOrganization)
+        (field : ClauseField (Article1StateNatureAssertion
+          (TemporalPersonCollection Instant CollectiveConcept)) Value)
+        (instant : Instant) : Option (TemporalProperty Instant OrgId Lean.Name Value CnLaw.LawSource.SourceText) := do
+      let assertion ← article1StateNatureAtInstant clock instant
+      if organization.id != assertion.organization.id then none else
+        let current : CnLaw.LawSource.SourceText → Instant → Bool := fun source t =>
+          sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows)
+            (clock.legalDay t) source
+        let period : PropertyPeriod Instant := ⟨fun t => assertion.validity.statusAtInstant clock t = .inForce⟩
+        let records : Facts Instant OrgId Lean.Name Value := stateNatureReadings.map fun reading =>
+          ⟨assertion.organization.id, field.name, field.select assertion, period, .recorded reading.source⟩
+        (Facts.readAt records current organization.id field.name instant).unique?
+
     @[legal_auxiliary "Norm 从同一声明读取不同类型的五项属性，不重填任何法律值"]
     private def stateNatureNormFields : StructuredFields (Article1StateNatureAssertion (TemporalPersonCollection Day CollectiveConcept)) :=
       ⟨[.on ``Article1StateNatureAssertion.category (·.category),
@@ -293,7 +311,9 @@ formalized_article article1Formalization
     @[legal_auxiliary "整款性质直接读取时点断言，未确定其他组织有这些性质"]
     def hasRecordedStateNatureAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
         (organization : TemporalOrganization) (instant : Instant) : Prop :=
-      organization.id = PRC.id ∧ (article1StateNatureAtInstant clock instant).isSome = true
+      organization.id = PRC.id ∧
+        (article1StateNaturePropertyAt clock organization (clause_field Article1StateNatureAssertion.category)
+          instant).isSome = true
 
     example (clock : CnLaw.TemporalValidity.EditionClock Instant)
         (organization : TemporalOrganization) (different : organization.id ≠ PRC.id) (instant : Instant) :
@@ -1402,5 +1422,8 @@ example : publicManagementPermitted .stateAffairs .undetermined = .undetermined 
 
 attribute [deprecated "Use the shared temporal organization CnLaw.Semantics.Shared.PoliticalOrganizations.CPC; use CPC.id only where an identity key is required." (since := "2026-12-16")]
   communistPartyId
+
+attribute [deprecated "Legacy Norm list. Read the relevant temporal organization property instead." (since := "2026-12-16")]
+  StatePrinciple constitutionalStateNature socialistFundamentalSystem partyLeadershipPrinciple
 
 end CnLaw.Semantics.Constitution.StateInstitutions
