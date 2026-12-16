@@ -1105,8 +1105,51 @@ reviewed_clause partyLeadershipComponents : Article1Paragraph2ReviewComponent of
     ⟨"特征", "property", "中国特色社会主义的时变属性；限定为最本质，属性值为中国共产党领导。", .typed (.ideologyFeature partyLeadershipFeature) (.polymorphicTerm ``partyLeadershipFeatureFor), [⟨"属性范围", "只指中国特色社会主义在相应时点的最本质特征，不将党的领导等同于该主义。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"。", "punctuation", "在真实时点查询领导特征；第二句的法源仅提供日精度的效力。", .typed .sentenceEnd (.polymorphicTerm ``leadershipSentenceAt), leadershipSentenceScope, [.conclusion, .scopeFacets]⟩] }
 
-@[legal_auxiliary "Template for retained edition mappings; not an independent review registration"] def fundamentalSystemProhibitionComponents :
-    OrderedSourceMapping fundamentalSystemProhibition Article1Paragraph2ReviewComponent :=
+/-- 竞争读法复用同一公式，但每张候选卡只在所引版别的效力窗口内判断。 -/
+@[legal_auxiliary "重绑候选的引文和版别窗口；复用原判断，不建立新读法"]
+private def candidateInEdition (dayOf : C → Day) (source : CnLaw.LawSource.SourceText)
+    (model : LegalModel (Candidate C)) : ConceptReading × Candidate C :=
+  let edition := source.provision.edition
+  let candidate := model.expected
+  ⟨{ model.reading with source := source },
+    { candidate with
+      id := if source = model.reading.source then candidate.id else candidate.id ++ "@" ++ edition
+      provisionId := candidate.provisionId.replace model.reading.source.provision.edition edition
+      methods := model.reading.methods
+      applies := fun c => sourceInForce constitutionEffectFor (dayOf c) source = true ∧ candidate.applies c
+      holds := fun c => sourceInForce constitutionEffectFor (dayOf c) source = true ∧ candidate.holds c }⟩
+
+/-- 主句沿用时，竞争解释另核其必要语境；上下文未登记则只保留一般读法。 -/
+@[legal_auxiliary "复用定序词项并依同版法源过滤竞争解释"]
+private def prohibitionComponentsFor (components : List (SourceComponent Article1Paragraph2ReviewComponent))
+    (source : CnLaw.LawSource.SourceText) : List (SourceComponent Article1Paragraph2ReviewComponent) :=
+  let contextual := protectionReadingContext.admittedIn source
+    (article1LeadershipHistory.rules.map (·.reading.source))
+  components.map fun c =>
+    match c.value with
+    | .alternatives value first second binding =>
+      let left := candidateInEdition SystemProhibitionCase.day source first
+      let right := candidateInEdition SystemProhibitionCase.day source second
+      { c with value := .alternatives value ⟨left.1, left.2⟩ ⟨right.1, right.2⟩ binding }
+    | .targetAlternatives value first second binding =>
+      if contextual then
+        let left := candidateInEdition Article1ProtectionTargetCase.day source first
+        let right := candidateInEdition Article1ProtectionTargetCase.day source second
+        { c with value := .targetAlternatives value ⟨left.1, left.2⟩ ⟨right.1, right.2⟩ binding }
+      else
+        { c with
+          explanation := "与款首共用同一时点所选解释下的社会主义制度集合；本版不登记依赖以后法源的限缩读法。"
+          scopeFacets := [⟨"客体范围", "只使用与款首共用的社会主义制度集合；本版不登记需由后版第二句支持的限缩读法。"⟩]
+          value := .typed value (.polymorphicTerm ``socialistSystemSetAt) }
+    | .typed (.prohibitiveForce _) _ | .typed .sentenceEnd _ =>
+      if contextual then c
+      else { c with scopeFacets := prohibitionScope false }
+    | _ => c
+
+reviewed_clause fundamentalSystemProhibitionComponents : Article1Paragraph2ReviewComponent of fundamentalSystemProhibition
+  at .retained stateStatusArticle.editions in constitutionFamily as article1ProhibitionHistory
+  aliases_by_edition [(.enacted1982, "article1ProhibitionHistory1982"), (.amended1988, "article1ProhibitionHistory1988"), (.amended1993, "article1ProhibitionHistory1993"), (.amended1999, "article1ProhibitionHistory1999"), (.amended2004, "article1ProhibitionHistory2004"), (.amended2018, "article1ProhibitionHistory2018")]
+  with_review_adapter prohibitionComponentsFor :=
   { components := [
     ⟨"禁止", "modality", "这条禁令属于中华人民共和国宪法；针对后述行为，不把中华人民共和国当作破坏行为的主体。", .typed (.prohibitiveForce prcSystemProhibitionRule) (.term prcSystemProhibitionRule), (prohibitionScope true), [.conclusion, .scopeFacets]⟩,
     ⟨"任何", "quantifier", "Lean 以 ∀ 量化满足所选条件的每个具体组织或个人；该禁止属于中华人民共和国宪法，不预先选定制度的指称范围。",
@@ -1124,55 +1167,6 @@ reviewed_clause partyLeadershipComponents : Article1Paragraph2ReviewComponent of
     ⟨"制度", "system", "一般读法与首句共用同一时点所选解释下的社会主义制度集合；另可限于当时的中国特色社会主义制度。", .targetAlternatives (.classifiedSystemFamily socialistSystemClass) generalSocialistSystemScope datedChineseCharacteristicSystemScope
       (.alternativePolymorphicTerm ``Article1ProtectionTarget.setsAtInstant), [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"。", "punctuation", "该时点的全称禁令；主体和制度事实不因同属一天而合并。", .typed .sentenceEnd (.polymorphicTerm ``prohibitionSentenceAt), (prohibitionScope true), [.conclusion, .scopeFacets]⟩] }
-
-@[legal_auxiliary "汇总中句历史法源供核对必要语境"]
-private def protectionContextSources : List CnLaw.LawSource.SourceText :=
-  article1LeadershipHistory.rules.map (·.reading.source)
-
-/-- 竞争读法复用同一公式，但每张候选卡只在所引版别的效力窗口内判断。 -/
-@[legal_auxiliary "重绑候选的引文和版别窗口；复用原判断，不建立新读法"]
-private def candidateInEdition (dayOf : C → Day) (source : CnLaw.LawSource.SourceText)
-    (model : LegalModel (Candidate C)) : ConceptReading × Candidate C :=
-  let edition := source.provision.edition
-  let candidate := model.expected
-  ⟨{ model.reading with source := source },
-    { candidate with
-      id := if source = model.reading.source then candidate.id else candidate.id ++ "@" ++ edition
-      provisionId := candidate.provisionId.replace model.reading.source.provision.edition edition
-      methods := model.reading.methods
-      applies := fun c => sourceInForce constitutionEffectFor (dayOf c) source = true ∧ candidate.applies c
-      holds := fun c => sourceInForce constitutionEffectFor (dayOf c) source = true ∧ candidate.holds c }⟩
-
-/-- 主句沿用时，竞争解释另核其必要语境；上下文未登记则只保留一般读法。 -/
-@[legal_auxiliary "复用定序词项并依同版法源过滤竞争解释"]
-private def prohibitionComponentsFor (source : CnLaw.LawSource.SourceText) :
-    List (SourceComponent Article1Paragraph2ReviewComponent) :=
-  fundamentalSystemProhibitionComponents.components.map fun c =>
-    match c.value with
-    | .alternatives value first second binding =>
-      let left := candidateInEdition SystemProhibitionCase.day source first
-      let right := candidateInEdition SystemProhibitionCase.day source second
-      { c with value := .alternatives value ⟨left.1, left.2⟩ ⟨right.1, right.2⟩ binding }
-    | .targetAlternatives value first second binding =>
-      if protectionReadingContext.admittedIn source protectionContextSources then
-        let left := candidateInEdition Article1ProtectionTargetCase.day source first
-        let right := candidateInEdition Article1ProtectionTargetCase.day source second
-        { c with value := .targetAlternatives value ⟨left.1, left.2⟩ ⟨right.1, right.2⟩ binding }
-      else
-        { c with
-          explanation := "与款首共用同一时点所选解释下的社会主义制度集合；本版不登记依赖以后法源的限缩读法。"
-          scopeFacets := [⟨"客体范围", "只使用与款首共用的社会主义制度集合；本版不登记需由后版第二句支持的限缩读法。"⟩]
-          value := .typed value (.polymorphicTerm ``socialistSystemSetAt) }
-    | .typed (.prohibitiveForce _) _ | .typed .sentenceEnd _ =>
-      if protectionReadingContext.admittedIn source protectionContextSources then c
-      else { c with scopeFacets := prohibitionScope false }
-    | _ => c
-
-@[legal_auxiliary "对已编译的候选组计数以测试版本边界"]
-private def prohibitionAlternativesCount (source : CnLaw.LawSource.SourceText) : Nat :=
-  (prohibitionComponentsFor source).countP fun c => match c.value with
-    | .alternatives .. | .targetAlternatives .. => true
-    | _ => false
 
 example (source : CnLaw.LawSource.SourceText) (c : Article1ProtectionTargetCase)
     (valid : sourceInForce constitutionEffectFor c.day source = true) :
@@ -1192,33 +1186,18 @@ example (c : Article1ProtectionTargetCase) :
   · exact fun h => (by decide : sourceInForce constitutionEffectFor 20180310
       fundamentalSystemProhibition.reading.source ≠ true) h.1
 
-@[legal_versioned_model] def article1ProhibitionHistory :=
-  LegalModel.Versioned.fromEditions constitutionFamily id [
-    .fromModel stateStatusArticle.editions fundamentalSystemProhibition
-  ] (namedProjections := [(.enacted1982, "article1ProhibitionHistory1982"), (.amended1988, "article1ProhibitionHistory1988"), (.amended1993, "article1ProhibitionHistory1993"), (.amended1999, "article1ProhibitionHistory1999"), (.amended2004, "article1ProhibitionHistory2004"), (.amended2018, "article1ProhibitionHistory2018")])
-
-@[legal_model] def article1ProhibitionHistory1982Components :
-    OrderedSourceMapping article1ProhibitionHistory1982 Article1Paragraph2ReviewComponent := ⟨prohibitionComponentsFor article1ProhibitionHistory1982.reading.source, by decide, by decide⟩
-@[legal_model] def article1ProhibitionHistory1988Components :
-    OrderedSourceMapping article1ProhibitionHistory1988 Article1Paragraph2ReviewComponent := ⟨prohibitionComponentsFor article1ProhibitionHistory1988.reading.source, by decide, by decide⟩
-@[legal_model] def article1ProhibitionHistory1993Components :
-    OrderedSourceMapping article1ProhibitionHistory1993 Article1Paragraph2ReviewComponent := ⟨prohibitionComponentsFor article1ProhibitionHistory1993.reading.source, by decide, by decide⟩
-@[legal_model] def article1ProhibitionHistory1999Components :
-    OrderedSourceMapping article1ProhibitionHistory1999 Article1Paragraph2ReviewComponent := ⟨prohibitionComponentsFor article1ProhibitionHistory1999.reading.source, by decide, by decide⟩
-@[legal_model] def article1ProhibitionHistory2004Components :
-    OrderedSourceMapping article1ProhibitionHistory2004 Article1Paragraph2ReviewComponent := ⟨prohibitionComponentsFor article1ProhibitionHistory2004.reading.source, by decide, by decide⟩
-@[legal_model] def article1ProhibitionHistory2018Components :
-    OrderedSourceMapping article1ProhibitionHistory2018 Article1Paragraph2ReviewComponent := ⟨prohibitionComponentsFor article1ProhibitionHistory2018.reading.source, by decide, by decide⟩
-
 example :
     (constitutionalStateNatureComponents.components.all fun c => !c.scopeFacets.isEmpty) &&
     (fundamentalSystemComponents.components.all fun c => !c.scopeFacets.isEmpty) &&
     (partyLeadershipComponents.components.all fun c => !c.scopeFacets.isEmpty) &&
     (article1ProhibitionHistory.rules.all fun rule =>
-      (prohibitionComponentsFor rule.reading.source).all fun c => !c.scopeFacets.isEmpty) := by decide
+      (prohibitionComponentsFor fundamentalSystemProhibitionComponents.components rule.reading.source).all fun c => !c.scopeFacets.isEmpty) := by decide
 
 example : (article1ProhibitionHistory.rules.map fun rule =>
-    prohibitionAlternativesCount rule.reading.source) = [2, 2, 2, 2, 2, 3] := by decide
+    (prohibitionComponentsFor fundamentalSystemProhibitionComponents.components rule.reading.source).countP
+      (fun component => match component.value with
+        | .alternatives .. | .targetAlternatives .. => true
+        | _ => false)) = [2, 2, 2, 2, 2, 3] := by decide
 
 @[legal_model] def socialistFundamentalSystem : LegalModel (List StatePrinciple) :=
   ⟨fundamentalSystemStatement.reading,
