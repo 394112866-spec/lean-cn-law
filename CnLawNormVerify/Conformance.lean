@@ -181,6 +181,40 @@ private def temporalOrganizationOwners (env : Environment) : MetaM (Std.HashSet 
       result := result.insert owner
   return result
 
+/-- AI: Resolve a directly typed organization word of a compiled ordered mapping.
+Follow the actual constructor field to its unique canonical definition; a cited
+organization somewhere in the type or an equal raw string does not prove identity. -/
+private unsafe def syntaxOrganizationWord? (component : Expr) :
+    MetaM (Option (Name × Name × CnLaw.Organization.OrgRef × String)) := do
+  let binding ← Meta.whnf (← Meta.mkAppM ``SourceComponent.value #[component])
+  if !(binding.isAppOf ``ReviewTypeBinding.term || binding.isAppOf ``ReviewTypeBinding.reducedTerm) then
+    return none
+  let some value := binding.getAppArgs.back? | return none
+  let term ← Meta.whnf value
+  let (kind, id) ←
+    if term.isAppOf ``CnLaw.Organization.TemporalOrganization.mk then
+      let some id := term.getAppArgs.back? | return none
+      pure (``CnLaw.Organization.OrgId, id)
+    else if term.isAppOf ``TemporalConcept.mk && (term.getAppArgs[0]?.any (·.isConstOf ``CnLaw.Organization.OrgType)) then
+      let some id := term.getAppArgs[1]? | return none
+      pure (``CnLaw.Organization.OrgType, id)
+    else return none
+  let env ← getEnv
+  let mut origins : List Name := []
+  for n in id.getUsedConstants do
+    if let some info := env.find? n then
+      let ty ← Meta.whnf info.type
+      if ty.isConstOf kind || (ty.isAppOf ``LegalModel && (← Meta.whnf ty.getAppArgs[0]!).isConstOf kind) then
+        origins := origins ++ (← organizationOrigins kind n)
+  let [owner] := origins.eraseDups | return none
+  let word ← Meta.evalExpr String (mkConst ``String) (← Meta.mkAppM ``SourceComponent.text #[component])
+  if word.isEmpty then return none
+  let ref : CnLaw.Organization.OrgRef ←
+    if kind == ``CnLaw.Organization.OrgId then
+      pure (.organization (← Meta.evalExpr CnLaw.Organization.OrgId (mkConst kind) id))
+    else pure (.organizationType (← Meta.evalExpr CnLaw.Organization.OrgType (mkConst kind) id))
+  return some (kind, owner, ref, word)
+
 /-- A term has a temporal representation only if the object is stored as a value
 in its binding. An object used solely to project its ID is a reference. -/
 private partial def hasTemporalOrganizationValue (value : Expr) : MetaM Bool := do
@@ -789,6 +823,52 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
       if modules.contains m then
         newOrganizationIssues := newOrganizationIssues.insert m ((newOrganizationIssues.getD m #[]).push
           s!"{decl}: organization mapping requires one source-bound identity and nonconflicting canonical name evidence")
+  -- AI: Typed words of a versioned ordered mapping already have a proof that
+  -- their text reconstructs the exact bound clause. Register their canonical
+  -- identity here, not as a second Norm model or an unrelated raw key.
+  for (decl, info) in env.constants do
+    let m := moduleOf env decl
+    unless ordinary m do continue
+    unless (versionedComponentsTag.getParam? env decl).isSome do continue
+    let ty ← Meta.whnf info.type
+    unless ty.isAppOf ``OrderedSourceMapping &&
+        (← Meta.whnf ty.getAppArgs.back!).isConstOf ``ReviewTypeBinding do continue
+    let some model := ty.getAppArgs[1]? | continue
+    let reading ← Meta.mkAppM ``LegalModel.reading #[model]
+    let evidence ← Meta.mkAppM ``CnLaw.Interpretation.Reading.source #[reading]
+    let source ← Meta.evalExpr SourceText (mkConst ``SourceText) evidence
+    unless validAnchor source.provision source.quotation && knownEdition source.provision do continue
+    if NormSemanticsPilot.quotationCoverage source
+      (NormSemanticsPilot.verifiedCompleteSource? source structures completeSources) == .mismatch then continue
+    let components ← listValues (← Meta.mkAppM ``OrderedSourceMapping.components #[mkConst decl])
+    for component in components do
+      let some (kind, owner, ref, word) ← syntaxOrganizationWord? component | continue
+      let key := match ref with
+        | .organization id => id.key
+        | .organizationType category => category.key
+        | .unidentified => ""
+      if key.isEmpty then continue
+      if let some (previous, mapping) := organizationKeys.get? (kind, key) then
+        if previous != owner then
+          let message := s!"{decl}: duplicate organization key {key} with {mapping}; reuse {previous}"
+          for affected in [m, moduleOf env mapping].eraseDups do
+            if modules.contains affected then
+              newOrganizationIssues := newOrganizationIssues.insert affected
+                ((newOrganizationIssues.getD affected #[]).push message)
+          continue
+      let names := organizationNames.getD word #[]
+      if let .organization current := ref then
+        for (prior, mapping) in names do
+          if let .organization other := prior then
+            if other != current && !distinctions.contains (other,current) && !distinctions.contains (current,other) then
+              let message := s!"{decl}: registered organization name {word} already identifies {mapping}; reuse the definition or bind distinct identity evidence"
+              for affected in [m, moduleOf env mapping].eraseDups do
+                if modules.contains affected then
+                  newOrganizationIssues := newOrganizationIssues.insert affected
+                    ((newOrganizationIssues.getD affected #[]).push message)
+      organizationKeys := organizationKeys.insert (kind, key) (owner, decl)
+      organizationDefinitions := organizationDefinitions.insert owner
+      organizationNames := organizationNames.insert word (names.push (ref, decl))
   -- During migration only the owned, concrete OrgId representation is deprecated.
   -- References to an organization key, and OrgType categories, are not deprecated.
   for (n, info) in env.constants do
