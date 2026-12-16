@@ -595,8 +595,12 @@ example : decodeStateNatureStatement
   admissibleClass : IdeologicalSystemClass
   deriving DecidableEq
 
-@[legal_model] def prcFundamentalSystemAttribute : StateSystemAttribute :=
-  ⟨prcOrgId, .fundamental, socialistSystemClass⟩
+@[legal_model] def fundamentalSystemStatement : LegalModel StateSystemAttribute :=
+  ⟨{
+    aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
+    source := constitutionFamily.source .amended2018 1 "2" "社会主义制度是中华人民共和国的根本制度。"
+    methods := [.literal],conclusion := "社会主义制度为国家根本制度。"
+    scopeNote := "制度性质为宪法规范表述，不定义任何具体组织或制裁。" }, ⟨PRC.id, .fundamental, socialistSystemClass⟩⟩
 
 @[legal_auxiliary "仅对效力范围内的日期量化"]
 def article1OnEffectiveDays (assertion : Day → Prop) : Prop :=
@@ -606,8 +610,8 @@ def article1OnEffectiveDays (assertion : Day → Prop) : Prop :=
 def Article1SystemFacts.fundamentalSetOn (facts : Article1SystemFacts) (day : Day) :
     Option PoliticalSystemSet :=
   let object : TemporalObject Day OrgId SystemRole PoliticalSystemSet CnLaw.LawSource.SourceText :=
-    ⟨prcFundamentalSystemAttribute.state, [], facts.fundamentalSystemSets⟩
-  match object.sourceVerifiedAttributesAt facts.validity prcFundamentalSystemAttribute.role day with
+    ⟨fundamentalSystemStatement.expected.state, [], facts.fundamentalSystemSets⟩
+  match object.sourceVerifiedAttributesAt facts.validity fundamentalSystemStatement.expected.role day with
   | [entry] => some entry.value
   | _ => none
 
@@ -652,7 +656,7 @@ example (facts : Article1SystemFacts) (day : Day) (chosen : FundamentalSystemRea
 @[legal_auxiliary "既有首句查询接口直接读取结构体字段，不再另定一个制度类"]
 def FundamentalSystemStatementInputs.socialistSystemSetAt (inputs : FundamentalSystemStatementInputs)
     (day : Day) (members : PoliticalSystemSet) : Prop :=
-  inputs.facts.selectedSystemsAt prcFundamentalSystemAttribute.admissibleClass.requiredProperty
+  inputs.facts.selectedSystemsAt fundamentalSystemStatement.expected.admissibleClass.requiredProperty
     inputs.choiceAt day members
 
 @[legal_auxiliary "以共用的当日社会主义制度集合，与根本制度集合比较"]
@@ -802,7 +806,7 @@ def FundamentalSystemStatementInputs.selectsDatedChineseSystemAt
   protectionReadingContext.activeOn day = true ∧
   ∃ (system : PoliticalSystemId) (socialist chinese : PoliticalSystemSet),
     inputs.facts.systemForRoleAt .inUse day = some system ∧
-    inputs.facts.selectedSystemsAt prcFundamentalSystemAttribute.admissibleClass.requiredProperty
+    inputs.facts.selectedSystemsAt fundamentalSystemStatement.expected.admissibleClass.requiredProperty
       inputs.choiceAt day socialist ∧
     inputs.facts.selectedSystemsAt .socialismWithChineseCharacteristics inputs.chineseChoiceAt day chinese ∧
     socialist system ∧ chinese system ∧ members = (fun candidate => candidate = system)
@@ -834,9 +838,17 @@ def Article1ProtectionTarget.selectsSystemsAt (reading : Article1ProtectionTarge
     (inputs : FundamentalSystemStatementInputs) (day : Day) (members : PoliticalSystemSet) : Prop :=
   match reading with
   | .socialistClass =>
-      inputs.facts.selectedSystemsAt prcFundamentalSystemAttribute.admissibleClass.requiredProperty
+      inputs.facts.selectedSystemsAt fundamentalSystemStatement.expected.admissibleClass.requiredProperty
         inputs.choiceAt day members
   | .chineseSystemAtDate => inputs.selectsDatedChineseSystemAt day members
+
+example (inputs : FundamentalSystemStatementInputs) (day : Day) (members : PoliticalSystemSet)
+    (selected : inputs.socialistSystemSetAt day members)
+    (missing : inputs.facts.fundamentalSetOn day = none) :
+    Article1ProtectionTarget.socialistClass.selectsSystemsAt inputs day members ∧
+      ¬ fundamentalSystemAt inputs day := by
+  refine ⟨selected, ?_⟩
+  simp [fundamentalSystemAt, missing]
 
 @[legal_auxiliary "明确有可用的成员集合并且对象属于它"]
 def Article1ProtectionTarget.includes (reading : Article1ProtectionTarget)
@@ -941,13 +953,6 @@ abbrev IdeologyFeature :=
   | prohibitiveForce (rule : SystemProhibitionRule)
   | sentenceEnd
 
-@[legal_model] def fundamentalSystemStatement : LegalModel Article1Paragraph2Statement :=
-  ⟨{
-    aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
-    source := constitutionFamily.source .amended2018 1 "2" "社会主义制度是中华人民共和国的根本制度。"
-    methods := [.literal],conclusion := "社会主义制度为国家根本制度。"
-    scopeNote := "制度性质为宪法规范表述，不定义任何具体组织或制裁。" }, .fundamentalSystem prcFundamentalSystemAttribute⟩
-
 private def systemProhibitionReading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText :=
   {
     aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
@@ -961,7 +966,7 @@ def systemUnderminingAction : TemporalAction :=
   ⟨.undermine, readingsOfRetainedArticle1 "2" systemProhibitionReading⟩
 
 @[legal_model] def prcSystemProhibitionRule : SystemProhibitionRule :=
-  ⟨PRC.id, systemUnderminingAction.id, prcFundamentalSystemAttribute.admissibleClass⟩
+  ⟨PRC.id, systemUnderminingAction.id, fundamentalSystemStatement.expected.admissibleClass⟩
 
 example : CPC.id = cpcOrgId ∧ CPC.id ≠ PRC.id := ⟨rfl, by decide⟩
 example (instant : Instant) :
@@ -978,7 +983,8 @@ example (instant : Instant) :
      methods := [.literal]
      conclusion := "本款同时陈述制度地位、领导特征和保护该制度的禁止规范。"
      scopeNote := "三句的法源和模型共同登记；本款不据此认定具体行为或制裁。" },
-    [fundamentalSystemStatement.expected, partyLeadershipStatement.expected, fundamentalSystemProhibition.expected]⟩
+    [.fundamentalSystem fundamentalSystemStatement.expected, partyLeadershipStatement.expected,
+      fundamentalSystemProhibition.expected]⟩
 
 example : constitutionalArticle1Paragraph2.quotation =
     fundamentalSystemStatement.quotation ++ partyLeadershipStatement.quotation ++
@@ -1002,7 +1008,7 @@ open CnLaw.Interpretation (Candidate)
 @[legal_model] private def isSystemProtectionCase (c : SystemProhibitionCase) : Prop :=
   article1RetainedWindow.statusAt c.day = .inForce ∧
     c.conduct.state = prcSystemProhibitionRule.normState ∧ c.conduct.action = systemUnderminingAction.id ∧
-    c.conduct.target = prcFundamentalSystemAttribute.admissibleClass
+    c.conduct.target = fundamentalSystemStatement.expected.admissibleClass
 
 @[legal_model] private def personDomain (restricted : Bool) (c : SystemProhibitionCase) : Prop :=
   match c.conduct.actor with
@@ -1441,7 +1447,8 @@ def Article1InstantInputs.fundamentalSetAt (inputs : Article1InstantInputs Insta
     (instant : Instant) : Option PoliticalSystemSet :=
   let object := PRC.withEvidence [] inputs.fundamentalSystemSets
   match object.sourceVerifiedAttributesAtUsing
-      (fun source t => sourceInForce inputs.validity (inputs.clock.legalDay t) source) .fundamental instant with
+      (fun source t => sourceInForce inputs.validity (inputs.clock.legalDay t) source)
+      fundamentalSystemStatement.expected.role instant with
   | [entry] => some entry.value
   | _ => none
 
@@ -1509,7 +1516,7 @@ private def prohibitionScope (hasRestrictiveContext : Bool) : List ReviewScopeFa
     ⟨"社会主义", "setCriterion", "词项表示时变概念对象；按实际时点另查既有通用解释，不把查询结果当作词项的类型。", .typed (.ideology .socialism) (.polymorphicTerm ``Article1InstantInputs.socialistIdeologyAt), [⟨"概念范围", "指首句用于制度归类的时变社会主义概念，不是制度集合本身。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"制度", "system", "按所选解释绑定的制度归类判据取得左侧集合；右侧也是制度集合。", .typed (.classifiedSystemFamily socialistSystemClass) (.polymorphicTerm ``Article1InstantInputs.socialistSystemSetAt), [⟨"集合范围", "指所选解释下的社会主义制度集合，不是某一时点的一项制度。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"是", "relation", "在该句的沿用效力范围内按时点比较：按该时点所选解释得到的社会主义制度集合，与根本制度集合相等。",
-      .typed (.systemAttribution prcFundamentalSystemAttribute article1RetainedWindow fundamentalSystemMembership)
+      .typed (.systemAttribution fundamentalSystemStatement.expected article1RetainedWindow fundamentalSystemMembership)
         (.termWithExamples systemSetsEqual [
           ⟨"若所选解释只指当天有据识别的中国特色社会主义制度 S，左侧是单元素集合 {S}，右侧根本制度集合也就是 {S}。",
             _, fundamentalSetIsDatedChineseSingleton⟩,
@@ -1517,10 +1524,10 @@ private def prohibitionScope (hasRestrictiveContext : Bool) : List ReviewScopeFa
             _, historicalChineseSystemIsFundamental⟩]), [⟨"述谓", "按时点和所选解释比较两个制度集合是否相等，不判断单个制度与集合是否相等。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"中华人民共和国", "organization", "与第1款引用同一个共享国家对象。", .typed (.stateOrganization PRC) (.term PRC), [⟨"主体", "只指拥有根本制度属性的共享中华人民共和国对象。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"的", "modification", "将根本制度属性归于中华人民共和国。", .typed
-      (.possessive ⟨PRC.id, prcFundamentalSystemAttribute⟩)
-      (.term (⟨PRC.id, prcFundamentalSystemAttribute⟩ : PropertyAttribution OrgId StateSystemAttribute)), [⟨"归属", "只把根本制度属性归给中华人民共和国，不在此处确定属性值。"⟩], [.conclusion, .scopeFacets]⟩,
-    ⟨"根本", "qualifier", "限定中华人民共和国的制度属性为根本地位；按时点读取首句解释。", .typed (.fundamentalRole prcFundamentalSystemAttribute.role) (.term fundamentalQualifier), [⟨"限定范围", "只限定中华人民共和国的制度属性具有根本地位，不给一般社会主义制度划分类别。"⟩], [.conclusion, .scopeFacets]⟩,
-    ⟨"制度", "systemAttribute", "根本制度是中华人民共和国的制度属性；其值是该时点的制度集合，不是单一制度。", .typed (.systemAttribute prcFundamentalSystemAttribute) (.polymorphicTerm ``Article1InstantInputs.fundamentalSetAt), [⟨"属性值", "指中华人民共和国在相应时点的根本制度集合，不预设只有一个成员。"⟩], [.conclusion, .scopeFacets]⟩,
+      (.possessive ⟨PRC.id, fundamentalSystemStatement.expected⟩)
+      (.term (⟨PRC.id, fundamentalSystemStatement.expected⟩ : PropertyAttribution OrgId StateSystemAttribute)), [⟨"归属", "只把根本制度属性归给中华人民共和国，不在此处确定属性值。"⟩], [.conclusion, .scopeFacets]⟩,
+    ⟨"根本", "qualifier", "限定中华人民共和国的制度属性为根本地位；按时点读取首句解释。", .typed (.fundamentalRole fundamentalSystemStatement.expected.role) (.term fundamentalQualifier), [⟨"限定范围", "只限定中华人民共和国的制度属性具有根本地位，不给一般社会主义制度划分类别。"⟩], [.conclusion, .scopeFacets]⟩,
+    ⟨"制度", "systemAttribute", "根本制度是中华人民共和国的制度属性；其值是该时点的制度集合，不是单一制度。", .typed (.systemAttribute fundamentalSystemStatement.expected) (.polymorphicTerm ``Article1InstantInputs.fundamentalSetAt), [⟨"属性值", "指中华人民共和国在相应时点的根本制度集合，不预设只有一个成员。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"。", "punctuation", "在真实时点比较制度集合；版本效力仍由法律日历和 Editions 判定。", .typed .sentenceEnd (.polymorphicTerm ``Article1InstantInputs.fundamentalAt), fundamentalSentenceScope, [.conclusion, .scopeFacets]⟩] }
 
 @[legal_auxiliary "Template for retained edition mappings; not an independent review registration"] def partyLeadershipComponents :
@@ -1698,9 +1705,7 @@ example : (article1ProhibitionHistory.rules.map fun rule =>
 
 @[legal_model] def socialistFundamentalSystem : LegalModel (List StatePrinciple) :=
   ⟨fundamentalSystemStatement.reading,
-    match fundamentalSystemStatement.expected with
-    | .fundamentalSystem .. => [.socialistFundamentalSystem]
-    | _ => []⟩
+    [.socialistFundamentalSystem]⟩
 
 @[legal_model] def socialistFundamentalSystemMapping : EnumerationMapping socialistFundamentalSystem :=
   { entries := [(String.join (fundamentalSystemComponents.components.dropLast.map SourceComponent.text),
