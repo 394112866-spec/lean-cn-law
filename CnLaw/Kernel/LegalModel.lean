@@ -349,6 +349,12 @@ def Versioned.EditionCase.inputs [DecidableEq β] {family : CnLaw.Edition.Family
     let source := SourceText.fromFamily family e.val c.article c.paragraph c.quotation registered
     ({ c.describe source with source := source }, c.parameters)
 
+/-- Project only the readings from a retained case. Address, quotation and all interpretation
+fields come from the same authored model, as they do for the rule projection. -/
+def Versioned.EditionCase.readings [DecidableEq β] {family : CnLaw.Edition.Family β}
+    (c : Versioned.EditionCase family δ) : List (Interpretation.Reading SourceText) :=
+  c.inputs.map Prod.fst
+
 /-- 只声明一次家族；各版案例在同一模型内直接引用版别。 -/
 def Versioned.fromEditions [DecidableEq β] (family : CnLaw.Edition.Family β)
     (evaluate : δ → α) (cases : List (Versioned.EditionCase family δ))

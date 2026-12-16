@@ -250,6 +250,24 @@ def validInterval (w : ProvisionWindow) : Bool :=
   | some (stop, _) => decide (w.begins < stop)
   | none => true
 
+/-- Join windows only across an explicitly recorded, gap-free replacement chain.
+Reenactment after repeal, missing ends, overlaps and gaps do not certify retention. -/
+def contiguous? (windows : List ProvisionWindow) : Option ProvisionWindow := do
+  let first :: rest := windows | none
+  if !first.validInterval then none
+  else rest.foldlM (fun accumulated next =>
+    if next.validInterval && accumulated.ending == some (next.begins, .superseded) then
+      some { accumulated with ending := next.ending }
+    else none) first
+
+example :
+    let first : ProvisionWindow := ⟨.corpus "synthetic", 10, some (20, .superseded)⟩
+    let next : ProvisionWindow := ⟨.corpus "synthetic-next", 20, none⟩
+    contiguous? [first, next] = some { first with ending := none } ∧
+    contiguous? [first, { next with begins := 21 }] = none ∧
+    contiguous? [{ first with ending := some (20, .repealed) }, next] = none :=
+  ⟨rfl, rfl, rfl⟩
+
 theorem statusAt_before_begins (w : ProvisionWindow) (d : Day) (h : d < w.begins) :
     w.statusAt d = .notYetInForce := by
   simp [statusAt, h]

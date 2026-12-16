@@ -121,14 +121,13 @@ abbrev prcOrgId := CnLaw.Semantics.Shared.StateOrganizations.prcOrgId
 
 open CnLaw.TemporalValidity (Day ProvisionWindow)
 
-/-- 第1款、第二款首末句在1982宪法历次修正中沿用，边界取自统一版本数据。 -/
-@[legal_auxiliary "第1条保留条文自原版施行日起连续沿用；不包括2018新增的中句"]
-def article1RetainedWindow : ProvisionWindow :=
-  ⟨enacted1982Window.scope, enacted1982Window.begins, edition2018.ending⟩
-
 @[legal_auxiliary "列出有逐字沿用证据的统一宪法版别，供各处共同引用"]
 private def article1RetainedEditions : List Edition :=
   [.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018]
+
+@[legal_auxiliary "第一款及第二款首末句的连续效力由已核对的沿用版别导出"]
+def article1RetainedWindow : ProvisionWindow :=
+  constitutionFamily.retainedWindow constitutionEditionWindows article1RetainedEditions
 
 /-- 条号身份连续，不等于整条措辞从未修正。给条文状态栏使用，不能覆盖分句的施行日。 -/
 @[legal_auxiliary "1982宪法第一条在历次修正中沿用该条号；2018新句另有独立窗口"]
@@ -138,12 +137,6 @@ def article1ContinuingProvision :
     let address := (constitutionFamily.source edition 1 "" "" (by cases edition <;> decide)).provision
     (address, { article1RetainedWindow with
       scope := .provision "constitution-history/edition-1982.txt" 1 [] })
-
-@[legal_auxiliary "以共同版本表生成同文的法源定位，不另写生效日期"]
-private def readingsOfRetainedArticle1 (paragraph : String) (reading : ConceptReading) :
-    List ConceptReading :=
-  article1RetainedEditions.map fun edition =>
-    { reading with source := constitutionFamily.source edition 1 paragraph reading.source.quotation (by cases edition <;> decide) }
 
 @[legal_auxiliary "2018年版第二款完整文本的效力；新增中句不溯及旧版"]
 def article1Paragraph2Window : ProvisionWindow := edition2018.validityWindow
@@ -248,7 +241,8 @@ private def constitutionEffectFor (provision : CnLaw.LawSource.Provision) : Opti
   editionWindowFor? constitutionFamily constitutionEditionWindows provision
 
 @[legal_auxiliary "第一款的同文法源定位，供同款各词项复用"]
-private def stateNatureReadings := readingsOfRetainedArticle1 "1" stateNatureReading
+private def stateNatureReadings := (Versioned.EditionCase.fromModel (family := constitutionFamily) article1RetainedEditions
+  ⟨stateNatureReading, ()⟩).readings
 
 @[legal_auxiliary "本款指称工人阶级，但不确定任何人的成员资格"]
 def workerClassFor (Instant : Type) : TemporalPersonCollection Instant CollectiveConcept :=
@@ -315,7 +309,7 @@ def workerPeasantFoundationFor (Instant : Type) :
 
 @[legal_auxiliary "只记录本版宪法表述的属性适用期间，不把版本生效日当作国家成立日"]
 def prcStateNaturePeriod : PropertyPeriod Day :=
-  PropertyPeriod.ofDays article1RetainedWindow.begins (edition2018.ending.map Prod.fst)
+  PropertyPeriod.ofDays article1RetainedWindow.begins (article1RetainedWindow.ending.map Prod.fst)
 
 @[legal_auxiliary "该款指称人民民主专政这个制度概念，不要求给出某日的具体制度标识"]
 def peoplesDemocraticDictatorshipConcept : PoliticalSystemConcept :=
@@ -960,7 +954,8 @@ private def systemProhibitionReading : CnLaw.Interpretation.Reading CnLaw.LawSou
 
 @[legal_auxiliary "破坏动作绑定宪法第1条第2款；具体行为是否构成破坏另依法认定"]
 def systemUnderminingAction : TemporalAction :=
-  ⟨.undermine, readingsOfRetainedArticle1 "2" systemProhibitionReading⟩
+  ⟨.undermine, (Versioned.EditionCase.fromModel (family := constitutionFamily) article1RetainedEditions
+    ⟨systemProhibitionReading, ()⟩).readings⟩
 
 @[legal_model] def prcSystemProhibitionRule : SystemProhibitionRule :=
   ⟨PRC.id, systemUnderminingAction.id, fundamentalSystemStatement.expected.admissibleClass⟩
@@ -1352,7 +1347,8 @@ example (first second : FundamentalSystemStatementInputs) (day : Day)
 
 @[legal_auxiliary "以第2款首句的解释确定根本制度限定词的语义"]
 def fundamentalQualifier : TemporalQualifier :=
-  ⟨.fundamental, readingsOfRetainedArticle1 "2" fundamentalSystemStatement.reading⟩
+  ⟨.fundamental, (Versioned.EditionCase.fromModel (family := constitutionFamily) article1RetainedEditions
+    fundamentalSystemStatement).readings⟩
 
 @[legal_auxiliary "本质性限定的是特征；其具体含义由第2款第二句的解释给出"]
 def essentialQualifier : TemporalQualifier :=
@@ -1371,7 +1367,7 @@ def partyLeadershipFeature : IdeologyFeature :=
   { subject := .socialismWithChineseCharacteristics
     key := (essentialFeatureQualification.degree.id, essentialFeatureQualification.qualifier.id)
     value := (CPC.id, partyLeadershipAction.id)
-    period := PropertyPeriod.ofDays edition2018.firstDay (edition2018.ending.map Prod.fst)
+    period := PropertyPeriod.ofDays article1Paragraph2Window.begins (article1Paragraph2Window.ending.map Prod.fst)
     basis := .interpreted partyLeadershipReading }
 
 /-- 第1条的属性视图：复用既有概念的身份和解释，属性仍用内核的 TemporalProperty。 -/

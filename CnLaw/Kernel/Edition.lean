@@ -139,6 +139,21 @@ def Family.windowFor? [DecidableEq α] (family : Family α) (evidence : List (Wi
       | some w => if w == witness.window then pinned else none
   | _ => none
 
+/-- Derive the window for an explicitly checked list of retaining editions.
+Unknown source windows are not skipped and the given order is not repaired. -/
+def Family.retainedWindow? [DecidableEq α] (family : Family α)
+    (evidence : List (WindowEvidence α)) (editions : List α) : Option TemporalValidity.ProvisionWindow := do
+  let windows ← editions.mapM fun edition => do
+    let ref ← family.reference? edition
+    family.windowFor? evidence ref
+  TemporalValidity.ProvisionWindow.contiguous? windows
+
+def Family.retainedWindow [DecidableEq α] (family : Family α)
+    (evidence : List (WindowEvidence α)) (editions : List α)
+    (verified : (family.retainedWindow? evidence editions).isSome = true := by decide) :
+    TemporalValidity.ProvisionWindow :=
+  (family.retainedWindow? evidence editions).get verified
+
 /-- 只取专题明确列出的已固定正文，仍不决定个案适用。 -/
 def Family.scopedVersions [DecidableEq α] (family : Family α) (editions : List α) : List Version :=
   editions.eraseDups.filterMap family.pinnedText
