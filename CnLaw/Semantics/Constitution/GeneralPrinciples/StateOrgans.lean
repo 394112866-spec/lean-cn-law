@@ -308,10 +308,10 @@ example (clock : CnLaw.TemporalValidity.EditionClock Instant)
 def socialistIdeologyBy (readingsAt : Instant → IdeologyId → List ConceptReading) (instant : Instant) : Ideology :=
   ⟨.socialism, readingsAt instant .socialism⟩
 
-reviewed_clause constitutionalStateNatureComponents : StateNatureComponent of (stateNatureStatement Day)
+reviewed_clause constitutionalStateNatureComponents : StateNatureComponent of_temporal stateNatureStatement
   at .retained stateStatusArticle.editions in constitutionFamily as article1StateNatureHistory
-  aliases_by_edition [(.enacted1982, "article1StateNatureHistory1982"), (.amended1988, "article1StateNatureHistory1988"), (.amended1993, "article1StateNatureHistory1993"), (.amended1999, "article1StateNatureHistory1999"), (.amended2004, "article1StateNatureHistory2004"), (.amended2018, "article1StateNatureHistory2018")] :=
-  let sentence := CnLaw.Objects.SentenceSyntax.mk (fun Instant => (stateNatureStatement Instant).expected) (·.organization.id)
+  aliases_by_edition [(.enacted1982, "article1StateNatureHistory1982"), (.amended1988, "article1StateNatureHistory1988"), (.amended1993, "article1StateNatureHistory1993"), (.amended1999, "article1StateNatureHistory1999"), (.amended2004, "article1StateNatureHistory2004"), (.amended2018, "article1StateNatureHistory2018")]
+  syntax_subject (·.organization.id) := fun sentence =>
   { components := [
       ⟨"中华人民共和国", "organization", "引用共享国家对象。五项属性（含国家类别）由本款绑定；本款不认定国家成立日期。", ⟨.term PRC⟩, [⟨"主体", "仅指共享的中华人民共和国组织身份，不据本款认定成立日期。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"是", "relation", "把五项属性（含国家类别）归于同一个可按时点查询的组织。", ⟨.polymorphicTerm ``hasRecordedStateNatureAt⟩, [⟨"述谓", "给同一组织标记类别和性质，不表示两个机构相同，也不授予职权。"⟩], [.conclusion, .scopeFacets]⟩,
