@@ -394,7 +394,7 @@ formalized_article article1Formalization
     .phrase .sentence "用「是」把社会主义制度与中华人民共和国的根本制度联系起来。" [
       .phrase .nominal "「社会主义」在左侧限定所指的制度范围。" [
         .word ⟨"社会主义", "setCriterion", "词项表示时变概念对象；按实际时点另查既有通用解释，不把查询结果当作词项的类型。", .typed (.ideology .socialism) (.polymorphicTerm ``socialistIdeologyBy), [⟨"概念范围", "指首句用于制度归类的时变社会主义概念，不是制度集合本身。"⟩], [.conclusion, .scopeFacets]⟩,
-        .word ⟨"制度", "system", "指延续于该短语中的制度分类；整组制度的判定在「社会主义制度」短语核查。", .typed
+        .named ⟨`fundamentalClass, .nominal⟩ ⟨"制度", "system", "指延续于该短语中的制度分类；整组制度的判定在「社会主义制度」短语核查。", .typed
           (.classifiedSystemFamily socialistSystemClass) (.term socialistSystemClass),
           [⟨"概念范围", "区分制度归类条件与按条件求得的制度集合。"⟩], [.conclusion, .scopeFacets]⟩]
         (some ``socialistSystemSetAt),
@@ -625,11 +625,7 @@ formalized_article article1Formalization
       source_reading systemProhibitionReading
       assembled_value ⟨PRC.id, systemUnderminingAction.id, fundamentalSystemStatement.expected.admissibleClass⟩
   history_as article1ProhibitionHistory
-  review_context {
-    /-- 主句沿用时，竞争解释另核其必要语境；上下文未登记则只保留一般读法。 -/
-    @[legal_auxiliary "复用定序词项并依同版法源过滤竞争解释"]
-    private def prohibitionComponentsFor (components : List (SourceComponent Article1Paragraph2ReviewComponent))
-        (source : CnLaw.LawSource.SourceText) : List (SourceComponent Article1Paragraph2ReviewComponent) :=
+  review_using (fun components source =>
       let contextual := protectionReadingContext.admittedIn source
         (article1LeadershipHistory.rules.map (·.reading.source))
       components.filterMap fun c =>
@@ -654,21 +650,13 @@ formalized_article article1Formalization
               value := .typed value (.polymorphicTerm ``socialistSystemSetAt) }
         | .typed (.prohibitiveForce _) _ | .typed .sentenceEnd _ =>
           some (if contextual then c else { c with scopeFacets := prohibitionScope false })
-        | _ => some c
-  }
-  with_review_adapter prohibitionComponentsFor
+        | _ => some c)
     subreadings_by (fun (component : Article1Paragraph2ReviewComponent) =>
       match component with
       | .alternatives _ first second _ | .targetAlternatives _ first second _ =>
         [CnLaw.Syntax.ArticleSubreading.ofCandidate first, CnLaw.Syntax.ArticleSubreading.ofCandidate second]
       | _ => [])
-    field_references (fun citing =>
-      match candidateAtRetainedSource? (fun s (c : Article1ProtectionTargetCase Int) =>
-          sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) (c.clock.legalDay c.instant) s = true) citing generalSocialistSystemScope,
-        (clause_field StateSystemAttribute.admissibleClass).resolve? citing .sameEdition
-          article1FundamentalSystemHistory.rules with
-      | some reading, some use => [CnLaw.Syntax.ArticleFieldUse.of `citedSystem reading use]
-      | _, _ => []) :=
+ :=
     .phrase .sentence "整句禁止所述主体破坏所指的社会主义制度；主体条件与制度范围可以分别解释。" [
       .phrase .predicate "「禁止」作用于其后的行为描述，不是在枚举两类主体的处罚。" [
         .word ⟨"禁止", "modality", "这条禁令属于中华人民共和国宪法；针对后述行为，不把中华人民共和国当作破坏行为的主体。", .typed (.prohibitiveForce fundamentalSystemProhibition.expected) (.term fundamentalSystemProhibition.expected), (prohibitionScope true), [.conclusion, .scopeFacets]⟩,
@@ -688,8 +676,15 @@ formalized_article article1Formalization
           .word ⟨"破坏", "action", "禁令所指的动作；按时点和法源查询解释，具体事实是否构成破坏须另核。", .typed (.action systemUnderminingAction) (.term systemUnderminingAction), [⟨"动作范围", "只指禁令中的破坏动作，个案是否构成破坏另须核对。"⟩], [.conclusion, .scopeFacets]⟩,
           .phrase .nominal "「社会主义制度」整体是「破坏」的宾语；这一句法关系本身不决定它指哪些制度。" [
             .word ⟨"社会主义", "setCriterion", "和首句复用同一时点的社会主义含义；不因处于末句而另造认识标准。", .typed (.ideology .socialism) (.polymorphicTerm ``socialistIdeologyBy), [⟨"概念范围", "复用首句的时变社会主义概念，不单凭该词项确定禁令客体。"⟩], [.conclusion, .scopeFacets]⟩,
-            .named ⟨`citedSystem, .nominal⟩ ⟨"制度", "system", "一般读法与首句共用同一时点所选解释下的社会主义制度集合；另可限于当时的中国特色社会主义制度。", .targetAlternatives (.classifiedSystemFamily socialistSystemClass) generalSocialistSystemScope datedChineseCharacteristicSystemScope
-              (.alternativePolymorphicTerm ``Article1ProtectionTarget.setsAtInstant), [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩]]],
+            .citing ⟨`citedSystem, .nominal⟩ ⟨"制度", "system", "一般读法与首句共用同一时点所选解释下的社会主义制度集合；另可限于当时的中国特色社会主义制度。", .targetAlternatives (.classifiedSystemFamily socialistSystemClass) generalSocialistSystemScope datedChineseCharacteristicSystemScope
+              (.alternativePolymorphicTerm ``Article1ProtectionTarget.setsAtInstant), [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩
+              (fun citing =>
+                    match candidateAtRetainedSource? (fun s (c : Article1ProtectionTargetCase Int) =>
+                        sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) (c.clock.legalDay c.instant) s = true) citing generalSocialistSystemScope,
+                      fundamentalSystemComponents.syntax.resolveFieldAt? `fundamentalClass
+                        (clause_field StateSystemAttribute.admissibleClass) citing .sameEdition article1FundamentalSystemHistory.rules with
+                    | some reading, some use => [CnLaw.Syntax.ArticleFieldUse.of `citedSystem reading use]
+                    | _, _ => [])]]],
       .word ⟨"。", "punctuation", "句号标记本句结束。", .typed .sentenceEnd (.term ("。" : String)), [⟨"句法范围", "只标记本句边界；法律适用范围见整句节点。"⟩], [.scopeFacets]⟩]
       (some ``prohibitionSentenceAt) (scope := (prohibitionScope true |>.map fun facet => (facet.label, facet.description)))
 
@@ -1177,10 +1172,10 @@ example :
     (fundamentalSystemComponents.components.all fun c => !c.scopeFacets.isEmpty) &&
     (partyLeadershipComponents.components.all fun c => !c.scopeFacets.isEmpty) &&
     (article1ProhibitionHistory.rules.all fun rule =>
-      (prohibitionComponentsFor fundamentalSystemProhibitionComponents.components rule.reading.source).all fun c => !c.scopeFacets.isEmpty) := by decide
+      (fundamentalSystemProhibitionComponents.adaptReview fundamentalSystemProhibitionComponents.components rule.reading.source).all fun c => !c.scopeFacets.isEmpty) := by decide
 
 example : (article1ProhibitionHistory.rules.map fun rule =>
-    (prohibitionComponentsFor fundamentalSystemProhibitionComponents.components rule.reading.source).countP
+    (fundamentalSystemProhibitionComponents.adaptReview fundamentalSystemProhibitionComponents.components rule.reading.source).countP
       (fun component => match component.value with
         | .alternatives .. | .targetAlternatives .. => true
         | _ => false)) = [2, 2, 2, 2, 2, 3] := by decide

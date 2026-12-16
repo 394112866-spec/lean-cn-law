@@ -119,11 +119,29 @@ def Layout.bindReview (layout : Layout) (put : ReviewTypeBinding → Component �
     (mapReviewValues_keepsNonempty build 0 mapping.components).trans mapping.nonempty,
     congrArg String.join (mapReviewValues_keepsText build 0 mapping.components) |>.trans mapping.exactQuotation⟩
 
+/-- AI: A reference keeps its typed value without making the containing article heterogeneous
+at the type of its top-level query. -/
+structure ArticleFieldUse where
+  Value : Type
+  reference : ClauseFieldUse Value
+  slot : Lean.Name
+  readingId : String
+  readingLabel : String
+
+/-- AI: A reference has an explicit anchor and belongs to one reading, not every model
+sharing the same spelling. The identifier is the existing interpretation candidate's ID. -/
+def ArticleFieldUse.of {Value : Type} (slot : Lean.Name)
+    (reading : LegalModel (CnLaw.Interpretation.Candidate Case))
+    (reference : ClauseFieldUse Value) : ArticleFieldUse :=
+  ⟨Value, reference, slot, reading.expected.id, reading.reading.conclusion⟩
+
 /-- AI: The single authored tree carries each token, typed object or projection,
 and its human review annotation exactly once. The flat review order is derived. -/
 inductive ClauseTree (Component : Type u) where
   | word (component : SourceComponent Component)
   | named (anchor : Anchor) (component : SourceComponent Component)
+  | citing (anchor : Anchor) (component : SourceComponent Component)
+      (resolve : CnLaw.LawSource.SourceText → List ArticleFieldUse)
   | projected (projection : Layout) (component : SourceComponent Component)
   | phrase (kind : PhraseKind) (description : String) (children : List (ClauseTree Component))
       (model : Option Lean.Name := none) (examples : List (String × Lean.Name) := [])
@@ -148,7 +166,7 @@ def ComposedPhrase.binary (kind : PhraseKind) (description : String)
 mutual
   def ClauseTree.layout : ClauseTree Component → Layout
     | .word _ => .token
-    | .named anchor _ => .anchored anchor
+    | .named anchor _ | .citing anchor _ _ => .anchored anchor
     | .projected projection _ => projection
     | .phrase kind description children model examples scope =>
       .phrase kind (ClauseTree.layouts children) (some ⟨description, model, examples, scope⟩)
@@ -159,12 +177,32 @@ end
 
 mutual
   def ClauseTree.components : ClauseTree Component → List (SourceComponent Component)
-    | .word component | .named _ component | .projected _ component => [component]
+    | .word component | .named _ component | .projected _ component | .citing _ component _ => [component]
     | .phrase _ _ children _ _ _ => ClauseTree.componentsList children
   def ClauseTree.componentsList : List (ClauseTree Component) → List (SourceComponent Component)
     | [] => []
     | first :: rest => first.components ++ ClauseTree.componentsList rest
 end
+
+mutual
+  def ClauseTree.references (source : CnLaw.LawSource.SourceText) : ClauseTree Component → List ArticleFieldUse
+    | .citing _ _ resolve => resolve source
+    | .phrase _ _ children _ _ _ => ClauseTree.referencesList source children
+    | _ => []
+  def ClauseTree.referencesList (source : CnLaw.LawSource.SourceText) :
+      List (ClauseTree Component) → List ArticleFieldUse
+    | [] => []
+    | first :: rest => first.references source ++ ClauseTree.referencesList source rest
+end
+
+/-- AI: Resolve an explicit typed field only when the target node is unique in the
+authored tree and the model has evidence at the requested source edition. -/
+def ClauseTree.resolveFieldAt? (tree : ClauseTree Component) (slot : Lean.Name)
+    (field : ClauseField Model Value) (citing : CnLaw.LawSource.SourceText)
+    (policy : FieldVersionPolicy) (targets : List (LegalModel Model)) : Option (ClauseFieldUse Value) := do
+  let rooted ← tree.layout.tree? (tree.components.map SourceComponent.text)
+  let _ ← rooted.uniqueSlotSpan? slot
+  field.resolve? citing policy targets
 
 /-- AI: Lower to existing publication/Norm interfaces without refilling any token. -/
 def ClauseTree.review (tree : ClauseTree Component)
@@ -184,22 +222,6 @@ structure ArticleSubreading where
 
 def ArticleSubreading.ofCandidate (model : LegalModel (CnLaw.Interpretation.Candidate Case)) :
     ArticleSubreading := ⟨model.expected.id, _, model⟩
-
-/-- AI: A reference keeps its typed value without making the containing article heterogeneous
-at the type of its top-level query. -/
-structure ArticleFieldUse where
-  Value : Type
-  reference : ClauseFieldUse Value
-  slot : Lean.Name
-  readingId : String
-  readingLabel : String
-
-/-- AI: A reference has an explicit anchor and belongs to one reading, not every model
-sharing the same spelling. The identifier is the existing interpretation candidate's ID. -/
-def ArticleFieldUse.of {Value : Type} (slot : Lean.Name)
-    (reading : LegalModel (CnLaw.Interpretation.Candidate Case))
-    (reference : ClauseFieldUse Value) : ArticleFieldUse :=
-  ⟨Value, reference, slot, reading.expected.id, reading.reading.conclusion⟩
 
 /-- AI: This is a single typed model, its edition-specific review components and a checked tree. -/
 structure ArticleSentence where
@@ -308,7 +330,7 @@ syntax (name := articleTreeSpec) "syntax_tree " ident " : " term
      (" assembled_value " term)? (&" from_phrase " ident " : " term " := " term " with_value " term)?)?
   (" of " term:max)? (" at " "." &"retained " term " in " ident)?
   " history_as " ident (" aliases_by_edition " term)?
-  (" review_context " "{" command* "}")?
+  (&" review_using " term:max)?
   (" with_review_adapter " ident)? (" subreadings_by " term)? (" syntax_bindings " term)?
   (" field_references " term)? (" review_norm_structure " ident " for " ident)?
   " := " term : articleSentenceSpec
@@ -352,7 +374,7 @@ macro_rules
             $[from_phrase $phrase:ident : $phraseType:term := $phraseTree:term with_value $finish:term]?]?
           $[of $existingBase:term]? $[at .retained $explicitEditions:term in $explicitFamily:ident]?
           history_as $history:ident $[aliases_by_edition $names:term]?
-          $[review_context { $reviewContext:command* }]?
+          $[review_using $inlineAdapter:term]?
           $[with_review_adapter $adapter:ident]? $[subreadings_by $extract:term]?
           $[syntax_bindings $put:term]? $[field_references $refs:term]?
           $[review_norm_structure $comparison:ident for $normModel:ident]? := $tree:term) =>
@@ -392,7 +414,15 @@ macro_rules
           | none, _, _, _, _, _, _, _, none, _, _, _, some chosen => pure chosen
           | _, _, _, _, _, _, _, _, _, _, _, _, _ =>
             Macro.throwErrorAt item "use exactly one inline or existing clause model"
-        if let some context := reviewContext then clauseCommands := clauseCommands ++ context
+        let adapter ← match inlineAdapter, adapter with
+          | some fn, none =>
+            let adapter := mkIdentFrom mapping (mapping.getId.str "adaptReview")
+            clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "AI: generated from the sentence's inline review policy"]
+              def $adapter : List (CnLaw.LegalModel.SourceComponent $component) → CnLaw.LawSource.SourceText →
+                  List (CnLaw.LegalModel.SourceComponent $component) := $fn))
+            pure (some adapter)
+          | none, named => pure named
+          | _, _ => Macro.throwErrorAt item "choose one review adapter"
         let authored := mkIdentFrom mapping (mapping.getId.str "syntax")
         clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "定稿句法树的机器生成引用"]
           def $authored : ClauseTree $component := $tree))
@@ -417,7 +447,8 @@ macro_rules
           | none => `(fun _ => [])
         let key := quote mapping.getId
         views := views.push (← `(fun edition =>
-          ArticleSentence.atEdition? $key $history $mapping (ClauseTree.layout $authored) $adapt edition $extract $refs))
+          ArticleSentence.atEdition? $key $history $mapping (ClauseTree.layout $authored) $adapt edition $extract
+            (fun source => ClauseTree.references source $authored ++ $refs source)))
       | `(articleSentenceSpec| syntax_clause $layout:term $[subreadings_by $extract:term]? $[syntax_bindings $put:term]? => $cmd:command) =>
         let extract ← match extract with
           | some fn => `($fn)

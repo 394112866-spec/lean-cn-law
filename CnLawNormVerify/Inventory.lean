@@ -42,8 +42,7 @@ private def articleSourceCommands? (cmd : Syntax) : Option (Array Syntax) := do
         clauseCommands := clauseCommands ++ compatibility[17].getArgs
       let review := item[11]
       unless review.getArgs.isEmpty do
-        guard (review.getArgs.size == 4 && review[0].getAtomVal == "review_context")
-        clauseCommands := clauseCommands ++ review[2].getArgs
+        guard (review.getArgs.size == 2 && review[0].getAtomVal == "review_using")
     | _ => none
   -- AI: Match macro execution order so section scoping is checked correctly.
   return setupCommands ++ clauseCommands
