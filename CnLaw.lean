@@ -1250,6 +1250,7 @@ import CnLaw.Findings.NationalAudit.Economic
 import CnLaw.Findings.NationalAudit.Social
 import CnLaw.Findings.NationalSweepDiscoveries
 import CnLaw.Findings.NationalZ3Discoveries
+import CnLaw.Syntax.Article
 import CnLaw.Syntax.Temporal
 
 /-!
