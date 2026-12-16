@@ -468,6 +468,18 @@ def TemporalConcept.meaningAt (concept : TemporalConcept Key)
     (day : TemporalValidity.Day) : List ConceptReading :=
   concept.readingsAt (fun reading date => sourceInForce validity date reading.source) day
 
+/-- Interpretation evidence is independent of a case's facts and of selecting a reading. -/
+structure ReadingEvidence (Key : Type) where
+  readings : Key → List ConceptReading
+  validity : Provision → Option TemporalValidity.ProvisionWindow
+
+def ReadingEvidence.concept (evidence : ReadingEvidence Key) (key : Key) : TemporalConcept Key :=
+  ⟨key, evidence.readings key⟩
+
+def ReadingEvidence.meaningsAt (evidence : ReadingEvidence Key) (key : Key)
+    (day : TemporalValidity.Day) : List ConceptReading :=
+  (evidence.concept key).meaningAt evidence.validity day
+
 example (concept : TemporalConcept Key) (day : TemporalValidity.Day) :
     concept.meaningAt (fun _ => none) day = [] := by
   simp [TemporalConcept.meaningAt, TemporalConcept.readingsAt, sourceInForce]
