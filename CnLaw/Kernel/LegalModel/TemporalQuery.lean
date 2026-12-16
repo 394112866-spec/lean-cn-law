@@ -82,4 +82,11 @@ def Facts.recordedClausePropertyAt [DecidableEq Subject]
       ⟨id, field.name, field.select assertion, period assertion, .recorded reading.source⟩
     (Facts.readAt records sourceValid subject field.name instant).unique?
 
+/-- AI: A competing reading narrows or widens the factual domain independently
+of the clause's own condition. It is not entered as an accepted interpretation. -/
+def unverifiedScopeReading (reading : ConceptReading) (id provisionId : String)
+    (methods : List CnLaw.Interpretation.Method) (basis : CnLaw.Interpretation.AuthorityBasis)
+    (domain condition : Case → Prop) : LegalModel (CnLaw.Interpretation.Candidate Case) :=
+  ⟨reading, ⟨id, provisionId, methods, basis, .unverified, domain, fun facts => domain facts ∧ condition facts⟩⟩
+
 end CnLaw.LegalModel
