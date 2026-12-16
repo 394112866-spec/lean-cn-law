@@ -233,11 +233,14 @@ syntax "syntax_tree " ident " : " term
   (" deriving_model " ident " (" ident " : " term ")" " returns " term
     " source_reading " term " assembled_value " term " review_at " term:max
     " compatibility " "{" command* "}")?
+  (" defining_model " ident " returns " term " source_reading " term " assembled_value " term)?
   (" of " term:max)? " at " "." "retained "
   term " in " ident " as " ident " aliases_by_edition " term
+  (" review_context " "{" command* "}")?
   (" with_review_adapter " ident)? (" subreadings_by " ident)? (" syntax_bindings " term)?
   " := " term : articleSentenceSpec
 syntax "syntax_setup " command : articleSentenceSpec
+syntax "syntax_context " "{" command* "}" : articleSentenceSpec
 syntax "reviewed_article " ident " where " articleSentenceSpec+ : command
 
 /-- AI: Keep published clause names while assembling one authored article. Generated ordered
@@ -245,31 +248,42 @@ mappings and the grouped query share the same history, components, and version a
 macro_rules
   | `(reviewed_article $name:ident where $items:articleSentenceSpec*) => do
     let mut commands : Array (TSyntax `command) := #[]
+    let mut clauseCommands : Array (TSyntax `command) := #[]
     let mut views : Array (TSyntax `term) := #[]
     for item in items do
       match item with
+      | `(articleSentenceSpec| syntax_context { $context:command* }) =>
+        commands := commands ++ context
       | `(articleSentenceSpec| syntax_setup $cmd:command) =>
         commands := commands.push cmd
       | `(articleSentenceSpec| syntax_tree $mapping:ident : $component:term
           $[deriving_model $model:ident ($instant:ident : $index:term) returns $valueType:term
             source_reading $reading:term assembled_value $value:term review_at $reviewIndex:term
             compatibility { $viewsBefore:command* }]?
+          $[defining_model $staticModel:ident returns $staticType:term
+            source_reading $staticReading:term assembled_value $staticValue:term]?
           $[of $existingBase:term]? at .retained $editions:term in $family:ident as $history:ident aliases_by_edition $names:term
+          $[review_context { $reviewContext:command* }]?
           $[with_review_adapter $adapter:ident]? $[subreadings_by $extract:ident]?
           $[syntax_bindings $put:term]? := $tree:term) =>
         let base ← match model, instant, index, valueType, reading, value, reviewIndex, viewsBefore,
-            existingBase with
+            staticModel, staticType, staticReading, staticValue, existingBase with
           | some model, some instant, some index, some valueType, some reading, some value,
-              some reviewIndex, some viewsBefore, none =>
-            commands := commands.push (← `(@[legal_model] def $model ($instant : $index) :
+              some reviewIndex, some viewsBefore, none, _, _, _, none =>
+            clauseCommands := clauseCommands.push (← `(@[legal_model] def $model ($instant : $index) :
               LegalModel $valueType := ⟨$reading, $value⟩))
-            commands := commands ++ viewsBefore
+            clauseCommands := clauseCommands ++ viewsBefore
             `(($model $reviewIndex))
-          | none, _, _, _, _, _, _, _, some chosen => pure chosen
-          | _, _, _, _, _, _, _, _, _ =>
+          | none, _, _, _, _, _, _, _, some model, some ty, some reading, some value, none =>
+            commands := commands.push (← `(@[legal_model] def $model : LegalModel $ty :=
+              ⟨$reading, $value⟩))
+            `($model)
+          | none, _, _, _, _, _, _, _, none, _, _, _, some chosen => pure chosen
+          | _, _, _, _, _, _, _, _, _, _, _, _, _ =>
             Macro.throwErrorAt item "use exactly one inline or existing clause model"
+        if let some context := reviewContext then clauseCommands := clauseCommands ++ context
         let authored := mkIdentFrom mapping (mapping.getId.str "syntax")
-        commands := commands.push (← `(@[legal_auxiliary "定稿句法树的机器生成引用"]
+        clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "定稿句法树的机器生成引用"]
           def $authored : ClauseTree $component := $tree))
         let setter ← match put with
           | some fn => pure fn
@@ -280,7 +294,7 @@ macro_rules
         let extract ← match extract with
           | some fn => `($fn)
           | none => `(fun _ => [])
-        commands := commands.push (← `(reviewed_clause $mapping : $component of $base at .retained
+        clauseCommands := clauseCommands.push (← `(reviewed_clause $mapping : $component of $base at .retained
           $editions in $family as $history aliases_by_edition $names $[with_review_adapter $adapter]? :=
           ClauseTree.review $authored $setter $base))
         let key := quote mapping.getId
@@ -323,7 +337,6 @@ macro_rules
     let grouped ← `(@[legal_auxiliary "同一个条文的各版句法、类型化模型和定序复核字段"]
       def $name := fun edition =>
         ([$views,*]).filterMap fun clause => clause edition)
-    commands := commands.push grouped
-    return mkNullNode commands
+    return mkNullNode ((commands ++ clauseCommands).push grouped)
 
 end CnLaw.Syntax
