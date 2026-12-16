@@ -1,6 +1,4 @@
 import Lean
-import CnLaw.Syntax.Article
-import CnLaw.Syntax.EditionRegistry
 
 /-!
 Inventory standard explicit theorem declarations from the compiled environment.
@@ -17,37 +15,38 @@ namespace CnLawAudit
 
 open Lean Elab Command
 
-open CnLaw.Syntax
-
-/-- AI: Inspect exactly the source-command slots that the article macro emits.
-Do not scan arbitrary terms, which can contain quotations of inactive commands. -/
+/-- AI: Read only the known grammar's explicit command slots. The fixture
+inventory imports Lean alone, so these parser names are data rather than imports.
+An unknown article shape fails closed; term quotations are never traversed. -/
 private def articleSourceCommands? (cmd : Syntax) : Option (Array Syntax) := do
-  let `(formalized_article $_:ident
-        $[retained_from $_:term $[through $_:term]? in $_:ident with_windows $_:term]?
-        $[history_suffixes $_:term]? where $items:articleSentenceSpec*) := cmd | none
-  let mut commands := #[]
-  for item in items do
-    match item with
-    | `(articleSentenceSpec| syntax_context { $context:command* }) =>
-      commands := commands ++ context.map TSyntax.raw
-    | `(articleSentenceSpec| syntax_setup $setup:command) =>
-      commands := commands.push setup.raw
-    | `(articleSentenceSpec| syntax_clause $_:term $[subreadings_by $_:term]?
-        $[syntax_bindings $_:term]? => $clause:command) =>
-      commands := commands.push clause.raw
-    | `(articleSentenceSpec| syntax_tree $_:ident : $_:term
-        $[deriving_model $_:ident ($_:ident : $_:term) returns $_:term source_reading $_:term
-          assembled_value $_:term review_at $_:term compatibility { $views:command* }]?
-        $[defining_model $_:ident returns $_:term source_reading $_:term assembled_value $_:term]?
-        $[of $_:term]? $[at .retained $_:term in $_:ident]?
-        history_as $_:ident $[aliases_by_edition $_:term]?
-        $[review_context { $context:command* }]?
-        $[with_review_adapter $_:ident]? $[subreadings_by $_:term]?
-        $[syntax_bindings $_:term]? $[field_references $_:term]?
-        $[review_norm_structure $_:ident for $_:ident]? := $_:term) =>
-      commands := commands ++ (views.getD #[]).map TSyntax.raw ++ (context.getD #[]).map TSyntax.raw
+  guard (cmd.isOfKind `CnLaw.Syntax.commandFormalized_article_Retained_from_Through_In_With_windows_History_suffixes_Where_ &&
+    cmd.getArgs.size == 6 && cmd[0].getAtomVal == "formalized_article" && cmd[4].getAtomVal == "where")
+  let mut setupCommands := #[]
+  let mut clauseCommands := #[]
+  for item in cmd[5].getArgs do
+    match item.getKind with
+    | `CnLaw.Syntax.«articleSentenceSpecSyntax_context{_}» =>
+      guard (item.getArgs.size == 4 && item[0].getAtomVal == "syntax_context")
+      setupCommands := setupCommands ++ item[2].getArgs
+    | `CnLaw.Syntax.articleSentenceSpecSyntax_setup_ =>
+      guard (item.getArgs.size == 2 && item[0].getAtomVal == "syntax_setup")
+      setupCommands := setupCommands.push item[1]
+    | `CnLaw.Syntax.«articleSentenceSpecSyntax_clause_Subreadings_by_Syntax_bindings_=>_» =>
+      guard (item.getArgs.size == 6 && item[0].getAtomVal == "syntax_clause" && item[4].getAtomVal == "=>")
+      clauseCommands := clauseCommands.push item[5]
+    | `CnLaw.Syntax.«articleSentenceSpecSyntax_tree_:_Deriving_model_(_:_)Returns_Source_reading_Assembled_value_Review_at_Compatibility{_}Defining_model_Returns_Source_reading_Assembled_value_Of_At.Retained_In_History_as_Aliases_by_edition_Review_context{_}With_review_adapter_Subreadings_by_Syntax_bindings_Field_references_Review_norm_structure_For_:=_» =>
+      guard (item.getArgs.size == 19 && item[0].getAtomVal == "syntax_tree" && item[17].getAtomVal == ":=")
+      let compatibility := item[4]
+      unless compatibility.getArgs.isEmpty do
+        guard (compatibility.getArgs.size == 19 && compatibility[15].getAtomVal == "compatibility")
+        clauseCommands := clauseCommands ++ compatibility[17].getArgs
+      let review := item[11]
+      unless review.getArgs.isEmpty do
+        guard (review.getArgs.size == 4 && review[0].getAtomVal == "review_context")
+        clauseCommands := clauseCommands ++ review[2].getArgs
     | _ => none
-  return commands
+  -- AI: Match macro execution order so section scoping is checked correctly.
+  return setupCommands ++ clauseCommands
 
 /-- Track the option scope of supported commands. A `mutual` block handles its own options. -/
 private partial def checkRecDepthCommand (path : System.FilePath) (fileMap : FileMap)
@@ -120,6 +119,13 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
       (articleGrammar && keyword == "formalized_article") ||
         (clauseGrammar && keyword == "reviewed_clause") || (editionGrammar && keyword == "edition_keys")) then
       return #[]
+  -- AI: The one inline term macro spells and projects the same ClauseField.
+  if syntaxModule == `CnLaw.Kernel.LegalModel.EditionBindings &&
+      kind == `Lean.Parser.Command.macro && cmd.getArgs.size == 9 &&
+      cmd[7].getArgs.size == 2 && cmd[7][0][1][0].isStrLit? == some "clause_field " &&
+      cmd[7][1][0][0].getId == `field && cmd[7][1][1][0].getId == `ident &&
+      cmd[8][1].getId == `term &&
+      (Syntax.getQuotContent cmd[8][3][0])[0].getId == `ClauseField.mk then return #[]
   if articleGrammar && kind == ``Parser.Command.initialize && cmd[2][0].getId == `articleProjectionTag then
     return #[]
   if let some children := articleSourceCommands? cmd then
@@ -127,15 +133,14 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
     for child in children do
       result := result ++ (← theoremSpans child replay attributeMetadata compatibilityMetadata syntaxModule)
     return result
-  -- AI: These two command macros emit only typed definitions/aliases, not theorems.
-  match cmd with
-  | `(reviewed_clause $_:ident : $_:term of $_:term at .retained $_:term in $_:ident
-      as $_:ident aliases_by_edition $_:term $[with_review_adapter $_:ident]? := $_:term) => return #[]
-  | `(reviewed_clause $_:ident : $_:term of_temporal $_:ident at .retained $_:term in $_:ident
-      as $_:ident aliases_by_edition $_:term syntax_subject $_:term := fun $_:ident => $_:term) => return #[]
-  | `(edition_keys $_:ident for $_:str $[deprecated_aliases $_:str]? where $_:editionIdentityRow*) => return #[]
-  | `(#guard $_:term) => return #[]
-  | _ => pure ()
+  -- AI: Exact DSL command kinds that emit typed definitions/aliases, not proofs.
+  if (kind == `CnLaw.LegalModel.«commandReviewed_clause_:_Of_At.Retained_In_As_Aliases_by_edition_With_review_adapter_:=_» &&
+      cmd.getArgs.size == 19 && cmd[0].getAtomVal == "reviewed_clause") ||
+     (kind == `CnLaw.LegalModel.«commandReviewed_clause_:_Of_temporal_At.Retained_In_As_Aliases_by_edition_Syntax_subject_:=Fun_=>_» &&
+      cmd.getArgs.size == 23 && cmd[0].getAtomVal == "reviewed_clause") ||
+     (kind == `CnLaw.Edition.commandEdition_keys_For_Deprecated_aliases_Where_ &&
+      cmd.getArgs.size == 7 && cmd[0].getAtomVal == "edition_keys") ||
+     kind == ``Parser.Command.guardCmd then return #[]
   -- Lean's built-in module deprecation records metadata only; unlike an
   -- arbitrary command elaborator it cannot introduce a theorem.
   if kind == ``Parser.Command.deprecated_module then return #[]
