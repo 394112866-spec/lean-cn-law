@@ -158,8 +158,8 @@ structure SentenceAmendment (Instant : Type) where
 
 /-- AI: Replay a single sentence's effective changes in recorded order. Equal instants
 preserve that explicit order; a missing predecessor is an error, not a fallback.
-The caller supplies the legally relevant time type and a complete scoped history. -/
-def ReadingTree.replayThrough? [LE Instant] [DecidableLE Instant]
+This internal step does not establish that the recorded history is complete. -/
+private def ReadingTree.replayThrough? [LE Instant] [DecidableLE Instant]
     (initial : ReadingTree) (events : List (SentenceAmendment Instant)) (when_ : Instant) :
     Option ReadingTree := do
   let mut prior : Option Instant := none
@@ -173,5 +173,26 @@ def ReadingTree.replayThrough? [LE Instant] [DecidableLE Instant]
           current.reading.source == event.predecessor do none
       current ← current.applyEdits? event.edits event.result
   return current
+
+/-- AI: The bounds come from checked coverage of this sentence's amendment
+history, not from the last amendment's date. The upper bound is inclusive. -/
+inductive SentenceHistoryResult where
+  | reconstructed (tree : ReadingTree)
+  | outsideVerifiedCoverage
+  | inconsistentHistory
+
+/-- AI: Reconstruct only inside the externally verified history interval. Coverage
+must be for this exact sentence and baseline; it is not inferred from a nonempty
+event list. Recorded order is used only for ties within that verified history. -/
+def ReadingTree.reconstructWithin [LE Instant] [DecidableLE Instant]
+    (initial : ReadingTree) (events : List (SentenceAmendment Instant))
+    (verifiedFrom verifiedThrough query : Instant) : SentenceHistoryResult :=
+  if verifiedFrom ≤ query ∧ query ≤ verifiedThrough then
+    if events.all (fun e => decide (verifiedFrom ≤ e.effective)) then
+      match initial.replayThrough? events query with
+      | some tree => .reconstructed tree
+      | none => .inconsistentHistory
+    else .inconsistentHistory
+  else .outsideVerifiedCoverage
 
 end CnLaw.Syntax
