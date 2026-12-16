@@ -469,7 +469,7 @@ formalized_article article1Formalization
       | ideology (value : IdeologyId)
       | action (value : TemporalAction)
       | subjectClass (value : FundamentalSystemSubject)
-      | predication (statement : Article1Paragraph2Statement)
+      | predication (feature : IdeologyFeature)
       | possessive (attribution : PropertyAttribution OrgId StateSystemAttribute)
       | fundamentalRole (role : SystemRole)
       | systemAttribution (designation : StateSystemAttribute) (window : ProvisionWindow)
@@ -521,10 +521,14 @@ formalized_article article1Formalization
 
     @[legal_auxiliary "中国共产党语境中的领导动作；不从动作标识推定具体职权"]
     def partyLeadershipAction : TemporalAction := ⟨.lead, [partyLeadershipReading]⟩
+
+    @[legal_auxiliary "AI：同一法源下由程度副词与本质性限定组合而成"]
+    def essentialFeatureQualification : DegreeQualification :=
+      ⟨⟨.superlative, [partyLeadershipReading]⟩, ⟨.essential, [partyLeadershipReading]⟩⟩
   }
 
   syntax_tree partyLeadershipComponents : Article1Paragraph2ReviewComponent
-    compose_model partyLeadershipStatement returns Article1Paragraph2Statement
+    compose_model partyLeadershipStatement returns IdeologyFeature
       source_reading partyLeadershipReading
       from_phrase partyLeadershipSubject : (OrgId × Action) :=
         CnLaw.Syntax.ComposedPhrase.binary (Component := Article1Paragraph2ReviewComponent) .nominal "「中国共产党领导」整体是这一断定的左项；领导的主体是中国共产党。"
@@ -536,7 +540,12 @@ formalized_article article1Formalization
             ⟨"领导", "action", "党的领导动作，按该句法源核对解释；不推定具体职权。", .typed (.action action) (.term action),
               [⟨"动作范围", "指被第二句规定为最本质特征的党的领导，不推定某项具体职权。"⟩], [.conclusion, .scopeFacets]⟩))
           (fun organization action => (organization.id, action.id))
-      with_value (fun subject => .essentialCharacteristic subject.1 subject.2)
+      with_value (fun leadership => {
+        subject := .socialismWithChineseCharacteristics
+        key := (essentialFeatureQualification.degree.id, essentialFeatureQualification.qualifier.id)
+        value := leadership
+        period := PropertyPeriod.ofDays edition2018.validityWindow.begins (edition2018.validityWindow.ending.map Prod.fst)
+        basis := .interpreted partyLeadershipReading })
   at .retained (Versioned.editionsAtCitation constitutionFamily partyLeadershipReading.source)
     in constitutionFamily history_as article1LeadershipHistory :=
     .phrase .sentence "用「是」把中国共产党领导与中国特色社会主义的最本质特征相联系。" [
@@ -547,20 +556,20 @@ formalized_article article1Formalization
         .phrase .nominal "「中国特色社会主义」是右项特征所属的对象；「最本质」进一步限定该特征。" [
           .word ⟨"中国特色社会主义", "referent", "与既有主义概念共用身份和解释；特征由同一时变对象按时点查询，不指某日实行的具体制度。", .typed (.ideology .socialismWithChineseCharacteristics) (.termAtType (fun Instant (readingsAt : Instant → IdeologyId → List ConceptReading)
               (clock : CnLaw.TemporalValidity.EditionClock Instant) (instant : Instant) =>
-              (⟨partyLeadershipFeature.subject, readingsAt instant partyLeadershipFeature.subject,
-                [partyLeadershipFeature.reindex clock.legalDay]⟩ :
+              (⟨partyLeadershipStatement.expected.subject, readingsAt instant partyLeadershipStatement.expected.subject,
+                [partyLeadershipStatement.expected.reindex clock.legalDay]⟩ :
                 TemporalObject Instant IdeologyId (DegreeAdverbKind × QualifierKind) (OrgId × Action)
                   CnLaw.LawSource.SourceText))), [⟨"概念范围", "指时变中国特色社会主义这个主义概念，不指某时点实行的一项具体制度。"⟩], [.conclusion, .scopeFacets]⟩,
           .phrase .modifier "「最」限定「本质」的程度，「最本质」修饰「特征」。" [
             .word ⟨"最", "degreeAdverb", "最高程度副词，修饰本质性，不规定数值门槛或唯一最高项。", .typed (.degreeAdverb essentialFeatureQualification.degree) (.term essentialFeatureQualification.degree), [⟨"程度范围", "只限定本质程度，不给出数值门槛，也不据此证明唯一。"⟩], [.conclusion, .scopeFacets]⟩,
             .word ⟨"本质", "qualifier", "本质性是对特征的定性限定；本句另由程度副词修饰它。", .typed (.essentialQualifier essentialFeatureQualification.qualifier) (.term essentialFeatureQualification.qualifier), [⟨"限定范围", "限定特征是否本质；程度由「最」另行限定。"⟩], [.conclusion, .scopeFacets]⟩,
-            .word ⟨"的", "modification", "把由最和本质组合成的限定接到特征上。", .typed (.featureQualification ⟨partyLeadershipFeature, essentialFeatureQualification⟩) (.termAtType (fun Instant (clock : CnLaw.TemporalValidity.EditionClock Instant) =>
-              (⟨partyLeadershipFeature.reindex clock.legalDay, essentialFeatureQualification⟩ :
+            .word ⟨"的", "modification", "把由最和本质组合成的限定接到特征上。", .typed (.featureQualification ⟨partyLeadershipStatement.expected, essentialFeatureQualification⟩) (.termAtType (fun Instant (clock : CnLaw.TemporalValidity.EditionClock Instant) =>
+              (⟨partyLeadershipStatement.expected.reindex clock.legalDay, essentialFeatureQualification⟩ :
                 PropertyAttribution
                   (TemporalProperty Instant IdeologyId (DegreeAdverbKind × QualifierKind) (OrgId × Action)
                     CnLaw.LawSource.SourceText) DegreeQualification))), [⟨"修饰范围", "把「最本质」这一限定接到特征上，不改变主义对象的身份。"⟩], [.conclusion, .scopeFacets]⟩],
-          .word ⟨"特征", "property", "中国特色社会主义的时变属性；限定为最本质，属性值为中国共产党领导。", .typed (.ideologyFeature partyLeadershipFeature) (.termAtType (fun Instant (clock : CnLaw.TemporalValidity.EditionClock Instant) =>
-            partyLeadershipFeature.reindex clock.legalDay)), [⟨"属性范围", "只指中国特色社会主义在相应时点的最本质特征，不将党的领导等同于该主义。"⟩], [.conclusion, .scopeFacets]⟩]],
+          .word ⟨"特征", "property", "中国特色社会主义的时变属性；限定为最本质，属性值为中国共产党领导。", .typed (.ideologyFeature partyLeadershipStatement.expected) (.termAtType (fun Instant (clock : CnLaw.TemporalValidity.EditionClock Instant) =>
+            partyLeadershipStatement.expected.reindex clock.legalDay)), [⟨"属性范围", "只指中国特色社会主义在相应时点的最本质特征，不将党的领导等同于该主义。"⟩], [.conclusion, .scopeFacets]⟩]],
       .word ⟨"。", "punctuation", "句号标记本句结束。", .typed .sentenceEnd (.term ("。" : String)), [⟨"句法范围", "只标记本句边界；法律适用范围见整句节点。"⟩], [.scopeFacets]⟩]
       (some ``leadershipSentenceAt) (scope := [
         ("对象", "同一时变的中国特色社会主义概念，不要求输入某一具体制度。"),
@@ -749,7 +758,8 @@ formalized_article article1Formalization
          methods := [.literal]
          conclusion := "本款同时陈述制度地位、领导特征和保护该制度的禁止规范。"
          scopeNote := "此处登记 2018 年版整款文本。各句的起效范围按各自法源及沿用记录判断，不把版别日期当作三句共同的起效日期。此登记不认定具体行为或制裁。" },
-        [.fundamentalSystem fundamentalSystemStatement.expected, partyLeadershipStatement.expected,
+        [.fundamentalSystem fundamentalSystemStatement.expected,
+          .essentialCharacteristic partyLeadershipStatement.expected.value.1 partyLeadershipStatement.expected.value.2,
           .prohibition fundamentalSystemProhibition.expected]⟩
 
     example : constitutionalArticle1Paragraph2.quotation =
@@ -1021,24 +1031,12 @@ formalized_article article1Formalization
     example : edition2018.validityWindow.statusAt 20180310 = .notYetInForce := by decide
     example : edition2018.validityWindow.statusAt 20180311 = .inForce := by decide
 
-    @[legal_auxiliary "同一法源下由程度副词与本质性限定组合而成"]
-    def essentialFeatureQualification : DegreeQualification :=
-      ⟨⟨.superlative, [partyLeadershipStatement.reading]⟩, ⟨.essential, [partyLeadershipStatement.reading]⟩⟩
-
-    @[legal_auxiliary "把最本质这一限定实际用于中国特色社会主义的特征；党的领导是属性值"]
-    def partyLeadershipFeature : IdeologyFeature :=
-      { subject := .socialismWithChineseCharacteristics
-        key := (essentialFeatureQualification.degree.id, essentialFeatureQualification.qualifier.id)
-        value := partyLeadershipSubject.value
-        period := PropertyPeriod.ofDays edition2018.validityWindow.begins (edition2018.validityWindow.ending.map Prod.fst)
-        basis := .interpreted partyLeadershipReading }
-
     /-- AI：事实按查询时点核对；只有按法律日记载的法源及属性生效边界通过时钟换算。 -/
     @[legal_auxiliary "AI：第二句的时点查询复用同一属性记录和已绑定的法源"]
     def leadershipSentenceAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
         (evidenceAt : Instant → ReadingEvidence IdeologyId) (instant : Instant) : Prop :=
       let evidence := evidenceAt instant
-      let feature := partyLeadershipFeature.reindex clock.legalDay
+      let feature := partyLeadershipStatement.expected.reindex clock.legalDay
       (Facts.verifiedAt [feature]
         (fun source t => sourceInForce evidence.validity (clock.legalDay t) source)
           feature.subject feature.key instant).any (·.value == feature.value) = true
@@ -1197,9 +1195,7 @@ example : (article1ProhibitionHistory.rules.map fun rule =>
 
 @[legal_model] def partyLeadershipPrinciple : LegalModel (List StatePrinciple) :=
   ⟨partyLeadershipStatement.reading,
-    match partyLeadershipStatement.expected with
-    | .essentialCharacteristic id _ => [.partyLeadershipCharacteristic id]
-    | _ => []⟩
+    [.partyLeadershipCharacteristic partyLeadershipStatement.expected.value.1]⟩
 
 @[legal_model] def partyLeadershipPrincipleMapping : EnumerationMapping partyLeadershipPrinciple :=
   { entries := [(String.join (partyLeadershipComponents.components.dropLast.map SourceComponent.text),
