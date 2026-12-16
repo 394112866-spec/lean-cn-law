@@ -6,6 +6,19 @@ namespace CnLaw.Syntax
 
 open CnLaw.LegalModel
 
+/-- AI: The semantic domain is registered with the type, not restated at each source node.
+This is distinct from both the phrase's syntactic role and the shape of the projected model. -/
+class ReviewDomain (Object : Type) where
+  key : String
+  label : String
+
+/-- AI: Bind the noun's actual object and derive its display domain. -/
+def classifiedComponent [domain : ReviewDomain Object] (text explanation : String)
+    (object : Object) (model : Object → Component)
+    (facets : List ReviewScopeFacet := []) (ai : List CnLaw.Interpretation.ReviewAuthoredField := []) :
+    SourceComponent Component :=
+  ⟨text, domain.key, explanation, model object, facets, ai⟩
+
 structure NodeProjection (Sentence : Type → Type) (Subject : Type) (Value : Type → Type) where
   anchor : Anchor
   sentence : BoundSentenceSyntax Sentence Subject

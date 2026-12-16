@@ -12,6 +12,7 @@ import CnLaw.Semantics.Shared.PoliticalOrganizations
 import CnLaw.Semantics.Shared.LegalIdentityRelations
 import CnLaw.Semantics.Shared.StateOrganizations
 import CnLaw.Semantics.Shared.Qualifiers
+import CnLaw.Semantics.Shared.ReviewVocabulary
 
 /-!
 # 宪法序言、第1—3、29条：政治组织、国家机关的一般分类与武装力量
@@ -328,7 +329,8 @@ reviewed_article article1Formalization
     let sentence := BoundSentenceSyntax.mk stateNatureStatement (·.organization.id)
     let foundation := CnLaw.Syntax.NodeProjection.field sentence `foundationIntro .modifier (·.foundation)
     .phrase .sentence [
-      .word ⟨"中华人民共和国", "organization", "引用共享国家对象。五项属性（含国家类别）由本款绑定；本款不认定国家成立日期。", ⟨.term PRC⟩, [⟨"主体", "仅指共享的中华人民共和国组织身份，不据本款认定成立日期。"⟩], [.conclusion, .scopeFacets]⟩,
+      .word (CnLaw.Syntax.classifiedComponent "中华人民共和国" "引用共享国家对象。五项属性（含国家类别）由本款绑定；本款不认定国家成立日期。" PRC
+          (fun organization => ⟨.term organization⟩) [⟨"主体", "仅指共享的中华人民共和国组织身份，不据本款认定成立日期。"⟩] [.conclusion, .scopeFacets]),
       .word ⟨"是", "relation", "把五项属性（含国家类别）归于同一个可按时点查询的组织。", ⟨.polymorphicTerm ``hasRecordedStateNatureAt⟩, [⟨"述谓", "给同一组织标记类别和性质，不表示两个机构相同，也不授予职权。"⟩], [.conclusion, .scopeFacets]⟩,
       .phrase .nominal [
         .phrase .coordination [
@@ -357,7 +359,8 @@ reviewed_article article1Formalization
             .projected (CnLaw.Syntax.NodeProjection.modification sentence `foundation (·.foundation)).leaf
               ⟨"的", "modification", "把工农联盟为基础标记为同一国家的性质。", ⟨.fromSyntax⟩, [⟨"修饰范围", "只把以工农联盟为基础归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩]],
         .phrase .modifier [
-          .word ⟨"人民民主专政", "system", "对象类别是政治制度。", ⟨.term peoplesDemocraticDictatorshipConcept⟩, [⟨"概念范围", "指人民民主专政这一政治制度，不从词项推出具体机关权限。"⟩], [.conclusion, .scopeFacets]⟩,
+          .word (CnLaw.Syntax.classifiedComponent "人民民主专政" "对象类别是政治制度。" peoplesDemocraticDictatorshipConcept
+            (fun system => ⟨.term system⟩) [⟨"概念范围", "指人民民主专政这一政治制度，不从词项推出具体机关权限。"⟩] [.conclusion, .scopeFacets]),
           .projected (CnLaw.Syntax.NodeProjection.modification sentence `politicalSystem
               (Value := fun _ => PoliticalSystem) (·.politicalSystem)).fixedLeaf
             ⟨"的", "modification", "把人民民主专政制度标记为同一国家的性质。", ⟨.fromSyntax⟩, [⟨"修饰范围", "只把人民民主专政这一制度归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩],
@@ -393,7 +396,8 @@ reviewed_article article1Formalization
           _, @historicalChineseSystemIsFundamental⟩]), [⟨"述谓", "按时点和所选解释比较两个制度集合是否相等，不判断单个制度与集合是否相等。"⟩], [.conclusion, .scopeFacets]⟩,
         .phrase .nominal [
           .phrase .modifier [
-            .word ⟨"中华人民共和国", "organization", "与第1款引用同一个共享国家对象。", .typed (.stateOrganization PRC) (.term PRC), [⟨"主体", "只指拥有根本制度属性的共享中华人民共和国对象。"⟩], [.conclusion, .scopeFacets]⟩,
+            .word (CnLaw.Syntax.classifiedComponent "中华人民共和国" "与第1款引用同一个共享国家对象。" PRC
+          (fun organization => .typed (.stateOrganization organization) (.term organization)) [⟨"主体", "只指拥有根本制度属性的共享中华人民共和国对象。"⟩] [.conclusion, .scopeFacets]),
             .word ⟨"的", "modification", "将根本制度属性归于中华人民共和国。", .typed
               (.possessive ⟨PRC.id, fundamentalSystemStatement.expected⟩)
               (.term (⟨PRC.id, fundamentalSystemStatement.expected⟩ : PropertyAttribution OrgId StateSystemAttribute)), [⟨"归属", "只把根本制度属性归给中华人民共和国，不在此处确定属性值。"⟩], [.conclusion, .scopeFacets]⟩],
@@ -438,7 +442,8 @@ reviewed_article article1Formalization
   aliases_by_edition [(.amended2018, "article1LeadershipHistory2018")] :=
     .phrase .sentence [
       .phrase .nominal [
-        .word ⟨"中国共产党", "organization", "领导动作的主体是同一个共享时变组织；其身份与时点事实分开。", .typed (.organization CPC.id) (.term CPC), [⟨"主体", "只认定这句所指的领导主体，不从条文新增的日期推定组织成立，也不据此推定组织类别或具体职权。"⟩], [.conclusion, .scopeFacets]⟩,
+        .word (CnLaw.Syntax.classifiedComponent "中国共产党" "领导动作的主体是同一个共享时变组织；其身份与时点事实分开。" CPC
+          (fun organization => .typed (.organization organization.id) (.term organization)) [⟨"主体", "只认定这句所指的领导主体，不从条文新增的日期推定组织成立，也不据此推定组织类别或具体职权。"⟩] [.conclusion, .scopeFacets]),
         .word ⟨"领导", "action", "党的领导动作，按该句法源核对解释；不推定具体职权。", .typed (.action partyLeadershipAction) (.term partyLeadershipAction), [⟨"动作范围", "指被第二句规定为最本质特征的党的领导，不推定某项具体职权。"⟩], [.conclusion, .scopeFacets]⟩],
       .phrase .predicate [
         .word ⟨"是", "relation", "把中国共产党领导赋为该特征的值；本词项不承载整句的时效命题。", .typed (.predication partyLeadershipStatement.expected) (.term (fun (feature : Option (OrgId × Action)) (leader : OrgId) (act : Action) =>
@@ -473,10 +478,6 @@ reviewed_article article1Formalization
       action : Action
       target : IdeologicalSystemClass
       deriving DecidableEq
-
-    @[legal_auxiliary "从已有规则生成指定主体的行为描述"] def SystemProhibitionRule.forActor (rule : SystemProhibitionRule)
-        (actor : SystemProhibitionActor) : ProhibitedSystemAct :=
-      ⟨actor, rule.normState, rule.action, rule.systemKind⟩
 
     open CnLaw.Semantics.Shared.LegalIdentityRelations
 
