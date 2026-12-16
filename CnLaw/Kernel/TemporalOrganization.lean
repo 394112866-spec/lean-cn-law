@@ -67,7 +67,7 @@ example (org : TemporalOrganization) (category : OrgType) (source : CnLaw.LawSou
     org.categoryStatusAt [morning, {morning with value := false}] clock category (1, 9) = .undetermined :=
   by
     simp [TemporalOrganization.categoryStatusAt, TemporalOrganization.withEvidence,
-      TemporalObject.sourceVerifiedAttributesAtUsing, TemporalObject.attributesAt,
+      TemporalObject.sourceVerifiedAttributesAtUsing, Facts.verifiedAt,
       TemporalProperty.entriesAt, PropertyBasis.isApplicable]
 
 example (org : TemporalOrganization) (category : OrganizationCategory)

@@ -630,6 +630,55 @@ example : ¬ TemporalProperty.ConstantOn (Source := Nat) [] (fun _ _ => false)
   have impossible := constant 10 rfl
   contradiction
 
+/-- 可按事实族扩展的类型化记录。同一数据可由不同法律模型查询，
+不要求无关事实共用一个值类型，也不假定所有事实都已登记。 -/
+abbrev Facts (Instant Subject Key Value : Type) :=
+  List (TemporalProperty Instant Subject Key Value SourceText)
+
+namespace Facts
+
+/-- 保留真实时点和每条记录的依据；只有所问对象、属性、时点及出处均匹配才命中。 -/
+def verifiedAt [DecidableEq Subject] [DecidableEq Key]
+    (facts : Facts Instant Subject Key Value) (sourceValid : SourceText → Instant → Bool)
+    (subject : Subject) (key : Key) (instant : Instant) : Facts Instant Subject Key Value :=
+  (TemporalProperty.entriesAt facts (fun reading t => sourceValid reading.source t)
+    subject key instant).filter fun record =>
+      match record.basis with
+      | .recorded source => sourceValid source instant
+      | .interpreted _ => true
+
+/-- 多条命中须另行核对，不推定彼此冲突或相同；值也不必具有可判定相等。 -/
+inductive Result (Record : Type) where
+  | missing
+  | unique (record : Record)
+  | multiple (first second : Record) (rest : List Record)
+
+/-- 查询只要求所问属性的记录，不默认提供其他事实或选择多个候选中的一个。 -/
+def readAt [DecidableEq Subject] [DecidableEq Key]
+    (facts : Facts Instant Subject Key Value) (sourceValid : SourceText → Instant → Bool)
+    (subject : Subject) (key : Key) (instant : Instant) :
+    Result (TemporalProperty Instant Subject Key Value SourceText) :=
+  match facts.verifiedAt sourceValid subject key instant with
+  | [] => .missing
+  | [record] => .unique record
+  | first :: second :: rest => .multiple first second rest
+
+/-- 兼容只读取单条有据值的接口，不把缺记录或多条记录当作否定。 -/
+def Result.unique? : Result Record → Option Record
+  | .unique record => some record
+  | _ => none
+
+example (source : SourceText) :
+    let am : TemporalProperty (Nat × Nat) Nat Nat Bool SourceText :=
+      ⟨1, 2, true, ⟨fun t => t.2 == 9⟩, .recorded source⟩
+    let pm := { am with value := false, period := ⟨fun t => t.2 == 10⟩ }
+    readAt [am, pm] (fun _ _ => true) 1 2 (1, 9) = .unique am ∧
+    readAt [am, pm] (fun _ _ => true) 1 2 (1, 10) = .unique pm ∧
+    readAt [am, am] (fun _ _ => true) 1 2 (1, 9) = .multiple am am [] ∧
+    readAt [am] (fun _ _ => false) 1 2 (1, 9) = .missing := ⟨rfl, rfl, rfl, rfl⟩
+
+end Facts
+
 /-- 时变对象共用一份身份，解释和属性是不同查询；日期精度由调用者选择。 -/
 structure TemporalObject (Instant Subject Key Value Source : Type) where
   id : Subject
@@ -658,10 +707,7 @@ def TemporalObject.sourceVerifiedAttributesAtUsing [DecidableEq Subject] [Decida
     (obj : TemporalObject Instant Subject Key Value SourceText)
     (sourceValid : SourceText → Instant → Bool) (key : Key)
     (instant : Instant) : List (TemporalProperty Instant Subject Key Value SourceText) :=
-  (obj.attributesAt (fun reading t => sourceValid reading.source t) key instant).filter
-    (fun entry => match entry.basis with
-      | .recorded source => sourceValid source instant
-      | .interpreted _ => true)
+  Facts.verifiedAt obj.attributes sourceValid obj.id key instant
 
 /-- The existing day-precision API is a specialization, not another evidence rule. -/
 def TemporalObject.sourceVerifiedAttributesAt [DecidableEq Subject] [DecidableEq Key]

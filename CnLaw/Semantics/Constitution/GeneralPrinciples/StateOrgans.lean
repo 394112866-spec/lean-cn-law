@@ -609,11 +609,10 @@ def article1OnEffectiveDays (assertion : Day → Prop) : Prop :=
 @[legal_auxiliary "具名制度与按日给出的根本制度集合分别建模；不把任何单项制度自动升格为全集"]
 def Article1SystemFacts.fundamentalSetOn (facts : Article1SystemFacts) (day : Day) :
     Option PoliticalSystemSet :=
-  let object : TemporalObject Day OrgId SystemRole PoliticalSystemSet CnLaw.LawSource.SourceText :=
-    ⟨fundamentalSystemStatement.expected.state, [], facts.fundamentalSystemSets⟩
-  match object.sourceVerifiedAttributesAt facts.validity fundamentalSystemStatement.expected.role day with
-  | [entry] => some entry.value
-  | _ => none
+  let field := fundamentalSystemStatement.expected
+  ((Facts.readAt facts.fundamentalSystemSets
+    (fun source t => sourceInForce facts.validity t source) field.state field.role day).unique?).map (·.value)
+
 
 @[legal_auxiliary "两个制度集合以相等建模；不把集合与其一个成员等同"]
 def systemSetsEqual (socialist fundamental : PoliticalSystemSet) : Prop :=
@@ -1118,7 +1117,7 @@ structure Article1InstantInputs (Instant : Type) where
     List (SystemClassification reading)
   validity : CnLaw.LawSource.Provision → Option ProvisionWindow
   systemAttributes : List (TemporalProperty Instant OrgId SystemRole PoliticalSystemId CnLaw.LawSource.SourceText)
-  fundamentalSystemSets : List (TemporalProperty Instant OrgId SystemRole PoliticalSystemSet CnLaw.LawSource.SourceText)
+  fundamentalSystemSets : Facts Instant OrgId SystemRole PoliticalSystemSet
   choiceAt : Instant → Option FundamentalSystemReadingChoice
   chineseChoiceAt : Instant → Option FundamentalSystemReadingChoice
   actorHistory : IdentityHistory Instant CnLaw.LawSource.SourceText
@@ -1445,12 +1444,11 @@ example : Article1IdeologyObject.leadershipStatusAt ({featureFixture with attrib
 @[legal_auxiliary "在真实时点读取有据的根本制度属性；不要求先取得左侧的制度集合"]
 def Article1InstantInputs.fundamentalSetAt (inputs : Article1InstantInputs Instant)
     (instant : Instant) : Option PoliticalSystemSet :=
-  let object := PRC.withEvidence [] inputs.fundamentalSystemSets
-  match object.sourceVerifiedAttributesAtUsing
-      (fun source t => sourceInForce inputs.validity (inputs.clock.legalDay t) source)
-      fundamentalSystemStatement.expected.role instant with
-  | [entry] => some entry.value
-  | _ => none
+  let field := fundamentalSystemStatement.expected
+  ((Facts.readAt inputs.fundamentalSystemSets
+    (fun source t => sourceInForce inputs.validity (inputs.clock.legalDay t) source)
+    field.state field.role instant).unique?).map (·.value)
+
 
 @[legal_auxiliary "在真实时点核对首句和末句共用的所选社会主义制度集合"]
 def Article1InstantInputs.socialistSystemSetAt (inputs : Article1InstantInputs Instant)
