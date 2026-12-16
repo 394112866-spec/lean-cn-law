@@ -381,15 +381,10 @@ formalized_article article1Formalization
       chineseChoice : Instant → Option FundamentalSystemReadingChoice
       systemFacts : Facts Instant OrgId SystemRole PoliticalSystemId
 
-    -- AI: The fixed review payload needs one concrete type. Signed ticks carry sub-day
-    -- instants without picking a calendar; callers of each candidate choose their own type.
+    -- AI: Word display is independent of the law-source-backed competing readings.
     @[legal_model, legal_non_action] inductive Article1Paragraph2ReviewComponent where
       | ordinary (value : Article1Paragraph2Component)
       | typed (value : Article1Paragraph2Component) (binding : ReviewTypeBinding)
-      | alternatives (value : Article1Paragraph2Component)
-          (first second : LegalModel (Candidate (SystemProhibitionCase Int))) (binding : ReviewTypeBinding)
-      | targetAlternatives (value : Article1Paragraph2Component)
-          (general atDate : LegalModel (Candidate (Article1ProtectionTargetCase Int))) (binding : ReviewTypeBinding)
 
 
 
@@ -524,12 +519,11 @@ formalized_article article1Formalization
         (restrictedId restrictedConclusion restrictedNote : String) (facets : List ReviewScopeFacet) :=
       let first := subjectReading kind {} generalId generalConclusion generalNote
       let second := subjectReading kind restriction restrictedId restrictedConclusion restrictedNote
-      let attach := fun a b => Article1Paragraph2ReviewComponent.alternatives (.subjectClass kind) a b
-        (.alternativePolymorphicTerm ``ActorIdentityScope.conditionAtInstant)
       ClauseTree.retainedCandidates
-        (fun value => .word ⟨text, "subject", meaning, value, facets, [.conclusion, .scopeFacets]⟩)
-        (fun source facts => sourceValid source (facts.clock.legalDay facts.instant))
-          first second attach
+        (.word ⟨text, "subject", meaning,
+          .typed (.subjectClass kind) (.alternativePolymorphicTerm ``ActorIdentityScope.conditionAtInstant),
+          facets, [.conclusion, .scopeFacets]⟩)
+        (fun source facts => sourceValid source (facts.clock.legalDay facts.instant)) first second
     .phrase .sentence "整句禁止所述主体破坏所指的社会主义制度；主体条件与制度范围可以分别解释。" [
       .phrase .predicate "「禁止」作用于其后的行为描述，不是在枚举两类主体的处罚。" [
         (ClauseTree.word ⟨"禁止", "modality", "这条禁令属于中华人民共和国宪法；针对后述行为，不把中华人民共和国当作破坏行为的主体。", .typed (.prohibitiveForce fundamentalSystemProhibition.expected) (.term fundamentalSystemProhibition.expected), (prohibitionScope true), [.conclusion, .scopeFacets]⟩).scopeInContext context (prohibitionScope false),
@@ -596,14 +590,13 @@ formalized_article article1Formalization
                     supporting := [⟨protectionReadingContext.source, .relatedProvision,
                       "2018年新增中句提供同款解释语境；不独立证明末句应当限缩。"⟩] },
                   { candidate.2 with methods := [.systematic] }⟩
-              let attach := fun a b => Article1Paragraph2ReviewComponent.targetAlternatives
-                (.classifiedSystemFamily socialistSystemClass) a b
-                (.alternativePolymorphicTerm ``Article1ProtectionTarget.setsAtInstant)
               let targetSourceValid (source : CnLaw.LawSource.SourceText) (facts : Article1ProtectionTargetCase Int) :=
                 sourceValid source (facts.clock.legalDay facts.instant)
-              let word (value : Article1Paragraph2ReviewComponent) : ClauseTree Article1Paragraph2ReviewComponent :=
+              let word : ClauseTree Article1Paragraph2ReviewComponent :=
                 .citing ⟨`citedSystem, .nominal⟩ ⟨"制度", "system", "一般读法与首句共用同一时点所选解释下的社会主义制度集合；另可限于当时的中国特色社会主义制度。",
-                  value, [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩
+                                     .typed (.classifiedSystemFamily socialistSystemClass)
+                     (.alternativePolymorphicTerm ``Article1ProtectionTarget.setsAtInstant),
+                   [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩
                 (fun citing =>
                       match candidateAtRetainedSource? targetSourceValid citing general,
                         fundamentalSystemComponents.syntax.resolveFieldAt? `fundamentalClass
@@ -611,7 +604,7 @@ formalized_article article1Formalization
                       | some reading, some use => [CnLaw.Syntax.ArticleFieldUse.of `citedSystem reading use]
                       | _, _ => [])
               ClauseTree.retainedCandidates word targetSourceValid
-                general restricted attach (context := context) (withoutContext := fun c => { c with
+                general restricted (context := context) (withoutContext := fun c => { c with
                   explanation := "与款首共用同一时点所选解释下的社会主义制度集合；本版不登记依赖以后法源的限缩读法。"
                   scopeFacets := [⟨"客体范围", "只使用与款首共用的社会主义制度集合；本版不登记需由后版第二句支持的限缩读法。"⟩]
                   value := Article1Paragraph2ReviewComponent.typed (.classifiedSystemFamily socialistSystemClass) (.polymorphicTerm ``socialistSystemSetAt) }))]]],
