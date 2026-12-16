@@ -147,6 +147,26 @@ structure WindowEvidence (α : Type) where
   window : TemporalValidity.ProvisionWindow
   source : String
 
+/-- AI: Explicit commencement evidence for one step of a verified replacement chain. -/
+structure ReplacementStart (α : Type) where
+  edition : α
+  scope : TemporalValidity.ValidityScope
+  begins : TemporalValidity.Day
+  source : String
+
+/-- AI: Fill the ends only when the supplied rows are known to form a continuous
+supersession chain. The last row ends at the supplied next commencement.
+Duplicate or out-of-order cutovers return no result. -/
+def WindowEvidence.replacedBefore (next : TemporalValidity.Day) :
+    List (ReplacementStart α) → Option (List (WindowEvidence α))
+  | [] => some []
+  | first :: rest => do
+    let stop := (rest.head?.map ReplacementStart.begins).getD next
+    if first.begins < stop then
+      let windows ← replacedBefore next rest
+      pure (⟨first.edition, ⟨first.scope, first.begins, some (stop, .superseded)⟩, first.source⟩ :: windows)
+    else none
+
 /-- AI: One instrument's edition inputs for authored articles. Registered dates
 are not substituted for missing commencement evidence. -/
 structure ArticleDefaults (α : Type) where
