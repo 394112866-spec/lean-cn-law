@@ -290,14 +290,16 @@ def ClauseTree.scopeInContext {Component : Type u} (node : ClauseTree Component)
   .editionReview node fun source component =>
     some (if context source then component else { component with scopeFacets := withoutContext })
 
-/-- AI: Resolve an explicit typed field only when the target node is unique in the
-authored tree and the model has evidence at the requested source edition. -/
+/-- AI: Resolve a typed field only when the slot is unique and the entire authored
+tree matches the resolved target quotation, not merely a reused slot name. -/
 def ClauseTree.resolveFieldAt? (tree : ClauseTree Component) (slot : Lean.Name)
     (field : ClauseField Model Value) (citing : CnLaw.LawSource.SourceText)
     (policy : FieldVersionPolicy) (targets : List (LegalModel Model)) : Option (ClauseFieldUse Value) := do
-  let rooted ← tree.layout.tree? (tree.components.map SourceComponent.text)
+  let texts := tree.components.map SourceComponent.text
+  let rooted ← tree.layout.tree? texts
   let _ ← rooted.uniqueSlotSpan? slot
-  field.resolve? citing policy targets
+  let resolved ← field.resolve? citing policy targets
+  if String.join texts == resolved.target.quotation then some resolved else none
 
 /-- AI: Lower to existing publication/Norm interfaces without refilling any token. -/
 def ClauseTree.review (tree : ClauseTree Component)
