@@ -946,7 +946,7 @@ def chineseIdeologyFor (readingsAt : Instant → IdeologyId → List ConceptRead
     [partyLeadershipFeatureFor clock]⟩
 
 /-- AI：第二句从同一个时点的主义对象读取有法源的特征，不另设按日判断。 -/
-@[legal_model]
+@[legal_auxiliary "AI：第二句的时点查询复用同一属性记录和已绑定的法源"]
 def leadershipSentenceAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
     (evidenceAt : Instant → ReadingEvidence IdeologyId) (instant : Instant) : Prop :=
   let evidence := evidenceAt instant
