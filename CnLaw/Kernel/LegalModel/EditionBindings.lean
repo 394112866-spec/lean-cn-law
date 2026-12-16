@@ -31,4 +31,27 @@ def RetainedProvision.continuity {Edition : Type} [DecidableEq Edition]
       ((SourceText.inEdition ref binding.article binding.paragraph "").provision,
         { window with scope := .provision corpus binding.article binding.path })
 
+/-- Reuse a candidate at an independently verified retained source. Do not
+    carry it across laws, positions or changes in wording. Interpretive context
+    beyond the quoted provision must still be checked by the caller. -/
+def candidateAtRetainedSource? (inForce : SourceText → C → Prop) (source : SourceText)
+    (model : LegalModel (CnLaw.Interpretation.Candidate C)) :
+    Option (LegalModel (CnLaw.Interpretation.Candidate C)) := do
+  let original := model.reading.source
+  let target := source.provision
+  let .registered law := target.law | none
+  if original.provision.law != target.law ||
+      original.provision.article != target.article ||
+      original.provision.paragraph != target.paragraph ||
+      original.quotation != source.quotation then none
+  else
+    let candidate := model.expected
+    some ⟨{ model.reading with source := source },
+      { candidate with
+        id := if source = original then candidate.id else candidate.id ++ "@" ++ target.edition
+        provisionId := s!"{law}:{target.edition}:{target.article.key}:{target.paragraph}"
+        methods := model.reading.methods
+        applies := fun c => inForce source c ∧ candidate.applies c
+        holds := fun c => inForce source c ∧ candidate.holds c }⟩
+
 end CnLaw.LegalModel
