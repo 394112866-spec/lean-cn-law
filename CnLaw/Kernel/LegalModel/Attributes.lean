@@ -214,7 +214,20 @@ private def versionedCaseLabel (label : Expr) : MetaM String := do
   throwError "case name must be shorter than 512 characters"
 
 /-- 内部案例名由同一个版本化模型生成策略确定，作者无需维护索引。 -/
+private initialize versionedCaseNameCache :
+    SimplePersistentEnvExtension (Name × Array Name) (NameMap (Array Name)) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := fun names entry => names.insert entry.1 entry.2
+    addImportedFn := mkStateFromImportedEntries (fun names entry => names.insert entry.1 entry.2) {} }
+
+private theorem versionedIndexLt {index count actual : Nat}
+    (countEq : count = actual) (inBounds : index < count) : index < actual := by
+  rw [← countEq]
+  exact inBounds
+
 private def versionedCaseNames (decl : Name) : AttrM (Array Name) := do
+  if let some names := (versionedCaseNameCache.getState (← getEnv)).find? decl then
+    return names
   let count ← (do
     let expr ← Meta.mkAppM ``LegalModel.Versioned.ruleCount #[mkConst decl]
     let reduced ← Meta.whnf expr
@@ -248,14 +261,25 @@ initialize versionedModelTag : TagAttribute ←
     unless info.type.isAppOf ``LegalModel.Versioned do
       throwError "@[legal_versioned_model] requires a Versioned definition: {decl}"
     let cases ← versionedCaseNames decl
+    let countProof := mkPrivateName (← getEnv) (decl.str "checkedRuleCount")
+    let countType ← (do
+      let actual ← Meta.mkAppM ``LegalModel.Versioned.ruleCount #[mkConst decl]
+      Meta.mkEq (mkNatLit cases.size) actual
+      : MetaM Expr).run'
+    let countValue ← (Meta.mkEqRefl (mkNatLit cases.size)).run'
+    let declaration : Declaration := .thmDecl {
+      name := countProof, levelParams := info.levelParams, type := countType, value := countValue }
+    addDecl declaration
     modelTag.setTag decl
     for i in [:cases.size] do
       let caseName := cases[i]!
       let (type,value) ← (do
         let fn ← Meta.mkAppM ``LegalModel.Versioned.caseAt #[mkConst decl, mkNatLit i]
-        let .forallE _ goal _ _ ← Meta.whnf (← Meta.inferType fn)
-          | throwError "missing version case membership proof"
-        let proof ← Meta.mkDecideProof goal
+        let base := mkNatLit (i + 1)
+        let mut smallProof := mkApp (mkConst `Nat.le.refl) base
+        for _ in [i + 1:cases.size] do
+          smallProof ← Meta.mkAppM `Nat.le.step #[smallProof]
+        let proof ← Meta.mkAppM ``versionedIndexLt #[mkConst countProof, smallProof]
         let value := mkApp fn proof
         pure ((← Meta.inferType value),value)
         : MetaM (Expr × Expr)).run'
@@ -265,6 +289,7 @@ initialize versionedModelTag : TagAttribute ←
       addDecl declaration
       compileDecl declaration
       modelTag.setTag caseName
+    modifyEnv fun env => versionedCaseNameCache.addEntry env (decl, cases)
 
 /-- 映射模板只自动复用给同一法律、精确同文且模型值定义等价的案例。
 作者只声明版本化模型和一次术语映射；变更文本或模型值须另行声明。
@@ -377,6 +402,18 @@ private def deriveVersionedComponents (template group : Name) (adapter : Option 
     throwError "ordered review bindings need an OrderedSourceMapping: {template}"
   let binders := info.type.getAppArgs
   let base := binders[1]!
+  -- AI: For edition-independent reviews, reuse the template's text proofs.
+  -- This fast path is available only when Lean sees the adapter as the identity.
+  let adapter ← adapter.filterM fun transform => do
+    let identity ← (do
+      let fn := mkConst transform
+      let ty ← Meta.inferType fn
+      Meta.forallTelescopeReducing ty fun args _ =>
+        if args.size == 2 then
+          Meta.withTransparency .all (Meta.isDefEq (mkAppN fn args) args[0]!)
+        else pure false
+      : MetaM Bool).run'
+    pure !identity
   for caseName in ← versionedCaseNames group do
     let name := match caseName with
       | .str parent label => parent.str (label ++ "Components")

@@ -352,6 +352,16 @@ def Article.projectForReview (article : Article Edition) (family : CnLaw.Edition
 initialize articleProjectionTag : Lean.TagAttribute ←
   Lean.registerTagAttribute `article_review_projection "Compile a sentence's review syntax and typed references"
 
+/-- AI: Reuse the compiled geometry of the authored words. The equality keeps a
+caller from substituting a different layout or an unchecked tree. -/
+structure PreparedReviewLayout (layout : Layout) (tokens : List String) where
+  tree : Option Tree
+  checked : tree = layout.tree? tokens
+
+def Layout.prepareForReview (layout : Layout) (tokens : List String) :
+    PreparedReviewLayout layout tokens :=
+  ⟨layout.tree? tokens, rfl⟩
+
 /-- AI: Select using the same Versioned model and the same adapter as the generated frontend bindings. -/
 def ArticleSentence.atEdition? {Edition Value : Type} {Component : Type u} [DecidableEq Edition]
     (key : Lean.Name) {base : LegalModel Value} (versions : Versioned Edition Value)
@@ -360,12 +370,20 @@ def ArticleSentence.atEdition? {Edition Value : Type} {Component : Type u} [Deci
     (edition : Edition)
     (interpretations : Component → List ArticleSubreading := fun _ => [])
     (fieldUses : CnLaw.LawSource.SourceText → List ArticleFieldUse := fun _ => [])
-    (nodeReadings : CnLaw.LawSource.SourceText → List (Nat × ArticleSubreading) := fun _ => []) : Option ArticleSentence :=
+    (nodeReadings : CnLaw.LawSource.SourceText → List (Nat × ArticleSubreading) := fun _ => [])
+    (prepared : Option (PreparedReviewLayout layout (mapping.components.map SourceComponent.text)) := none) :
+    Option ArticleSentence :=
   match versions.ruleAt? edition with
   | none => none
   | some model =>
     let components := adapt mapping.components model.reading.source
-    match layout.tree? (components.map SourceComponent.text) with
+    let tokens := components.map SourceComponent.text
+    let tree? := match prepared with
+      | some checked =>
+        if tokens == mapping.components.map SourceComponent.text then checked.tree
+        else layout.tree? tokens
+      | none => layout.tree? tokens
+    match tree? with
     | none => none
     | some tree =>
       match ReadingTree.bind? tree model.reading with
@@ -376,7 +394,7 @@ def ArticleSentence.atEdition? {Edition Value : Type} {Component : Type u} [Deci
             (interpretations component.value).map fun sub => (i, sub))
         let generated := fun Instant => (layout.indexedProjections 0).2.filterMap fun (i, node) =>
           (node.generate bound Instant).map (fun value => (i, value))
-        some ⟨key, Value, model, components.map SourceComponent.text, selected, bound, generated,
+        some ⟨key, Value, model, tokens, selected, bound, generated,
           fieldUses model.reading.source⟩
 
 /-- AI: Resolve the retained edition before constructing its sentence views. Only the
@@ -385,19 +403,23 @@ def Article.atInstant [DecidableEq Edition] (article : Article Edition)
     (family : CnLaw.Edition.Family Edition) (evidence : List (CnLaw.Edition.WindowEvidence Edition))
     (editions : List Edition) (clock : CnLaw.TemporalValidity.EditionClock Instant)
     (readingAt : ConceptReading → Instant → Bool) (instant : Instant) : List ArticleSentence :=
-  let active := editions.filter fun edition =>
-    match family.reference? edition with
+  let day := clock.legalDay instant
+  let validReference := fun ref =>
+    match family.windowFor? evidence ref with
     | none => false
-    | some ref =>
-      match family.windowFor? evidence ref with
-      | none => false
-      | some window => window.validInterval &&
-        decide (window.statusAtInstant clock instant = .inForce)
+    | some window => window.validInterval && decide (window.statusAt day = .inForce)
+  let active := editions.filterMap fun edition => do
+    let ref ← family.reference? edition
+    if validReference ref then some (edition, ref) else none
   match active with
-  | [edition] => (article edition).filterMap fun clause =>
+  | [(edition, current)] => (article edition).filterMap fun clause =>
       let applies := fun reading =>
-        sourceInForce (editionWindowFor? family evidence) (clock.legalDay instant) reading.source &&
-          readingAt reading instant
+        let sourceActive := match reading.source.provision.law with
+          | .registered instrument =>
+            let ref : CnLaw.Edition.Reference := ⟨instrument, reading.source.provision.edition⟩
+            ref == current || validReference ref
+          | _ => false
+        sourceActive && readingAt reading instant
       if applies clause.model.reading then
         some { clause with subreadings := clause.subreadings.filter (fun sub => applies sub.2.model.reading) }
       else none
@@ -670,11 +692,15 @@ macro_rules
         let refs ← match refs with
           | some fn => pure fn
           | none => `(fun _ => [])
+        let cached := mkIdentFrom mapping (mapping.getId.str "preparedLayout")
+        clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "AI: reuse the verified text layout across retained editions"]
+          private def $cached :=
+            (ClauseTree.layout $authored).prepareForReview (($mapping).components.map CnLaw.LegalModel.SourceComponent.text)))
         let key := quote mapping.getId
         views := views.push (← `(fun edition =>
           ArticleSentence.atEdition? $key $history $mapping (ClauseTree.layout $authored) $adapt edition $extract
             (fun source => ClauseTree.references source $authored ++ $refs source)
-            (ClauseTree.editionSubreadings $authored)))
+            (ClauseTree.editionSubreadings $authored) (some $cached)))
       | `(articleSentenceSpec| syntax_clause $layout:term $[subreadings_by $extract:term]? $[syntax_bindings $put:term]? => $cmd:command) =>
         let extract ← match extract with
           | some fn => `($fn)

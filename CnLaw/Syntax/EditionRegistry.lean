@@ -1,3 +1,4 @@
+import CnLaw.Generated.CorpusTextPins
 import Lean
 import CnLaw.Kernel.LegalModel.Attributes
 
@@ -51,7 +52,7 @@ declare_syntax_cat editionCatalogRow
 declare_syntax_cat editionCommencementSpec
 syntax "commences " num &" announced_at " str : editionCommencementSpec
 syntax "commences " num &" pin_for_use " ident : editionCommencementSpec
-syntax "| " ident " => " str &" text " str &" sha256 " str
+syntax "| " ident " => " str &" text " str
   (editionHistoryAlias)? (editionCommencementSpec)? : editionCatalogRow
 syntax (name := editionCatalogCmd) "edition_catalog " ident " for " str &" titled " str
   &" successive " ident &" legacy_windows " ident &" since " str " where " editionCatalogRow+ : command
@@ -71,7 +72,7 @@ macro_rules
     let defaults := mkIdentFrom family (Name.mkSimple "articleEditionDefaults")
     for row in rows do
       match row with
-      | `(editionCatalogRow| | $id:ident => $date:str text $locator:str sha256 $hash:str
+      | `(editionCatalogRow| | $id:ident => $date:str text $locator:str
           $[$history:editionHistoryAlias]? $[$commencement:editionCommencementSpec]?) =>
         keyRows := keyRows.push (← `(editionIdentityRow| | $id => $date $[$history]?))
         let key := mkIdentFrom id (kind.getId ++ id.getId)
@@ -90,7 +91,8 @@ macro_rules
                     deprecated $quoteName (since := $aliasDate)] abbrev $old : CnLaw.Edition.Version := $quoteName))
                 `(some (CnLaw.Edition.CatalogCommencement.pinned $day))
             | other => Macro.throwErrorAt other "expected commencement evidence"
-        catalogRows := catalogRows.push (← `(⟨$key, ⟨$locator, $hash⟩, $start⟩))
+        catalogRows := catalogRows.push (← `(⟨$key, ⟨$locator,
+          (CnLaw.CorpusTextPins.lookup? $locator).get (by decide)⟩, $start⟩))
       | other => Macro.throwErrorAt other "expected a version catalog row"
     let commands : Array (TSyntax `command) := #[
       ← `(edition_keys $kind for $instrument deprecated_aliases $aliasDate where $keyRows*),

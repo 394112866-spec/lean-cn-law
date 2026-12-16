@@ -21,18 +21,14 @@ def complete_source_articles(source: dict):
     if text is None:
         return []
     from parsers import parse_single_markdown
-    manifest = (ROOT / text["manifest"]).resolve()
-    file = (manifest.parent / text["file"]).resolve()
-    if not (manifest.is_relative_to(ROOT / "corpus") and file.is_relative_to(ROOT / "corpus")):
-        raise ValueError("Complete source evidence must be in the corpus")
-    [row] = [r for r in json.loads(manifest.read_text(encoding="utf-8"))
-             if r["file"] == text["file"]]
+    from corpus_checksums import read_verified_corpus
+    manifest = json.loads((ROOT / "corpus/manifest.json").read_text(encoding="utf-8"))
+    [row] = [r for r in manifest.get("archived_texts", []) if r["local_file"] == text]
     if (row.get("law_id"), row.get("edition"), row.get("kind")) != (
             source["law"], source["edition"], "consolidated_edition"):
-        raise ValueError(f"Complete source does not attest the registered law edition: {file}")
-    raw = file.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != row["body_sha256"]:
-        raise ValueError(f"Complete source digest mismatch: {file}")
+        raise ValueError(f"Complete source does not attest the registered law edition: {text}")
+    raw = read_verified_corpus(ROOT, row)[text]
+    file = ROOT / text
     return parse_single_markdown(source["law"], file, file.relative_to(ROOT).as_posix(), source_bytes=raw)
 
 

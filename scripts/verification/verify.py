@@ -178,11 +178,13 @@ def strip_lean_comments_and_strings(text: str) -> str:
 
 
 def verify_corpus_checksums() -> None:
-    from corpus_checksums import read_verified_corpus
+    from corpus_checksums import read_verified_corpus, sync_archive_text_pins, verify_corpus_inventory
 
     manifest = json.loads((ROOT / "corpus" / "manifest.json").read_text(encoding="utf-8"))
     corpora = manifest.get("corpora", [])
-    texts = corpora + manifest.get("historical_editions", [])
+    verify_corpus_inventory(ROOT, manifest)
+    sync_archive_text_pins(ROOT, manifest, check=True)
+    texts = corpora + manifest.get("historical_editions", []) + manifest.get("archived_texts", [])
     verified_directories = {}
     for entry in texts:
         try:

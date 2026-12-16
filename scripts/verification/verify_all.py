@@ -15,6 +15,7 @@ STAGES = {
         ("build_defect_ledger.py", "--check-topic"),
     ),
     "regenerate": (
+        ("corpus_checksums.py",),
         ("build_skeleton.py",),
         ("build_site.py", "--exclude-phase3"),
     ),

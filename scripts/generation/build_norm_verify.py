@@ -323,7 +323,7 @@ def attach_reviewed_law_aliases(sources: dict[str, dict], *, corpora=None, index
     if corpora is None:
         corpora = json.loads((root / "corpus/manifest.json").read_text(encoding="utf-8"))["corpora"]
     if links is None:
-        links = json.loads((root / "corpus/catalog/sources.json").read_text(encoding="utf-8")).get("law_identity_links", [])
+        links = json.loads((root / "corpus/manifest.json").read_text(encoding="utf-8"))["statute_catalog"].get("law_identity_links", [])
     index = load_national_index() if index is None else index
     result = {name: {**row, "law_aliases": []} for name, row in sources.items()}
     proposals = {}
@@ -371,7 +371,7 @@ def norm_data_module(meta: dict) -> str | None:
 
 
 def national_validity_anchors() -> list[dict]:
-    catalogue = json.loads((ROOT / "corpus/catalog/sources.json").read_text(encoding="utf-8"))
+    catalogue = json.loads((ROOT / "corpus/manifest.json").read_text(encoding="utf-8"))["statute_catalog"]
     return catalogue.get("commencement_provisions", [])
 
 
@@ -424,37 +424,29 @@ def print_registration_candidates(claim: dict, index: list[dict], declaration: s
 def historical_text(law: str, edition: str) -> tuple[str, str] | None:
     """Resolve only independently registered pinned historical files or explicit
     corpus reconstruction evidence; never infer an edition from effective date."""
-    rows = []
-    for manifest in sorted((ROOT / "corpus").rglob("sources.json")):
-        raw = json.loads(manifest.read_text(encoding="utf-8"))
-        if not isinstance(raw, list):
-            continue
-        for row in raw:
-            if isinstance(row, dict) and (row.get("law_id"), row.get("edition")) == (law, edition):
-                rows.append((manifest, row))
-    official = [(m, r) for m, r in rows if r.get("kind") == "consolidated_edition"]
-    reconstructed = [(m, r) for m, r in rows if r.get("kind") == "amendment_decision" and r.get("reconstruction")]
+    from corpus_checksums import read_verified_corpus
+    manifest = json.loads((ROOT / "corpus/manifest.json").read_text(encoding="utf-8"))
+    rows = [r for r in manifest.get("archived_texts", [])
+            if (r.get("law_id"), r.get("edition")) == (law, edition)]
+    official = [r for r in rows if r.get("kind") == "consolidated_edition"]
+    reconstructed = [r for r in rows if r.get("kind") == "amendment_decision" and r.get("reconstruction")]
     selected = official or reconstructed
     if len(selected) != 1:
         return None
-    manifest, row = selected[0]
-    path = (manifest.parent / row["file"]).resolve()
-    if not path.is_relative_to(manifest.parent.resolve()) or not path.is_file():
-        raise ValueError(f"Invalid historical source: {path}")
-    data = path.read_bytes()
-    if hashlib.sha256(data).hexdigest() != row["body_sha256"]:
-        raise ValueError(f"Historical source digest mismatch: {path}")
+    row = selected[0]
+    path = ROOT / row["local_file"]
+    data = read_verified_corpus(ROOT, row)[row["local_file"]]
     if official:
         return data.decode("utf-8"), "fixed official text"
     reconstruction = row["reconstruction"]
     if (set(reconstruction) != {"program", "year"} or type(reconstruction["year"]) is not int or
             Path(reconstruction["program"]).name != reconstruction["program"]):
-        raise ValueError(f"Invalid reconstruction registration: {manifest}")
-    program = (manifest.parent / reconstruction["program"]).resolve()
-    if not program.is_relative_to(manifest.parent.resolve()) or program.suffix != ".py" or not program.is_file():
+        raise ValueError(f"Invalid reconstruction registration: {path}")
+    program = (path.parent / reconstruction["program"]).resolve()
+    if not program.is_relative_to(path.parent.resolve()) or program.suffix != ".py" or not program.is_file():
         raise ValueError(f"Invalid reconstruction program: {program}")
     text = subprocess.check_output([sys.executable, str(program), "--year", str(reconstruction["year"])],
-                                   cwd=manifest.parent, text=True, encoding="utf-8")
+                                   cwd=path.parent, text=True, encoding="utf-8")
     return text, "amendment-derived reconstruction"
 
 

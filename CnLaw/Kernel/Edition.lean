@@ -178,16 +178,9 @@ structure CatalogEvidence (instrument : String) where
   pinned : List (Key instrument × PinnedVersion)
   deriving Inhabited
 
-/-- AI: Check the declared text locators and digest format once, when compiling
-the catalog. Querying earlier and later law must not recheck the digest characters. -/
-def CatalogRow.validTexts {instrument : String} (rows : List (CatalogRow instrument)) : Bool :=
-  rows.all fun row => !row.text.locator.isEmpty && row.text.sha256.length == 64 &&
-    row.text.sha256.toList.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f'))
-
 /-- AI: Only an explicitly declared replacement chain may derive end dates from
 successor commencements. Located text alone adds no legal effect. -/
-def CatalogRow.compileSuccessive {instrument : String} (rows : List (CatalogRow instrument))
-    (_validTexts : validTexts rows = true := by decide) : Option (CatalogEvidence instrument) := do
+def CatalogRow.compileSuccessive {instrument : String} (rows : List (CatalogRow instrument)) : Option (CatalogEvidence instrument) := do
   let active := rows.filterMap fun row => row.commencement.map fun start => (row, start)
   let rec collect : List (CatalogRow instrument × CatalogCommencement) →
       Option (CatalogEvidence instrument)

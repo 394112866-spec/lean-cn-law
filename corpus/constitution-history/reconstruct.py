@@ -1,4 +1,4 @@
-"""Replay the five intermediate working texts. Source snapshots are pinned in sources.json."""
+"""Replay the five intermediate working texts."""
 import hashlib
 import json
 import re
@@ -6,13 +6,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DATES = {1979: 19790701, 1980: 19800910, 1988: 19880412, 1993: 19930329, 1999: 19990315}
-SOURCES = {r["file"]: r for r in json.loads((ROOT / "sources.json").read_text())}
+SOURCES = {Path(r["local_file"]).name: r for r in
+           json.loads((ROOT.parent / "manifest.json").read_text(encoding="utf-8"))["archived_texts"]
+           if Path(r["local_file"]).parent.as_posix() == "corpus/constitution-history"}
 
 
 def source(kind, year):
     key = f"{kind}-{year}.txt"
     data = (ROOT / key).read_bytes()
-    assert hashlib.sha256(data).hexdigest() == SOURCES[key]["body_sha256"], key
+    assert hashlib.sha256(data).hexdigest() == SOURCES[key]["sha256"], key
     return data.decode()
 
 

@@ -689,22 +689,22 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
             body = "第一条 测试甲。\n第二条 测试乙。\n".encode()
             (corpus / "edition.txt").write_bytes(body)
             row = {"law_id": "fixture", "edition": "v1", "kind": "consolidated_edition",
-                   "file": "edition.txt", "body_sha256": hashlib.sha256(body).hexdigest()}
-            manifest = corpus / "sources.json"
-            manifest.write_text(json.dumps([row]))
+                   "local_file": "corpus/edition.txt", "sha256": hashlib.sha256(body).hexdigest()}
+            manifest = corpus / "manifest.json"
+            manifest.write_text(json.dumps({"archived_texts": [row]}))
             with patch.object(generator, "ROOT", root):
                 generator.historical_text.cache_clear()
                 self.addCleanup(generator.historical_text.cache_clear)
                 self.assertEqual(generator.historical_text("fixture", "v1"),
                                  (body.decode(), "fixed official text"))
                 self.assertIsNone(generator.historical_text("fixture", "v2"))
-                manifest.write_text(json.dumps([row, row]))
+                manifest.write_text(json.dumps({"archived_texts": [row, row]}))
                 generator.historical_text.cache_clear()
                 self.assertIsNone(generator.historical_text("fixture", "v1"))
-                manifest.write_text(json.dumps([row]))
+                manifest.write_text(json.dumps({"archived_texts": [row]}))
                 (corpus / "edition.txt").write_bytes(b"wrong edition")
                 generator.historical_text.cache_clear()
-                with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
                     generator.historical_text("fixture", "v1")
 
     def test_historical_article_uses_printed_position_not_current_numbering(self):
