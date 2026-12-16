@@ -220,11 +220,6 @@ private initialize versionedCaseNameCache :
     addEntryFn := fun names entry => names.insert entry.1 entry.2
     addImportedFn := mkStateFromImportedEntries (fun names entry => names.insert entry.1 entry.2) {} }
 
-private theorem versionedIndexLt {index count actual : Nat}
-    (countEq : count = actual) (inBounds : index < count) : index < actual := by
-  rw [← countEq]
-  exact inBounds
-
 private def versionedCaseNames (decl : Name) : AttrM (Array Name) := do
   if let some names := (versionedCaseNameCache.getState (← getEnv)).find? decl then
     return names
@@ -279,7 +274,8 @@ initialize versionedModelTag : TagAttribute ←
         let mut smallProof := mkApp (mkConst `Nat.le.refl) base
         for _ in [i + 1:cases.size] do
           smallProof ← Meta.mkAppM `Nat.le.step #[smallProof]
-        let proof ← Meta.mkAppM ``versionedIndexLt #[mkConst countProof, smallProof]
+        let bound ← Meta.mkAppM ``Nat.le_of_eq #[mkConst countProof]
+        let proof ← Meta.mkAppM ``Nat.lt_of_lt_of_le #[smallProof, bound]
         let value := mkApp fn proof
         pure ((← Meta.inferType value),value)
         : MetaM (Expr × Expr)).run'

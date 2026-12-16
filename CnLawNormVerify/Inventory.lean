@@ -111,7 +111,9 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
       (clauseGrammar && category == `command && keyword == "reviewed_clause") ||
       (editionGrammar && ((category == `editionIdentityRow && keyword == "|") ||
         (category == `editionHistoryAlias && keyword == "legacy_suffix") ||
-        (category == `command && ["edition_keys", "editions"].contains keyword))) then return #[]
+        (category == `editionDatePair && keyword == "(") ||
+        (category == `editionDateGroup && keyword == "") ||
+        (category == `command && ["edition_keys", "edition_family"].contains keyword))) then return #[]
   if kind == ``Parser.Command.syntaxCat &&
       ((articleGrammar && [`articleSentenceSpec, `articleStaticModelSpec].contains cmd[2].getId) ||
        (editionGrammar && #[`editionIdentityRow, `editionHistoryAlias, `editionDatePair, `editionDateGroup].contains cmd[2].getId)) then return #[]
@@ -121,7 +123,7 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
       let pattern := alt[1][0]
       let keyword := (Syntax.getQuotContent pattern)[0].getAtomVal
       (articleGrammar && keyword == "formalized_article") ||
-        (clauseGrammar && keyword == "reviewed_clause") || (editionGrammar && ["edition_keys", "editions"].contains keyword)) then
+        (clauseGrammar && keyword == "reviewed_clause") || (editionGrammar && ["edition_keys", "edition_family"].contains keyword)) then
       return #[]
   -- AI: The one inline term macro spells and projects the same ClauseField.
   if syntaxModule == `CnLaw.Kernel.LegalModel.EditionBindings &&
