@@ -950,10 +950,11 @@ def chineseIdeologyFor (readingsAt : Instant → IdeologyId → List ConceptRead
 def leadershipSentenceAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
     (evidenceAt : Instant → ReadingEvidence IdeologyId) (instant : Instant) : Prop :=
   let evidence := evidenceAt instant
-  let concept := chineseIdeologyFor (fun _ => evidence.readings) clock instant
-  (concept.sourceVerifiedAttributesAtUsing
-    (fun source t => sourceInForce (evidenceAt t).validity (clock.legalDay t) source)
-    partyLeadershipFeature.key instant).any (·.value == partyLeadershipFeature.value) = true
+  let day := clock.legalDay instant
+  (Facts.verifiedAt [partyLeadershipFeature]
+    (fun source d => sourceInForce evidence.validity d source)
+      partyLeadershipFeature.subject partyLeadershipFeature.key day).any
+        (·.value == partyLeadershipFeature.value) = true
 
 example :
     let clock : CnLaw.TemporalValidity.EditionClock (Day × Bool) := ⟨Prod.fst⟩
