@@ -177,12 +177,6 @@ def workerClassFor (Instant : Type) : TemporalPersonCollection Instant Collectiv
 def workerPeasantAllianceFor (Instant : Type) : TemporalPersonCollection Instant CollectiveConcept :=
   ⟨.workerPeasantAlliance, stateNatureReadings, []⟩
 
-@[legal_auxiliary "工人阶级的日精度兼容视图，任意时点查询复用同一身份"]
-abbrev workerClass := workerClassFor Day
-
-@[legal_auxiliary "工农联盟的日精度兼容视图，任意时点查询复用同一身份"]
-abbrev workerPeasantAlliance := workerPeasantAllianceFor Day
-
 @[legal_auxiliary "工人作为人的身份属性；本款没有给出完整认定标准"]
 def workerStatus : TemporalPersonStatus :=
   ⟨.worker, stateNatureReadings⟩
@@ -190,7 +184,7 @@ def workerStatus : TemporalPersonStatus :=
 @[legal_auxiliary "工人身份限定此处指称的阶级，不设身份与成员资格等价"]
 def workerClassQualifier :
     PropertyAttribution CollectiveConcept TemporalPersonStatus :=
-  ⟨workerClass.id, workerStatus⟩
+  ⟨.workerClass, workerStatus⟩
 
 @[legal_auxiliary "农民是人的时变身份；本款没有给出完整认定标准"]
 def peasantStatus : TemporalPersonStatus := ⟨.peasant, stateNatureReadings⟩
@@ -205,15 +199,11 @@ structure WorkerPeasantAllianceModel (Instant : Type) where
 def workerPeasantAllianceModelFor (Instant : Type) : WorkerPeasantAllianceModel Instant :=
   ⟨workerStatus, peasantStatus, workerPeasantAllianceFor Instant⟩
 
-@[legal_auxiliary "保留日期粒度的内部 Norm 兼容视图，词卡引用任意时点模型"]
-abbrev workerPeasantAllianceModel := workerPeasantAllianceModelFor Day
-
 @[legal_auxiliary "只计算已知的同一时点工农候选范围，不填充联盟成员"]
 def workerPeasantCandidatesAt
     (range : TemporalPersonStatus → TemporalMemberSet Instant PersonId) (instant : Instant) :
     Option (PersonId → Prop) :=
-  unionPersonRangesAt (range workerPeasantAllianceModel.workers)
-    (range workerPeasantAllianceModel.peasants) instant
+  unionPersonRangesAt (range workerStatus) (range peasantStatus) instant
 
 @[legal_auxiliary "两个已知候选范围的并集化简，不推出联盟成员资格"]
 theorem workerPeasantCandidatesAt_of_known
@@ -221,36 +211,17 @@ theorem workerPeasantCandidatesAt_of_known
     (workers peasants : PersonId → Prop)
     (hw : range workerStatus instant = some workers) (hp : range peasantStatus instant = some peasants) :
     workerPeasantCandidatesAt range instant = some (fun person => workers person ∨ peasants person) := by
-  simp [workerPeasantCandidatesAt, workerPeasantAllianceModel, workerPeasantAllianceModelFor, unionPersonRangesAt, TemporalMemberSet.union, TemporalMemberSet.combine, hw, hp]
+  simp [workerPeasantCandidatesAt, unionPersonRangesAt, TemporalMemberSet.union, TemporalMemberSet.combine, hw, hp]
 
 @[legal_auxiliary "基础关系保持同一主体，联盟成员的时点类型由查询方决定"]
 def workerPeasantFoundationFor (Instant : Type) :
     FoundationRelation OrgId (TemporalPersonCollection Instant CollectiveConcept) :=
   ⟨PRC.id, (workerPeasantAllianceModelFor Instant).alliance⟩
 
-@[legal_model] def workerPeasantFoundation :
-    FoundationRelation OrgId (TemporalPersonCollection Day CollectiveConcept) :=
-  workerPeasantFoundationFor Day
-
-@[legal_auxiliary "只记录本版宪法表述的属性适用期间，不把版本生效日当作国家成立日"]
-def prcStateNaturePeriod : PropertyPeriod Day :=
-  PropertyPeriod.ofDays stateStatusArticle.window.begins (stateStatusArticle.window.ending.map Prod.fst)
-
 @[legal_auxiliary "该款指称人民民主专政这个制度概念，不要求给出某日的具体制度标识"]
 def peoplesDemocraticDictatorshipConcept : PoliticalSystemConcept :=
   ⟨.peoplesDemocraticDictatorship, stateNatureReadings⟩
 
-@[legal_auxiliary "本款用的已注明法源的性质记录类型"]
-private abbrev StateNatureRecord (Value : Type) :=
-  TemporalProperty Day OrgId _root_.Unit Value CnLaw.LawSource.SourceText
-
-@[legal_auxiliary "把本款明确陈述的性质归给既有组织并注明出处与期间"]
-private def recordStateNature (value : Value) : StateNatureRecord Value :=
-  ⟨PRC.id, (), value, prcStateNaturePeriod,
-    .recorded (constitutionFamily.source .enacted1982 1 "1" stateNatureReading.source.quotation)⟩
-
-@[legal_auxiliary "国家归类是同一组织的五项属性之一；不与其余四项混同"]
-def prcStateCategory := recordStateNature stateOrgType
 @[legal_auxiliary "「国家」的类别身份稳定；这里只登记第一条如何使用这一类别，不给出普遍认定标准"]
 def article1StateCategoryConcept : OrganizationCategory :=
   ⟨stateOrgType, stateNatureReadings.map fun reading => { reading with
@@ -262,8 +233,8 @@ def article1StateCategoryAt (clock : CnLaw.TemporalValidity.EditionClock Instant
     (organization : TemporalOrganization) (instant : Instant) : FactStatus :=
   let records : List (OrganizationCategoryRecord Instant) :=
     article1StateCategoryConcept.readings.map fun reading =>
-      ⟨prcStateCategory.subject, article1StateCategoryConcept.id, true,
-        ⟨fun t => prcStateNaturePeriod.contains (clock.legalDay t)⟩, .recorded reading.source⟩
+      ⟨PRC.id, article1StateCategoryConcept.id, true,
+        ⟨fun t => stateStatusArticle.window.statusAtInstant clock t = .inForce⟩, .recorded reading.source⟩
   organization.categoryStatusAt records
     (fun source t => sourceInForce constitutionEffectFor (clock.legalDay t) source)
     article1StateCategoryConcept.id instant
@@ -271,16 +242,7 @@ def article1StateCategoryAt (clock : CnLaw.TemporalValidity.EditionClock Instant
 @[legal_auxiliary "工人阶级语境中的领导动作；与其他领导用法共享动作标识"]
 def workerLeadershipAction : TemporalAction := ⟨.lead, stateNatureReadings⟩
 
-@[legal_auxiliary "领导性质记录：领导者与动作"]
-def prcLeadership := recordStateNature (workerClass, workerLeadershipAction)
-@[legal_auxiliary "基础性质记录：对象与构成基础的人的集合"]
-def prcFoundation := recordStateNature workerPeasantFoundation
-@[legal_auxiliary "制度性质记录"]
-def prcPoliticalSystem := recordStateNature peoplesDemocraticDictatorshipConcept.id
-@[legal_auxiliary "主义性质记录：身份固定，含义另按时点和法源查阅"]
-def prcIdeology := recordStateNature IdeologyId.socialism
-
-/-- 整款的结构化值。各字段复用既有记录，不重复建立对象、性质或法源。 -/
+/-- AI：第一款的法律断言；国家及其五项性质在这个结构中一起声明。 -/
 @[legal_auxiliary "整款的可复用数据结构，不另定法律判断"]
 structure Article1StateNatureAssertion (Instant : Type) where
   organization : TemporalOrganization
@@ -291,15 +253,11 @@ structure Article1StateNatureAssertion (Instant : Type) where
   ideology : IdeologyId
   validity : ProvisionWindow
 
-@[legal_auxiliary "整款声明复用同一主体和五项属性（含国家类别）；不拷贝或补造日内成员记录"]
+@[legal_auxiliary "整款声明同一主体和五项属性；不补造时点成员记录"]
 def article1StateNatureAssertionFor (Instant : Type) : Article1StateNatureAssertion Instant :=
-  ⟨PRC, prcStateCategory.value, (workerClassFor Instant, prcLeadership.value.2),
-    ⟨prcFoundation.value.subject, workerPeasantAllianceFor Instant⟩,
-    prcPoliticalSystem.value, prcIdeology.value, stateStatusArticle.window⟩
-
-@[legal_auxiliary "保留 Norm 投影的日历视图，复用同一个整款声明"]
-def article1StateNatureAssertion : Article1StateNatureAssertion Day :=
-  article1StateNatureAssertionFor Day
+  ⟨PRC, article1StateCategoryConcept.id, (workerClassFor Instant, workerLeadershipAction),
+    workerPeasantFoundationFor Instant, peoplesDemocraticDictatorshipConcept.id,
+    .socialism, stateStatusArticle.window⟩
 
 /-- 按法律时点查询整款值；只把版别窗口通过法律日历投影，不替群体补造时点事实。 -/
 @[legal_auxiliary "法源只给到日；调用方选择具体时点类型与法律日历"]
@@ -315,14 +273,15 @@ example : (article1StateNatureAtInstant (⟨Prod.fst⟩ :
     CnLaw.TemporalValidity.EditionClock (Day × Nat)) (19821204, 0)).isSome = true := by decide
 
 @[legal_model] def constitutionalStateNature : LegalModel (List StatePrinciple) :=
+  let assertion := article1StateNatureAssertionFor Day
   ⟨stateNatureReading, [
-    .stateNatureProperty (.organizationCategory article1StateNatureAssertion.category),
-    .stateNatureProperty (.leadership article1StateNatureAssertion.leadership.1.id
-      article1StateNatureAssertion.leadership.2.id),
-    .stateNatureProperty (.basedOn ⟨article1StateNatureAssertion.foundation.subject,
-      article1StateNatureAssertion.foundation.basis.id⟩ .foundation),
-    .stateNatureProperty (.politicalSystem article1StateNatureAssertion.politicalSystem),
-    .stateNatureProperty (.ideology article1StateNatureAssertion.ideology)]⟩
+    .stateNatureProperty (.organizationCategory assertion.category),
+    .stateNatureProperty (.leadership assertion.leadership.1.id
+      assertion.leadership.2.id),
+    .stateNatureProperty (.basedOn ⟨assertion.foundation.subject,
+      assertion.foundation.basis.id⟩ .foundation),
+    .stateNatureProperty (.politicalSystem assertion.politicalSystem),
+    .stateNatureProperty (.ideology assertion.ideology)]⟩
 
 /-- 现有组织名称接口的两个只读视图，沿用整款的同一个 Reading，
 不新增独立引文、解释或生效日期。 -/
@@ -338,42 +297,21 @@ example : (article1StateNatureAtInstant (⟨Prod.fst⟩ :
 @[legal_model, legal_organization] def stateOrgTypeNames : IdentityNames stateOrgTypeView :=
   ⟨["国家"], by decide, by decide, by decide, false, []⟩
 
-/-- 查询同一组织在指定时点有据的性质。记录仍归条文所有，组织身份不复制。 -/
-@[legal_auxiliary "从时变组织按日查询本款登记的原值"]
-def stateNaturePropertyAt (organization : TemporalOrganization)
-    (record : StateNatureRecord Value) (day : Day) : Option Value :=
-  match (organization.withEvidence [] [record]).attributesAt (fun _ _ => false) () day with
-  | [entry] => some entry.value
-  | _ => none
-
-@[legal_auxiliary "五项属性（含国家类别）都在该时点归于同一个组织"]
-def hasRecordedStateNature (organization : TemporalOrganization) (day : Day) : Prop :=
-  article1StateCategoryAt CnLaw.TemporalValidity.dateClock organization day = .established ∧
-  (stateNaturePropertyAt organization prcLeadership day).isSome = true ∧
-  (stateNaturePropertyAt organization prcFoundation day).isSome = true ∧
-  (stateNaturePropertyAt organization prcPoliticalSystem day).isSome = true ∧
-  (stateNaturePropertyAt organization prcIdeology day).isSome = true
-
-@[legal_auxiliary "任意时点的有据整款断言；法律日历只负责核对原文效力"]
+@[legal_auxiliary "整款性质直接读取时点断言，未确定其他组织有这些性质"]
 def hasRecordedStateNatureAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
     (organization : TemporalOrganization) (instant : Instant) : Prop :=
-  hasRecordedStateNature organization (clock.legalDay instant)
+  organization.id = PRC.id ∧ (article1StateNatureAtInstant clock instant).isSome = true
 
-@[legal_auxiliary "原文直接记载五项属性；不以另行选择主义的解释为前提"]
-def stateNatureOn (day : Day) : Prop :=
-  hasRecordedStateNature PRC day
-
-example (other : TemporalOrganization) (different : other.id ≠ PRC.id) (day : Day) :
-    ¬ hasRecordedStateNature other day := by
-  intro has
-  have missing : stateNaturePropertyAt other prcLeadership day = none := by
-    simp [stateNaturePropertyAt, TemporalOrganization.withEvidence, TemporalObject.attributesAt,
-      TemporalProperty.entriesAt, prcLeadership, recordStateNature, Ne.symm different]
-  simpa [missing] using has.2.1
+example (clock : CnLaw.TemporalValidity.EditionClock Instant)
+    (organization : TemporalOrganization) (different : organization.id ≠ PRC.id) (instant : Instant) :
+    ¬ hasRecordedStateNatureAt clock organization instant := by
+  intro h
+  exact different h.1
 
 @[legal_model] def constitutionalStateNatureInForce : LegalModel Prop :=
-  ⟨constitutionalStateNature.reading,
-    holdsDuring stateStatusArticle.window CnLaw.TemporalValidity.dateClock stateNatureOn⟩
+  ⟨constitutionalStateNature.reading, ∀ (Instant : Type)
+    (clock : CnLaw.TemporalValidity.EditionClock Instant),
+    holdsDuring stateStatusArticle.window clock (hasRecordedStateNatureAt clock PRC)⟩
 
 @[legal_auxiliary "按适用时点解释第1款中作为国家性质的基础关系"]
 def foundationQualifier : TemporalQualifier :=
@@ -382,16 +320,18 @@ def foundationQualifier : TemporalQualifier :=
 @[legal_auxiliary "领导性质修饰中华人民共和国"]
 def workerLeadershipAttribution (Instant : Type) :
     PropertyAttribution OrgId (TemporalPersonCollection Instant CollectiveConcept × TemporalAction) :=
-  ⟨prcLeadership.subject, (workerClassFor Instant, prcLeadership.value.2)⟩
+  let declaration := article1StateNatureAssertionFor Instant
+  ⟨declaration.organization.id, declaration.leadership⟩
 
 @[legal_auxiliary "基础性质修饰中华人民共和国"]
 def workerPeasantBasisAttribution (Instant : Type) :
     PropertyAttribution OrgId (FoundationRelation OrgId (TemporalPersonCollection Instant CollectiveConcept)) :=
-  ⟨prcFoundation.subject, workerPeasantFoundationFor Instant⟩
+  let declaration := article1StateNatureAssertionFor Instant
+  ⟨declaration.organization.id, declaration.foundation⟩
 
 @[legal_auxiliary "制度性质修饰中华人民共和国"]
 def peoplesDemocraticSystemAttribution : PropertyAttribution OrgId PoliticalSystem :=
-  ⟨prcPoliticalSystem.subject, prcPoliticalSystem.value⟩
+  ⟨PRC.id, peoplesDemocraticDictatorshipConcept.id⟩
 
 @[legal_auxiliary "并列领导与基础性质，保留两者各自的类型和顺序"]
 def leadershipBasisCoordination (Instant : Type) :
@@ -452,15 +392,15 @@ example : constitutionalStateNature.expected.length = 5 ∧
     .stateNatureProperty (.organizationCategory stateOrgType) ∈ constitutionalStateNature.expected := by decide
 example : decodeStateNatureStatement
     "是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义" = none := by decide
-example : workerPeasantFoundation.subject = PRC.id ∧
-    workerPeasantFoundation.basis.id = workerPeasantAlliance.id := by decide
-example : workerPeasantFoundation.basis.id ≠ workerClass.id := by decide
+example (Instant : Type) : (workerPeasantFoundationFor Instant).subject = PRC.id ∧
+    (workerPeasantFoundationFor Instant).basis.id = .workerPeasantAlliance ∧
+    (workerPeasantFoundationFor Instant).basis.id ≠ .workerClass := ⟨rfl, rfl, (show CollectiveConcept.workerPeasantAlliance ≠ .workerClass from by decide)⟩
 
 -- 身份证据只影响身份查询，不能凭此填充阶级成员记录。
 example (source : CnLaw.LawSource.SourceText) (day : Day) :
     workerStatus.statusAt [⟨⟨"example"⟩, .worker, true, ⟨fun _ => true⟩, .recorded source⟩]
       (fun _ _ => false) ⟨"example"⟩ day = .established ∧
-    workerClass.membersAt (fun _ _ => true) day = none := ⟨rfl, rfl⟩
+    (workerClassFor Day).membersAt (fun _ _ => true) day = none := ⟨rfl, rfl⟩
 
 -- Test inputs, not attributed to the Constitution: even time points within one day may differ.
 @[legal_auxiliary "匿名合成成员范围的测试数据，不作法律结论"]
@@ -474,7 +414,7 @@ example (source : CnLaw.LawSource.SourceText) :
     let assertion := article1StateNatureAssertionFor (Nat × Nat)
     let group : TemporalPersonCollection (Nat × Nat) CollectiveConcept :=
       { assertion.leadership.1 with attributes := (membershipFixture source).attributes }
-    group.id = workerClass.id ∧
+    group.id = .workerClass ∧
     group.membersAt (fun _ _ => false) (1, 9) = some (fun p => p.key = "example") ∧
     group.membersAt (fun _ _ => false) (1, 10) = some (fun _ => False) ∧
     group.membersAt (fun _ _ => false) (1, 11) = none := ⟨rfl, rfl, rfl, rfl⟩
@@ -1241,7 +1181,7 @@ example (c : Article1ProtectionTargetCase) :
 @[legal_versioned_model] def article1StateNatureHistory :=
   LegalModel.Versioned.fromEditions constitutionFamily id [
     .fromModel stateStatusArticle.editions
-      ⟨constitutionalStateNature.reading, article1StateNatureAssertion⟩
+      ⟨constitutionalStateNature.reading, article1StateNatureAssertionFor Day⟩
   ] (namedProjections := [(.enacted1982, "article1StateNatureHistory1982"), (.amended1988, "article1StateNatureHistory1988"), (.amended1993, "article1StateNatureHistory1993"), (.amended1999, "article1StateNatureHistory1999"), (.amended2004, "article1StateNatureHistory2004"), (.amended2018, "article1StateNatureHistory2018")])
 
 @[legal_model] def article1StateNatureHistory1982Components :
