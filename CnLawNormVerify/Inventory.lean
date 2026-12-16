@@ -28,9 +28,6 @@ private def articleSourceCommands? (cmd : Syntax) : Option (Array Syntax) := do
     | `CnLaw.Syntax.«articleSentenceSpecSyntax_context{_}» =>
       guard (item.getArgs.size == 4 && item[0].getAtomVal == "syntax_context")
       setupCommands := setupCommands ++ item[2].getArgs
-    | `CnLaw.Syntax.articleSentenceSpecSyntax_setup_ =>
-      guard (item.getArgs.size == 2 && item[0].getAtomVal == "syntax_setup")
-      setupCommands := setupCommands.push item[1]
     | `CnLaw.Syntax.«articleSentenceSpecSyntax_clause_Subreadings_by_Syntax_bindings_=>_» =>
       guard (item.getArgs.size == 6 && item[0].getAtomVal == "syntax_clause" && item[4].getAtomVal == "=>")
       clauseCommands := clauseCommands.push item[5]
@@ -104,7 +101,7 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
     let keyword := ((cmd[7][0][0].isStrLit?).getD "").trimAscii.toString
     let category := cmd[9].getId
     if (articleGrammar && ((category == `articleSentenceSpec &&
-        ["syntax_clause", "syntax_tree", "syntax_setup", "syntax_context"].contains keyword) ||
+        ["syntax_clause", "syntax_tree", "syntax_context"].contains keyword) ||
         (category == `articleStaticModelSpec && ["defining_model", "compose_model"].contains keyword) ||
         (category == `command && keyword == "formalized_article") ||
         (category == `term && ["model_word", "model_phrase", "source_named"].contains keyword))) ||

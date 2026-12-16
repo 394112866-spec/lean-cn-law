@@ -26,6 +26,8 @@ namespace CnLaw.Semantics.Constitution.StateInstitutions
 open CnLaw CnLaw.Organization CnLaw.Semantics.OrganizationAuthority
 open CnLaw.Semantics.Constitution.LocalOrgans
 open CnLaw.Syntax (ClauseTree)
+open CnLaw.Interpretation (Candidate)
+open CnLaw.Semantics.Shared.LegalIdentityRelations
 open CnLaw.Semantics.Shared.StateOrganizations (PRC)
 open CnLaw.Semantics.Shared.PoliticalOrganizations (CPC cpcOrgId)
 open CnLaw.Semantics.Shared.Qualifiers (QualifierKind DegreeAdverbKind TemporalQualifier TemporalDegreeAdverb DegreeQualification)
@@ -323,8 +325,6 @@ formalized_article article1Formalization
       systemKind : IdeologicalSystemClass
       deriving DecidableEq
 
-    open CnLaw.Semantics.Shared.LegalIdentityRelations
-    open CnLaw.Interpretation (Candidate)
 
     /-- 行为主体是具体的组织或个人，不是两个类别标签。 -/
     @[legal_model] abbrev SystemProhibitionActor := OrgId ⊕ CnLaw.Objects.PersonId
@@ -459,11 +459,7 @@ formalized_article article1Formalization
       RequiredEditionContext.fromModel partyLeadershipStatement
         (registeredEditionWindow articleEditionDefaults partyLeadershipStatement.provision)
 
-    open CnLaw.Semantics.Shared.LegalIdentityRelations
 
-    example : CPC.id = cpcOrgId ∧ CPC.id ≠ PRC.id := ⟨rfl, by decide⟩
-    example (instant : Instant) :
-        CPC.categoryStatusAt [] (fun _ _ => true) stateOrgType instant = .undetermined := rfl
   }
 
   syntax_tree fundamentalSystemProhibitionComponents : Article1Paragraph2ReviewComponent
@@ -480,8 +476,6 @@ formalized_article article1Formalization
   history_as article1ProhibitionHistory
  :=
     let context := protectionReadingContext.admittedBy article1LeadershipHistory.rules
-    let sourceValid (source : CnLaw.LawSource.SourceText) (day : Day) :=
-      sourceInForce (editionWindowFor? editionFamily articleEditionDefaults.windows) day source = true
     let candidateProvisionId := fundamentalSystemProhibition.provision.registeredKey
     -- AI：每个词项声明自己的主体类别与身份条件；时点查验由共享模型负责。
     let subjectMatches (kind : FundamentalSystemSubject) (identity : ActorIdentityScope)
@@ -523,7 +517,7 @@ formalized_article article1Formalization
         (.word ⟨text, "subject", meaning,
           .typed (.subjectClass kind) (.alternativePolymorphicTerm ``ActorIdentityScope.conditionAtInstant),
           facets, [.conclusion, .scopeFacets]⟩)
-        (fun source facts => sourceValid source (facts.clock.legalDay facts.instant)) first second
+        (fun source facts => article1Formalization.sourceInForceAt facts.clock facts.instant source) first second
     .phrase .sentence "整句禁止所述主体破坏所指的社会主义制度；主体条件与制度范围可以分别解释。" [
       .phrase .predicate "「禁止」作用于其后的行为描述，不是在枚举两类主体的处罚。" [
         (ClauseTree.word ⟨"禁止", "modality", "这条禁令属于中华人民共和国宪法；针对后述行为，不把中华人民共和国当作破坏行为的主体。", .typed (.prohibitiveForce fundamentalSystemProhibition.expected) (.term fundamentalSystemProhibition.expected), (prohibitionScope true), [.conclusion, .scopeFacets]⟩).scopeInContext context (prohibitionScope false),
@@ -591,7 +585,7 @@ formalized_article article1Formalization
                       "2018年新增中句提供同款解释语境；不独立证明末句应当限缩。"⟩] },
                   { candidate.2 with methods := [.systematic] }⟩
               let targetSourceValid (source : CnLaw.LawSource.SourceText) (facts : Article1ProtectionTargetCase Int) :=
-                sourceValid source (facts.clock.legalDay facts.instant)
+                article1Formalization.sourceInForceAt facts.clock facts.instant source
               let word : ClauseTree Article1Paragraph2ReviewComponent :=
                 .citing ⟨`citedSystem, .nominal⟩ ⟨"制度", "system", "一般读法与首句共用同一时点所选解释下的社会主义制度集合；另可限于当时的中国特色社会主义制度。",
                                      .typed (.classifiedSystemFamily socialistSystemClass)
@@ -612,22 +606,6 @@ formalized_article article1Formalization
       (some ``prohibitionSentenceAt) (scope := (prohibitionScope true |>.map fun facet => (facet.label, facet.description)))
 
   syntax_context {
-    open CnLaw.Semantics.Shared.LegalIdentityRelations
-    open CnLaw.Interpretation (Candidate)
-
-    -- AI: A fictional nationality record changes within the same source-valid day.
-    -- Evaluating a candidate must not collapse these two instants to that date.
-    example :
-        let person : PersonId := ⟨"synthetic-review-subject"⟩
-        let c : SystemProhibitionCase Bool :=
-          ⟨⟨.inr person, PRC.id, .undermine, socialistSystemClass⟩, true, ⟨fun _ => 20180311⟩,
-            ⟨[⟨person, PRC.id, true, ⟨id⟩, .recorded systemProhibitionReading.source⟩], []⟩,
-            fun _ _ => true⟩
-        let admitted (facts : SystemProhibitionCase Bool) :=
-          (({ nationalityOf := some PRC.id } : ActorIdentityScope).conditionAtInstant facts.history
-            (fun r t => facts.sourceValid r.source t) facts.instant (.inr person)).establishedP
-        admitted c ∧ ¬ admitted { c with instant := false } :=
-      ⟨trivial, fun h => h⟩
 
     @[legal_auxiliary "根本制度属性只读取相应记录和法源效力，不要求整条输入"]
     def fundamentalSystemsAt (facts : Facts Instant OrgId SystemRole PoliticalSystemSet)
@@ -847,6 +825,24 @@ formalized_article article1Formalization
       ⟨"未核条件", "待核登记、国籍或制度证据不是已成立，也不推出许可。"⟩]
 
   }
+
+example : CPC.id = cpcOrgId ∧ CPC.id ≠ PRC.id := ⟨rfl, by decide⟩
+example (instant : Instant) :
+    CPC.categoryStatusAt [] (fun _ _ => true) stateOrgType instant = .undetermined := rfl
+
+-- AI: A fictional nationality record changes within the same source-valid day.
+-- Evaluating a candidate must not collapse these two instants to that date.
+example :
+    let person : PersonId := ⟨"synthetic-review-subject"⟩
+    let c : SystemProhibitionCase Bool :=
+      ⟨⟨.inr person, PRC.id, .undermine, socialistSystemClass⟩, true, ⟨fun _ => 20180311⟩,
+        ⟨[⟨person, PRC.id, true, ⟨id⟩, .recorded systemProhibitionReading.source⟩], []⟩,
+        fun _ _ => true⟩
+    let admitted (facts : SystemProhibitionCase Bool) :=
+      (({ nationalityOf := some PRC.id } : ActorIdentityScope).conditionAtInstant facts.history
+        (fun r t => facts.sourceValid r.source t) facts.instant (.inr person)).establishedP
+    admitted c ∧ ¬ admitted { c with instant := false } :=
+  ⟨trivial, fun h => h⟩
 
 -- AI：六个已登记版本均从同一条文声明导出，旧版没有依赖 2018 中句的两项客体对照。
 -- AI: The last sentence cites the actual first sentence in every supported edition.

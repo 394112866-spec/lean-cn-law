@@ -551,7 +551,6 @@ syntax (name := articleTreeSpec) "syntax_tree " ident " : " term
   (" with_review_adapter " ident)? (" subreadings_by " term)? (" syntax_bindings " term)?
   (" field_references " term)? (" review_norm_structure " ident " for " ident)?
   " := " term : articleSentenceSpec
-syntax "syntax_setup " command : articleSentenceSpec
 syntax "syntax_context " "{" command* "}" : articleSentenceSpec
 syntax (name := formalizedArticleCmd) "formalized_article " ident
   (" retained_from " term (&" through " term)? (" in " ident " with_windows " term)?)?
@@ -588,6 +587,12 @@ macro_rules
       commands := commands.push (← `(def $declared := $retained))
       commands := commands.push (← `(def $window :=
         CnLaw.Edition.Family.retainedWindow $family $evidence $declared))
+      let sourceInForceAt := mkIdentFrom name (name.getId.str "sourceInForceAt")
+      commands := commands.push (← `(@[legal_auxiliary "AI: retained article evidence at the case's legal day"]
+        def $sourceInForceAt {Instant : Type} (clock : CnLaw.TemporalValidity.EditionClock Instant)
+            (instant : Instant) (source : CnLaw.LawSource.SourceText) : Prop :=
+          CnLaw.LegalModel.sourceInForce (CnLaw.LegalModel.editionWindowFor? $family $evidence)
+            (clock.legalDay instant) source = true))
     let mut clauseCommands : Array (TSyntax `command) := #[]
     let mut reviewFamily : Option (TSyntax `ident) := none
     let mut views : Array (TSyntax `term) := #[]
@@ -595,8 +600,6 @@ macro_rules
       match item with
       | `(articleSentenceSpec| syntax_context { $context:command* }) =>
         commands := commands ++ context
-      | `(articleSentenceSpec| syntax_setup $cmd:command) =>
-        commands := commands.push cmd
       | `(articleSentenceSpec| syntax_tree $mapping:ident : $component:term
           $[deriving_model $model:ident ($instant:ident : $index:term) returns $valueType:term
             source_reading $reading:term from_nodes $temporalSlots:ident* with_value $value:term review_at $reviewIndex:term]?
