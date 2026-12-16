@@ -187,23 +187,6 @@ formalized_article article1Formalization
         workerPeasantCandidatesAt range instant = some (fun person => workers person ∨ peasants person) := by
       simp [workerPeasantCandidatesAt, unionPersonRangesAt, TemporalMemberSet.union, TemporalMemberSet.combine, hw, hp]
 
-    @[legal_auxiliary "「国家」的类别身份稳定；这里只登记第一条如何使用这一类别，不给出普遍认定标准"]
-    def article1StateCategoryConcept : OrganizationCategory :=
-      ⟨stateOrgType, stateNatureReadings.map fun reading => { reading with
-        conclusion := "本款把中华人民共和国表述为国家。"
-        scopeNote := "只解释本款的国家类别及其指向，不给出其他组织成为国家的判据，也不判断国际承认。" }⟩
-
-    @[legal_auxiliary "采用同版法源确认中华人民共和国的国家类别，不使用抽象名称自行推定"]
-    def article1StateCategoryAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
-        (organization : TemporalOrganization) (instant : Instant) : FactStatus :=
-      let records : List (OrganizationCategoryRecord Instant) :=
-        article1StateCategoryConcept.readings.map fun reading =>
-          ⟨PRC.id, article1StateCategoryConcept.id, true,
-            ⟨fun t => article1Formalization.retainedWindow.statusAtInstant clock t = .inForce⟩, .recorded reading.source⟩
-      organization.categoryStatusAt records
-        (fun source t => sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) (clock.legalDay t) source)
-        article1StateCategoryConcept.id instant
-
     /-- AI：第一款的法律断言；国家及其五项性质在这个结构中一起声明。 -/
     @[legal_auxiliary "整款的可复用数据结构，不另定法律判断"]
     structure Article1StateNatureAssertion (Group : Type) where
@@ -246,19 +229,19 @@ formalized_article article1Formalization
     syntax_bindings (fun binding _ => binding)
     :=
     let sentence := BoundSentenceSyntax.mk stateNatureStatement (·.organization.id)
-    let attribution : ReviewTypeBinding := .reducedTermAtType fun (Instant : Type)
+    let attribution : ReviewTypeBinding := .termAtType fun (Instant : Type)
         (clock : CnLaw.TemporalValidity.EditionClock Instant)
         (organization : TemporalOrganization) (instant : Instant) =>
-      organization.id = (sentence.model Instant).expected.organization.id ∧
+      let value := (sentence.model Instant).expected
+      let period := fun assertion => (⟨fun t => assertion.validity.statusAtInstant clock t = .inForce⟩ :
+        PropertyPeriod Instant)
+      let current := fun source t => sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows)
+        (clock.legalDay t) source
+      organization.id = value.organization.id ∧
         (Facts.recordedClausePropertyAt organization.id (clause_field Article1StateNatureAssertion.category) instant
-          (fun t => let value := (sentence.model Instant).expected
-                    if value.validity.statusAtInstant clock t = .inForce ∧
-                        article1StateCategoryAt clock value.organization t = .established then some value else none)
-          (·.organization.id)
-          (fun value => ⟨fun t => value.validity.statusAtInstant clock t = .inForce⟩)
-          stateNatureReadings
-          (fun source t => sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows)
-            (clock.legalDay t) source)).isSome = true
+          (fun t => if value.organization.recordedCategoryAt value.organization.id
+              constitutionalStateNatureComponents.category (period value) current t = .established then some value else none)
+          (·.organization.id) period stateNatureReadings current).isSome = true
     let foundation := CnLaw.Syntax.NodeProjection.field sentence `foundationIntro .modifier (·.foundation)
     .phrase .sentence "用一个判断把五项属性归于中华人民共和国。" [
       .phrase .nominal "句子的主语是中华人民共和国。" [
@@ -314,7 +297,9 @@ formalized_article article1Formalization
               "的" "把人民民主专政制度标记为同一国家的性质。" .fromSyntax [⟨"修饰范围", "只把人民民主专政这一制度归为同一国家的性质。"⟩] [.conclusion, .scopeFacets]],
         (model_word ideology : IdeologyId := IdeologyId.socialism as_value _ideology =>
           ⟨"社会主义", "ideology", "此词项引用同一时变社会主义概念；具体含义按查询时点和法源取得。", .polymorphicTerm ``socialistIdeologyBy, [⟨"概念范围", "指国家性质中的时变社会主义概念，具体含义按时点和法源核对，不指制度集合。"⟩], [.conclusion, .scopeFacets]⟩),
-        (model_word category : OrganizationCategory := article1StateCategoryConcept as_value concept =>
+        (model_word category : OrganizationCategory := ⟨stateOrgType, stateNatureReadings.map fun reading => { reading with
+          conclusion := "本款把中华人民共和国表述为国家。"
+          scopeNote := "只解释本款的国家类别及其指向，不给出其他组织成为国家的判据，也不判断国际承认。" }⟩ as_value concept =>
           ⟨"国家", "organizationType", "「国家」是本款赋予该组织的类别属性，不是另一个组织。", .term concept, [⟨"类别范围", "本款只给该组织作明文归类；国家类别的含义可依法源和时点区分，本款不是其他组织的认定标准。"⟩], [.conclusion, .scopeFacets]⟩)]],
       .word ⟨"。", "punctuation", "句号标记本句结束。", .term ("。" : String), [⟨"句法范围", "只标记本句边界；法律适用范围见整句节点。"⟩], [.scopeFacets]⟩]
       (some ``stateNatureStatement) (scope := [("主体与类别", "声明只归于共享中华人民共和国对象；国家是五项属性中的组织类别，不是另一个组织。"),

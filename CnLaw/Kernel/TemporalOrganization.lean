@@ -54,6 +54,15 @@ def TemporalOrganization.categoryStatusAt (organization : TemporalOrganization)
   | false, true => .negated
   | _, _ => .undetermined
 
+/-- AI: Read a positive organization category attributed in a source-bound model.
+Missing or out-of-force evidence remains undetermined. -/
+def TemporalOrganization.recordedCategoryAt (organization : TemporalOrganization)
+    (subject : OrgId) (category : OrganizationCategory) (period : PropertyPeriod Instant)
+    (sourceValid : CnLaw.LawSource.SourceText → Instant → Bool) (instant : Instant) : FactStatus :=
+  organization.categoryStatusAt
+    (category.readings.map fun reading => ⟨subject, category.id, true, period, .recorded reading.source⟩)
+    sourceValid category.id instant
+
 example (org : TemporalOrganization) (category : OrgType) (source : CnLaw.LawSource.SourceText) :
     let clock := fun (_ : CnLaw.LawSource.SourceText) (_ : Nat × Nat) => true
     let morning : OrganizationCategoryRecord (Nat × Nat) :=
