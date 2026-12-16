@@ -208,11 +208,6 @@ theorem workerPeasantCandidatesAt_of_known
     workerPeasantCandidatesAt range instant = some (fun person => workers person ∨ peasants person) := by
   simp [workerPeasantCandidatesAt, unionPersonRangesAt, TemporalMemberSet.union, TemporalMemberSet.combine, hw, hp]
 
-@[legal_auxiliary "基础关系保持同一主体，联盟成员的时点类型由查询方决定"]
-def workerPeasantFoundationFor (Instant : Type) :
-    FoundationRelation OrgId (TemporalPersonCollection Instant CollectiveConcept) :=
-  ⟨PRC.id, (workerPeasantAllianceModelFor Instant).alliance⟩
-
 @[legal_auxiliary "该款指称人民民主专政这个制度概念，不要求给出某日的具体制度标识"]
 def peoplesDemocraticDictatorshipConcept : PoliticalSystemConcept :=
   ⟨.peoplesDemocraticDictatorship, stateNatureReadings⟩
@@ -319,24 +314,6 @@ example (clock : CnLaw.TemporalValidity.EditionClock Instant)
     (clock : CnLaw.TemporalValidity.EditionClock Instant),
     holdsDuring stateStatusArticle.window clock (hasRecordedStateNatureAt clock PRC)⟩
 
-@[legal_auxiliary "领导性质修饰中华人民共和国"]
-def workerLeadershipAttribution (Instant : Type) :
-    PropertyAttribution OrgId (TemporalPersonCollection Instant CollectiveConcept × TemporalAction) :=
-  let declaration := article1StateNatureAssertionFor Instant
-  ⟨declaration.organization.id, declaration.leadership⟩
-
-@[legal_auxiliary "基础性质修饰中华人民共和国"]
-def workerPeasantBasisAttribution (Instant : Type) :
-    PropertyAttribution OrgId (FoundationRelation OrgId (TemporalPersonCollection Instant CollectiveConcept)) :=
-  let declaration := article1StateNatureAssertionFor Instant
-  ⟨declaration.organization.id, declaration.foundation⟩
-
-@[legal_auxiliary "并列领导与基础性质，保留两者各自的类型和顺序"]
-def leadershipBasisCoordination (Instant : Type) :
-    PropertyCoordination OrgId (TemporalPersonCollection Instant CollectiveConcept × TemporalAction)
-      (FoundationRelation OrgId (TemporalPersonCollection Instant CollectiveConcept)) :=
-  ⟨PRC.id, (workerLeadershipAttribution Instant).property, (workerPeasantBasisAttribution Instant).property⟩
-
 @[legal_auxiliary "按实际时点输入社会主义的解释，复用同一共享的思想身份"]
 def socialistIdeologyBy (readingsAt : Instant → IdeologyId → List ConceptReading) (instant : Instant) : Ideology :=
   ⟨.socialism, readingsAt instant .socialism⟩
@@ -351,17 +328,27 @@ reviewed_clause constitutionalStateNatureComponents : StateNatureComponent of st
         PropertyAttribution CollectiveConcept TemporalPersonStatus)⟩, [⟨"身份限定", "工人身份限定所涉阶级，不直接推出阶级成员资格。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"阶级", "collective", "这里指工人阶级，是时变的人的集合，不是组织。本款不登记具体成员。", ⟨.polymorphicTerm ``workerClassFor⟩, [⟨"集合范围", "指工人阶级这一时变人的集合，不指组织，也不列举成员。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"领导", "action", "工人阶级的领导动作；保留同一动作标识并绑定本款解释。", ⟨.term workerLeadershipAction⟩, [⟨"动作范围", "限于工人阶级的领导，不直接认定某机关或个人有具体权限。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"的", "modification", "把工人阶级领导标记为同一国家的性质。", ⟨.polymorphicTerm ``workerLeadershipAttribution⟩, [⟨"修饰范围", "只把工人阶级领导归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"、", "coordination", "构成并列关系：连接领导性质和基础性质，两项指向同一主体。", ⟨.polymorphicTerm ``leadershipBasisCoordination⟩, [⟨"并列范围", "只连接领导性质和基础性质，不表示二者互为条件。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"以", "relation", "引出「以……为基础」的关系，后接作为基础的对象。", ⟨.polymorphicTerm ``workerPeasantFoundationFor⟩, [⟨"关系起点", "仅在「以……为基础」结构中引出作为基础的工农联盟。"⟩], [.conclusion, .scopeFacets]⟩,
+      ⟨"的", "modification", "把工人阶级领导标记为同一国家的性质。", ⟨.termAtType (fun Instant =>
+        let declared := article1StateNatureAssertionFor Instant
+        (⟨declared.organization.id, declared.leadership⟩ :
+          PropertyAttribution OrgId (TemporalPersonCollection Instant CollectiveConcept × TemporalAction)))⟩, [⟨"修饰范围", "只把工人阶级领导归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
+      ⟨"、", "coordination", "构成并列关系：连接领导性质和基础性质，两项指向同一主体。", ⟨.termAtType (fun Instant =>
+        let declared := article1StateNatureAssertionFor Instant
+        (⟨declared.organization.id, declared.leadership, declared.foundation⟩ :
+          PropertyCoordination OrgId (TemporalPersonCollection Instant CollectiveConcept × TemporalAction)
+            (FoundationRelation OrgId (TemporalPersonCollection Instant CollectiveConcept))))⟩, [⟨"并列范围", "只连接领导性质和基础性质，不表示二者互为条件。"⟩], [.conclusion, .scopeFacets]⟩,
+      ⟨"以", "relation", "引出「以……为基础」的关系，后接作为基础的对象。", ⟨.termAtType (fun Instant => (article1StateNatureAssertionFor Instant).foundation)⟩, [⟨"关系起点", "仅在「以……为基础」结构中引出作为基础的工农联盟。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"工", "qualifier", "指工人，复用「工人阶级」中的同一个时变身份。", ⟨.term workerStatus⟩, [⟨"身份范围", "用于识别同一时点的工人候选，不直接认定联盟成员。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"农", "qualifier", "指农民，复用时变个人身份；本款不规定具体认定标准。", ⟨.term peasantStatus⟩, [⟨"身份范围", "用于识别同一时点的农民候选，不直接认定联盟成员。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"联盟", "collective", "连接工、农两类；联盟是独立的时变人的集合，不等于两类人的并集。", ⟨.polymorphicTermWithExamples ``workerPeasantAllianceModelFor [
         ⟨"若同一时点两类人的范围都有依据，可以算出候选人的并集；这不是联盟成员结论。",
           _, (fun {Instant : Type} => workerPeasantCandidatesAt_of_known (Instant := Instant))⟩]⟩, [⟨"集合范围", "工农联盟是独立的时变人的集合；工、农的并集只是候选范围。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"为", "relation", "与「以」配对，连接工农联盟和基础限定。", ⟨.polymorphicTerm ``workerPeasantFoundationFor⟩, [⟨"关系连接", "与「以」配对，把工农联盟接到基础限定，不是独立的等同判断。"⟩], [.conclusion, .scopeFacets]⟩,
+      ⟨"为", "relation", "与「以」配对，连接工农联盟和基础限定。", ⟨.termAtType (fun Instant => (article1StateNatureAssertionFor Instant).foundation)⟩, [⟨"关系连接", "与「以」配对，把工农联盟接到基础限定，不是独立的等同判断。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"基础", "qualifier", "限定工农联盟与国家的基础关系；按时点读取本款解释。", ⟨.term (⟨.foundation, stateNatureReadings⟩ : TemporalQualifier)⟩, [⟨"限定范围", "只限定工农联盟相对于国家的基础关系，不是第二款的根本制度。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"的", "modification", "把工农联盟为基础标记为同一国家的性质。", ⟨.polymorphicTerm ``workerPeasantBasisAttribution⟩, [⟨"修饰范围", "只把以工农联盟为基础归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
+      ⟨"的", "modification", "把工农联盟为基础标记为同一国家的性质。", ⟨.termAtType (fun Instant =>
+        let declared := article1StateNatureAssertionFor Instant
+        (⟨declared.organization.id, declared.foundation⟩ :
+          PropertyAttribution OrgId (FoundationRelation OrgId (TemporalPersonCollection Instant CollectiveConcept))))⟩, [⟨"修饰范围", "只把以工农联盟为基础归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"人民民主专政", "system", "对象类别是政治制度。", ⟨.term peoplesDemocraticDictatorshipConcept⟩, [⟨"概念范围", "指人民民主专政这一政治制度，不从词项推出具体机关权限。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"的", "modification", "把人民民主专政制度标记为同一国家的性质。", ⟨.term (⟨stateNatureStatement.expected.organization.id,
         stateNatureStatement.expected.politicalSystem⟩ : PropertyAttribution OrgId PoliticalSystem)⟩, [⟨"修饰范围", "只把人民民主专政这一制度归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -401,9 +388,9 @@ example :
       { stateNatureStatement.expected with leadership := (workerPeasantAllianceConcept, workerLeadershipAction) } := by decide
 example : decodeStateNatureStatement
     "是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义" = none := by decide
-example (Instant : Type) : (workerPeasantFoundationFor Instant).subject = PRC.id ∧
-    (workerPeasantFoundationFor Instant).basis.id = .workerPeasantAlliance ∧
-    (workerPeasantFoundationFor Instant).basis.id ≠ .workerClass := ⟨rfl, rfl, (show CollectiveConcept.workerPeasantAlliance ≠ .workerClass from by decide)⟩
+example (Instant : Type) : (article1StateNatureAssertionFor Instant).foundation.subject = PRC.id ∧
+    (article1StateNatureAssertionFor Instant).foundation.basis.id = .workerPeasantAlliance ∧
+    (article1StateNatureAssertionFor Instant).foundation.basis.id ≠ .workerClass := ⟨rfl, rfl, (show CollectiveConcept.workerPeasantAlliance ≠ .workerClass from by decide)⟩
 
 -- 身份证据只影响身份查询，不能凭此填充阶级成员记录。
 example (source : CnLaw.LawSource.SourceText) (day : Day) :

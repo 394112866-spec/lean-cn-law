@@ -792,6 +792,8 @@ inductive ReviewTypeBinding where
   | term {α : Type} (value : α)
   /-- 通过真实声明展示包含类型参数的签名；不是把声明路径充当类型。 -/
   | polymorphicTerm (declaration : Lean.Name)
+  /-- AI: An inline typed value at an arbitrary instant type, without a helper declaration. -/
+  | termAtType {α : Type → Type} (value : (Instant : Type) → α Instant)
   | polymorphicTermWithExamples (declaration : Lean.Name) (examples : List ReviewExample)
   | alternativePolymorphicTerm (declaration : Lean.Name)
   | termWithExamples {α : Type} (value : α) (examples : List ReviewExample)
