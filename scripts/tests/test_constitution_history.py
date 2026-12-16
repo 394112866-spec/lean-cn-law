@@ -68,5 +68,13 @@ open CnLaw.Semantics.Constitution
                                 input=code, check=True, capture_output=True, text=True)
         self.assertEqual(result.stdout.splitlines(), expected)
 
+    def test_article_1_model_regressions(self):
+        root = HISTORY.parents[1]
+        module = "CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans"
+        fixture = Path(__file__).with_name("fixtures") / "ConstitutionArticle1Regression.lean"
+        for command in (["lake", "build", module], ["lake", "env", "lean", str(fixture)]):
+            result = subprocess.run(command, cwd=root, capture_output=True, encoding="utf-8", timeout=240)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_edition_replay(self):
         subprocess.run([sys.executable, "test_reconstruct.py"], cwd=HISTORY, check=True)
