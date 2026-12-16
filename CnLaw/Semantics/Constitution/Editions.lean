@@ -1,5 +1,5 @@
 import CnLaw.Kernel.LegalModel.Attributes
-import CnLaw.Kernel.Edition
+import CnLaw.Syntax.EditionRegistry
 
 /-!
 # 宪法版本的统一身份
@@ -11,10 +11,18 @@ import CnLaw.Kernel.Edition
 -/
 namespace CnLaw.Semantics.Constitution
 
-inductive Edition where
-  | enacted1954 | enacted1975 | enacted1978 | amended1979 | amended1980
-  | enacted1982 | amended1988 | amended1993 | amended1999 | amended2004 | amended2018
-  deriving DecidableEq, Repr
+edition_keys Edition for "cn_01_001" where
+  | enacted1954 => "1954-09-20"
+  | enacted1975 => "1975-01-17"
+  | enacted1978 => "1978-03-05"
+  | amended1979 => "1979-07-01"
+  | amended1980 => "1980-09-10"
+  | enacted1982 => "1982-12-04"
+  | amended1988 => "1988-04-12"
+  | amended1993 => "1993-03-29"
+  | amended1999 => "1999-03-15"
+  | amended2004 => "2004-03-14"
+  | amended2018 => "2018-03-11"
 
 /-! ## 已固定的修正前后正文（监察机关沿革核验所用）
 
@@ -55,16 +63,11 @@ def constitutionEditionWindows : List (CnLaw.Edition.WindowEvidence Edition) :=
 @[legal_edition_family]
 def constitutionFamily : CnLaw.Edition.Family Edition :=
   let law := "cn_01_001"
-  let oldRef : CnLaw.Edition.Reference := ⟨law, "2004-03-14"⟩
-  let newRef : CnLaw.Edition.Reference := ⟨law, "2018-03-11"⟩
+  let oldRef : CnLaw.Edition.Reference := ⟨law, Edition.amended2004.value⟩
+  let newRef : CnLaw.Edition.Reference := ⟨law, Edition.amended2018.value⟩
   { instrument := law
     registered := CnLaw.Edition.Family.namedRows law "中华人民共和国宪法"
-      [(.enacted1954, "1954-09-20"), (.enacted1975, "1975-01-17"),
-       (.enacted1978, "1978-03-05"), (.amended1979, "1979-07-01"),
-       (.amended1980, "1980-09-10"), (.enacted1982, "1982-12-04"),
-       (.amended1988, "1988-04-12"), (.amended1993, "1993-03-29"),
-       (.amended1999, "1999-03-15"), (.amended2004, oldRef.key),
-       (.amended2018, newRef.key)]
+      Edition.registeredKeys
     nonempty := by decide
     sameInstrument := by decide
     uniqueKeys := by decide
@@ -78,7 +81,8 @@ example : CnLaw.Edition.resolveNamed constitutionFamily.namedReferences "中华�
 example : CnLaw.Edition.resolveNamed constitutionFamily.namedReferences "中华人民共和国宪法"
     (some "2004-03-14") = some ⟨"cn_01_001", "2004-03-14"⟩ := by decide
 
-example : constitutionFamily.keys.length = 11 := by decide
+-- AI: An unregistered key does not create an edition, even with a plausible date.
+example : constitutionFamily.reference? ⟨"2018-03-12"⟩ = none := by decide
 example : constitutionFamily.reference? .enacted1954 =
     some ⟨"cn_01_001", "1954-09-20"⟩ := by decide
 example : constitutionFamily.reference? .amended1980 =

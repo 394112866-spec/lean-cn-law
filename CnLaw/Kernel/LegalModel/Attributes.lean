@@ -77,8 +77,20 @@ initialize editionFamilyTag : TagAttribute ←
     unless info.type.isAppOf ``CnLaw.Edition.Family do
       throwError "@[legal_edition_family] requires a direct Edition.Family declaration: {decl}"
 
+/-- AI: Read aliases from the open edition registry, not from an exhaustive
+set of constructors. The same authored rows supply the runtime keys. -/
+private partial def registeredEditionAliasNames (rows : Expr) : CoreM (List Name) := do
+  if rows.isAppOfArity ``List.nil 1 then return []
+  unless rows.isAppOfArity ``List.cons 3 do
+    throwError "expected a generated edition registry list"
+  let args := rows.getAppArgs
+  let entry := args[1]!
+  let some alias := entry.getAppArgs[2]?.bind Expr.constName? |
+    throwError "expected a named edition key in the generated registry"
+  return alias :: (← registeredEditionAliasNames args[2]!)
+
 /-- 从已有版别选择类型生成可读的点号构造，不声明第二份范围。
-只有可证明属于实际集合的无参数归纳构造子才生成；不改变内核 Selection 的成员证明。 -/
+AI: 对经注册的开放键或旧枚举生成属于实际集合的名称；不改变成员证明。 -/
 initialize editionSelectionTag : TagAttribute ←
   registerTagAttribute `edition_selection "为实际版别集合生成有限构造"
     (applicationTime := .afterCompilation) fun decl => do
@@ -90,11 +102,19 @@ initialize editionSelectionTag : TagAttribute ←
     let some identity := args[0]?.bind Expr.constName? |
       throwError "edition_selection requires a named identity type"
     let scope := args[1]!
-    let inductiveInfo ← getConstInfoInduct identity
-    for ctor in inductiveInfo.ctors do
-      let ci ← getConstInfoCtor ctor
-      if ci.numFields != 0 || ci.numParams != 0 then
-        throwError "edition_selection requires unparameterized identity constructors"
+    let ci ← getConstInfo identity
+    let aliases ← match ci with
+      | .inductInfo identityInfo => do
+        for ctor in identityInfo.ctors do
+          let ctorInfo ← getConstInfoCtor ctor
+          if ctorInfo.numFields != 0 || ctorInfo.numParams != 0 then
+            throwError "edition_selection requires unparameterized identity constructors"
+        pure identityInfo.ctors
+      | _ => do
+        let registry ← getConstInfo (identity.str "registeredKeys")
+        let some rows := registry.value? | throwError "edition_selection requires a registry definition"
+        registeredEditionAliasNames rows
+    for ctor in aliases do
       let result ← (do
         let value := mkConst ctor
         let fn := mkApp3 (mkConst ``CnLaw.Edition.select) args[0]! scope value

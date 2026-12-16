@@ -13,6 +13,12 @@ abbrev Selection {α : Type} (editions : List α) := { e : α // e ∈ editions 
 def select {α : Type} {editions : List α} (edition : α)
     (h : edition ∈ editions := by decide) : Selection editions := ⟨edition, h⟩
 
+/-- AI: An open edition identity scoped by instrument. Registration and
+operative effect are checked separately; a key by itself proves neither. -/
+structure Key (instrument : String) where
+  value : String
+  deriving DecidableEq, Repr
+
 /-- 稳定法律版本引用：版别标识与施行日是不同概念。同一版本可有多个正文快照。 -/
 structure Reference where
   instrument : String
