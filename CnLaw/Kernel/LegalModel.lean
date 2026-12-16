@@ -478,6 +478,9 @@ example (needed : Requirement) (preconditions : Prop) :
     ¬ (ConditionalApplicability.mk preconditions (.requires needed)).established :=
   fun status => status.2
 
+/-- 任意时点的有据成员范围。未知是 none，已知为空是 some (fun _ => False)。 -/
+abbrev TemporalMemberSet (Instant Member : Type) := Instant → Option (Member → Prop)
+
 /-- 对象状态的时间范围可以用任何时间类型表示；不强制日历粒度或排序。 -/
 structure PropertyPeriod (Instant : Type) where
   contains : Instant → Bool
