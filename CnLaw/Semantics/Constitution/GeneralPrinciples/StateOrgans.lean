@@ -153,8 +153,8 @@ formalized_article article1Formalization
         scopeNote := "工人阶级和工农联盟是人的集合，不作机构识别；本款不直接授予任何机关具体职权。" }
 
     @[legal_auxiliary "第一款的同文法源定位，供同款各词项复用"]
-    private def stateNatureReadings := (Versioned.EditionCase.fromModel (family := constitutionFamily) article1Formalization.retainedEditions
-      ⟨stateNatureReading, ()⟩).readings
+    private def stateNatureReadings := Versioned.readingsForRetainedSource constitutionFamily
+      article1Formalization.retainedEditions stateNatureReading
 
     @[legal_auxiliary "工人阶级的共享概念位置，不规定具体成员"]
     def workerClassConcept : TemporalConcept CollectiveConcept := ⟨.workerClass, stateNatureReadings⟩
@@ -454,7 +454,8 @@ formalized_article article1Formalization
     defining_model partyLeadershipStatement returns Article1Paragraph2Statement
       source_reading partyLeadershipReading
       assembled_value (.essentialCharacteristic CPC.id partyLeadershipAction.id)
-  at .retained [.amended2018] in constitutionFamily history_as article1LeadershipHistory :=
+  at .retained (Versioned.editionsAtCitation constitutionFamily partyLeadershipReading.source)
+    in constitutionFamily history_as article1LeadershipHistory :=
     .phrase .sentence "用「是」把中国共产党领导与中国特色社会主义的最本质特征相联系。" [
       .phrase .nominal "「中国共产党领导」整体是这一断定的左项；领导的主体是中国共产党。" [
         .word (CnLaw.Syntax.classifiedComponent "中国共产党" "领导动作的主体是同一个共享时变组织；其身份与时点事实分开。" CPC
@@ -562,11 +563,8 @@ formalized_article article1Formalization
 
     @[legal_auxiliary "破坏动作绑定宪法第1条第2款；具体行为是否构成破坏另依法认定"]
     def systemUnderminingAction : TemporalAction :=
-      ⟨.undermine, (Versioned.EditionCase.fromModel (family := constitutionFamily) article1Formalization.retainedEditions
-        ⟨systemProhibitionReading, ()⟩).readings⟩
-
-    @[legal_model] def prcSystemProhibitionRule : SystemProhibitionRule :=
-      ⟨PRC.id, systemUnderminingAction.id, fundamentalSystemStatement.expected.admissibleClass⟩
+      ⟨.undermine, Versioned.readingsForRetainedSource constitutionFamily
+        article1Formalization.retainedEditions systemProhibitionReading⟩
 
     example : CPC.id = cpcOrgId ∧ CPC.id ≠ PRC.id := ⟨rfl, by decide⟩
     example (instant : Instant) :
@@ -576,7 +574,8 @@ formalized_article article1Formalization
   syntax_tree fundamentalSystemProhibitionComponents : Article1Paragraph2ReviewComponent
     defining_model fundamentalSystemProhibition returns Article1Paragraph2Statement
       source_reading systemProhibitionReading
-      assembled_value (.prohibition prcSystemProhibitionRule)
+      assembled_value (.prohibition
+        ⟨PRC.id, systemUnderminingAction.id, fundamentalSystemStatement.expected.admissibleClass⟩)
   history_as article1ProhibitionHistory
   review_context {
     /-- 主句沿用时，竞争解释另核其必要语境；上下文未登记则只保留一般读法。 -/
@@ -645,6 +644,19 @@ formalized_article article1Formalization
               (.alternativePolymorphicTerm ``Article1ProtectionTarget.setsAtInstant), [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩]]],
       .word ⟨"。", "punctuation", "句号标记本句结束。", .typed .sentenceEnd (.term ("。" : String)), [⟨"句法范围", "只标记本句边界；法律适用范围见整句节点。"⟩], [.scopeFacets]⟩]
       (some ``prohibitionSentenceAt) (scope := (prohibitionScope true |>.map fun facet => (facet.label, facet.description)))
+
+  syntax_context {
+    /-- AI: A compatibility projection, never a separately authored prohibition.
+    An earlier or different constructor cannot be used as a prohibition. -/
+    @[legal_auxiliary "从已绑定整句投影禁令对象"]
+    def Article1Paragraph2Statement.prohibitionRule? : Article1Paragraph2Statement → Option SystemProhibitionRule
+      | .prohibition rule => some rule
+      | _ => none
+
+    @[legal_auxiliary "兼容原声明名；值从整句直接派生"]
+    def prcSystemProhibitionRule : SystemProhibitionRule :=
+      fundamentalSystemProhibition.expected.prohibitionRule?.get (by decide)
+  }
 
   syntax_context {
     /-- 第二款的三句是同一法源下的整体；分句视图保留各自的 Norm 定位。 -/

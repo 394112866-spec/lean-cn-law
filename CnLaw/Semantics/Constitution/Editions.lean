@@ -17,12 +17,12 @@ edition_keys Edition for "cn_01_001" deprecated_aliases "2026-12-16" where
   | enacted1978 => "1978-03-05"
   | amended1979 => "1979-07-01"
   | amended1980 => "1980-09-10"
-  | enacted1982 => "1982-12-04" legacy_suffix "1982"
-  | amended1988 => "1988-04-12" legacy_suffix "1988"
-  | amended1993 => "1993-03-29" legacy_suffix "1993"
-  | amended1999 => "1999-03-15" legacy_suffix "1999"
-  | amended2004 => "2004-03-14" legacy_suffix "2004"
-  | amended2018 => "2018-03-11" legacy_suffix "2018"
+  | enacted1982 => "1982-12-04" legacy_year
+  | amended1988 => "1988-04-12" legacy_year
+  | amended1993 => "1993-03-29" legacy_year
+  | amended1999 => "1999-03-15" legacy_year
+  | amended2004 => "2004-03-14" legacy_year
+  | amended2018 => "2018-03-11" legacy_year
 
 /-! ## 已固定的修正前后正文（监察机关沿革核验所用）
 

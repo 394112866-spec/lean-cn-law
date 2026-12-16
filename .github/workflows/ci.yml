@@ -288,10 +288,12 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       # AI: Legacy Norm completeness reports are manual and deprecated. Only
-      # build the condition/exclusion comparison interface in ordinary PR CI.
-      - name: Build targeted Norm relation advisory
+      # run a single reviewed-source condition witness in ordinary PR CI.
+      - name: Run targeted Norm relation advisory
         continue-on-error: true
-        run: lake build CnLawNormVerify.Comparison
+        run: |
+          lake build CnLawNormVerify.Comparison CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyProtection CnLawNational.N.Constitution.S001.Part002
+          lake env lean tools/norm-relation-advisory/Article74.lean
 
       # AI: Each check is advisory; a parser difference is not a legal judgment.
       - name: Compare composed syntax with the bound text, Linglib and spaCy

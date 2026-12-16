@@ -331,6 +331,29 @@ def Versioned.EditionCase.retained [DecidableEq β] {family : CnLaw.Edition.Fami
     Versioned.EditionCase family δ :=
   ⟨editions,article,paragraph,quotation,describe,parameters,nonempty,registered⟩
 
+/-- AI: Resolve a single registered edition from the authored citation.
+The existence of a citation does not extend it to later editions. -/
+def Versioned.editionsAtCitation [DecidableEq β] (family : CnLaw.Edition.Family β)
+    (source : SourceText) : List β :=
+  if source.provision.law == .registered family.instrument then
+    match family.registered.filter (fun row => row.2.reference.key == source.provision.edition) with
+    | [row] => [row.1]
+    | _ => []
+  else []
+
+/-- AI: Retain the declared reading across the supplied evidenced editions.
+No dummy legal model or independently authored copy of the reading is needed. -/
+def Versioned.readingsForRetainedSource [DecidableEq β] (family : CnLaw.Edition.Family β)
+    (editions : List β) (reading : Interpretation.Reading SourceText)
+    (_sameLaw : reading.source.provision.law = .registered family.instrument := by decide)
+    (registered : editions.all (fun edition => (family.reference? edition).isSome) = true := by decide) :
+    List (Interpretation.Reading SourceText) :=
+  editions.attach.map fun e =>
+    let evidence := List.all_eq_true.mp registered e.val e.property
+    let source := SourceText.fromFamily family e.val reading.source.provision.article
+      reading.source.provision.paragraph reading.source.quotation evidence
+    { reading with source := source }
+
 /-- Reuse a typed sentence in explicitly verified editions, deriving address, text and interpretation
 from the sentence itself. Retention does not extend to unlisted editions. -/
 def Versioned.EditionCase.fromModel [DecidableEq β] {family : CnLaw.Edition.Family β}

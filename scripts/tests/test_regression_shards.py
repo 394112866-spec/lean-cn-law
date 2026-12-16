@@ -36,27 +36,26 @@ class RegressionShardTests(unittest.TestCase):
     def test_required_aggregate_never_accepts_non_success(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
         aggregate = workflow.split("\n  verify:\n", 1)[1].split("\n  verify-national:\n", 1)[0]
-        self.assertIn("needs: [scope, verify-core, verify-regressions, verify-advisory]", aggregate)
+        self.assertIn("needs: [scope, verify-core, verify-regressions]", aggregate)
         self.assertIn("if: always()", aggregate)
         self.assertIn("SCOPE: ${{ needs.scope.result }}", aggregate)
         self.assertIn("DOCS_ONLY: ${{ needs.scope.outputs.docs_only }}", aggregate)
         self.assertIn("CORE: ${{ needs.verify-core.result }}", aggregate)
         self.assertIn("REGRESSIONS: ${{ needs.verify-regressions.result }}", aggregate)
-        self.assertIn("ADVISORY: ${{ needs.verify-advisory.result }}", aggregate)
+        self.assertNotIn("verify-advisory", aggregate)
         self.assertIn("EVENT: ${{ github.event_name }}", aggregate)
         gate = "\n".join(line.strip() for line in aggregate.split("run: |", 1)[1].splitlines())
-        self.assertIn('pull_request) test "$ADVISORY" = success ;;', gate)
-        self.assertIn('push|workflow_dispatch) test "$ADVISORY" = skipped ;;', gate)
         self.assertIn("needs: [verify, verify-national]", workflow)
         self.assertIn("SHARD: ${{ strategy.job-index }}", workflow)
         self.assertIn("SHARD_COUNT: ${{ strategy.job-total }}", workflow)
         self.assertIn('--index "$SHARD" --count "$SHARD_COUNT"', workflow)
         advisory = workflow.split("\n  verify-advisory:\n", 1)[1].split("\n  verify:\n", 1)[0]
         self.assertIn("if: github.event_name == 'pull_request'", advisory)
-        self.assertEqual(advisory.count("continue-on-error: true"), 2)
-        self.assertIn("check_semantics_conformance.py --inventory", advisory)
-        self.assertIn("build_norm_verify.py --check", advisory)
-        self.assertIn("lake build CnLaw.Generated.NormVerify CnLawNormVerify", advisory)
+        for check in ("check_semantics_conformance.py --inventory",
+                      "lake build CnLawNormVerify.Comparison", "run-compiled.sh"):
+            step = next(step for step in advisory.split("- name:") if check in step)
+            self.assertIn("continue-on-error: true", step)
+        self.assertNotIn("build_norm_verify.py --require-complete-base", workflow)
         shell = shutil.which("sh")
         if not shell:
             return  # CI is POSIX; retain the structural assertions on native Windows.
@@ -71,11 +70,10 @@ class RegressionShardTests(unittest.TestCase):
             for core in statuses:
                 for regressions in statuses:
                     for advisory_result in statuses:
-                        expected_advisory = "success" if event == "pull_request" else "skipped"
                         self.assertEqual(passes(event, core, regressions, advisory_result),
-                            core == regressions == "success" and advisory_result == expected_advisory)
+                            core == regressions == "success")
                         self.assertEqual(passes(event, core, regressions, advisory_result, docs="true"),
-                            event == "pull_request" and core == "success" and regressions == advisory_result == "skipped")
+                            event == "pull_request" and core == "success" and regressions == "skipped")
         for scope in ("failure", "cancelled", "skipped"):
             self.assertFalse(passes("pull_request", "success", "success", "success", scope=scope))
             self.assertFalse(passes("pull_request", "success", "skipped", "skipped", docs="true", scope=scope))

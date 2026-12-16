@@ -50,8 +50,16 @@ description: "Lean 4 法条形式化建模、漏洞反例证明、语义架构�
 | 国家机构、地域、授权层级与多解释 | `CnLaw/Kernel/{Organization,InterpretiveAuthority,Interpretation,InterpretationReview,OfficeHolding}.lean`（`Organization.lean` 含机构与地域边界类型） |
 | 跨专题动作、主题、限定与关系词汇 | `CnLaw/Semantics/Shared/{ActionVocabulary,PublicAffairs,QuantityCriteria,Relations,ActionManners}.lean` |
 
+### 句法驱动迁移试点（宪法，[#2343](https://github.com/lean-cn-law/lean-cn-law/issues/2343)）
+
+- **先固定证据，再写。** 记录法源提交、版次、条/款/项和原文选区。重写已有形式化时另外冻结公有声明、推论、题包键和已观察边界。新增条目时没有旧基线，就明确写「无旧模型」，不要补造旧结果。
+- **一个作者入口。** 在正式条文声明中只写一次有类型的对象、句法关系、解释及其依据。给每个可复核的词、短语或句子确定位置及角色。整句、词项投影、历史版和复核对象由该入口生成。不可把手写 model、auxiliary 或前端 JSON 移到另一文件就算完成。保留独立法律输入和证明时，说明为什么不能从节点推出。
+- **版本和解释分开追踪。** 从版别注册、有效窗口与引用得出版次。只在有证据处保留或替换子树。未登记、材料不足与废止不能互换。原文相同不表示解释或依据相同。跨句、跨法使用实际字段或关系引用，不按同文字猜测。保留已发布的历史身份；旧入口的弃用警告只是过渡提示。
+- **三份验收结果。** 完整度核对同版原文和应表达关系的漏、重、越界；逐字拼合不证明已表达全部法律关系。忠实度独立核对关系端点、条件、排除、极性和范围，只在有同版独立证据时使用专项 NormVerify。法学意见的版本和对象另记，不从编译、解析器、Norm 或历史意见推定当前已审。
+- **给下一轮留可复现材料。** 每次 agent 按本轮仓库 skill 提交工作。输出区分新增与重写，包含精确源码位置、导出前后差异、已运行命令及未核范围。发现重复、漏项或错挂，给出最小修正及真实证据，不把合成反例放进正式释义或题包。非试点条目仍走已发布的书写接口，不凭这节绕过现行 CI。
+
 ### 3. 纯内核、精确算术与自动化变异检验
-- **纯 Lean 4.36.0**（严格对齐 [`lean-toolchain`](../../../lean-toolchain)）：零 Mathlib、零 `sorry`、零 `admit`、零 `native_decide`、零自定义 `axiom`、零模块顶层 `set_option maxRecDepth`、零编译告警；全部公开定理依赖严格限于 `{propext, Classical.choice, Quot.sound}`。
+- **纯 Lean 4.36.0**（严格对齐 [`lean-toolchain`](../../../lean-toolchain)）：零 Mathlib、零 `sorry`、零 `admit`、零 `native_decide`、零自定义 `axiom`、零模块顶层 `set_option maxRecDepth`、不引入未解释的编译告警（明确标记、尚待迁移的兼容弃用警告单列）；全部公开定理依赖严格限于 `{propext, Classical.choice, Quot.sound}`。
 - 金额统一采用整数“分”（`Nat` / `Int`），比例与份额采用正分母有理数，杜绝浮点近似；对返回 `Option` 的规则函数实行 fail-closed 防御性校验，并为 `none` 分支与临界值（0、1 分、恰好等于门槛、门槛 ±1）补充全称量化定理（拒绝空真）。
 - **自动化边界与算子变异检验**：对关键分支，先从法源和人类给出的场景独立写出期望值，再核对模型输出及下游结果；优先运行确定性、零工作区污染的变异测试引擎 `python scripts/semantic_mutation_check.py --file <path/to/Module.lean> --check-downstream`（详见 [`docs/semantic-mutation-testing.md`](../../../docs/semantic-mutation-testing.md)）验证 `<`/`≤` 等临界条件一旦翻转会被既有定理捕获；超出自动算子范围的法定前提或例外缺失，再在隔离副本验证负控后恢复。若变异未被捕获（`SURVIVED`），补上独立约束或对照例并保留原规则（参见 [Discussion #1739](https://github.com/lean-cn-law/lean-cn-law/discussions/1739)）。
 

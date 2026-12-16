@@ -89,6 +89,20 @@ def ReviewTypeBinding.sentenceCoordination {Left Right : Type → Type}
     (right : ∀ {Instant : Type}, Sentence Instant → Right Instant) : ReviewTypeBinding :=
   .termAtType fun Instant => (sentence.coordination left right Instant).expected
 
+/-- AI: A single authored review declaration supplies its existing sentence model,
+explicitly retained editions, names for published identities, and the ordered fields. -/
+syntax "reviewed_clause " ident " : " term " of " term:max " at " "." &"retained "
+  term " in " ident &" as " ident " aliases_by_edition " term (" with_review_adapter " ident)? " := " term : command
+
+macro_rules
+  | `(reviewed_clause $mapping:ident : $component:term of $base:term at .retained
+      $editions:term in $family:ident as $history:ident aliases_by_edition $names:term $[with_review_adapter $adapter:ident]? := $fields:term) =>
+    `(@[legal_versioned_model] def $history :=
+        LegalModel.Versioned.fromEditions $family id
+          [LegalModel.Versioned.EditionCase.fromModel $editions $base] (namedProjections := $names)
+      @[legal_versioned_components $history $[with_review_adapter $adapter]?] def $mapping : LegalModel.OrderedSourceMapping $base $component :=
+        $fields)
+
 /-- AI: For a time-parametric sentence, derive the syntax input and retain the
 day-based source witness from the same model. The witness does not choose
 a time type for the sentence projections passed to the review body. -/
