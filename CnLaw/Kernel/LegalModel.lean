@@ -478,6 +478,18 @@ structure SelectedReading (Criterion : ConceptReading → Type) where
   reading : ConceptReading
   classification : Criterion reading
 
+/-- 使用调用方明示的解释，分别核对该解释和它的归类判据。
+解释可并存；没有选定解释或可用判据时，不生成判断。 -/
+def SelectedReading.holdsFor {Criterion : ConceptReading → Type}
+    (choice : Option (SelectedReading Criterion)) (meanings : List ConceptReading)
+    (classifications : (reading : ConceptReading) → List (Criterion reading))
+    (criterionActive : (reading : ConceptReading) → Criterion reading → Bool)
+    (judgment : SelectedReading Criterion → Prop) : Prop :=
+  ∃ selected : SelectedReading Criterion,
+    choice = some selected ∧ selected.reading ∈ meanings ∧
+    selected.classification ∈ classifications selected.reading ∧
+    criterionActive selected.reading selected.classification = true ∧ judgment selected
+
 /-- 把缺失证据保留为有类型的要求；调用方不能把它当作已成立。 -/
 inductive ScopeCondition (Requirement : Type) where
   | established | excluded | requires (fact : Requirement)
