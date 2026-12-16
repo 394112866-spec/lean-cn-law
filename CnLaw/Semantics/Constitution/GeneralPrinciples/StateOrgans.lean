@@ -354,8 +354,9 @@ def leadershipBasisCoordination (Instant : Type) :
 def socialistIdeologyBy (readingsAt : Instant → IdeologyId → List ConceptReading) (instant : Instant) : Ideology :=
   ⟨.socialism, readingsAt instant .socialism⟩
 
-@[legal_auxiliary "Template for retained edition mappings; not an independent review registration"] def constitutionalStateNatureComponents :
-    OrderedSourceMapping stateNatureStatement StateNatureComponent :=
+reviewed_clause constitutionalStateNatureComponents : StateNatureComponent of stateNatureStatement
+  at .retained stateStatusArticle.editions in constitutionFamily as article1StateNatureHistory
+  aliases_by_edition [(.enacted1982, "article1StateNatureHistory1982"), (.amended1988, "article1StateNatureHistory1988"), (.amended1993, "article1StateNatureHistory1993"), (.amended1999, "article1StateNatureHistory1999"), (.amended2004, "article1StateNatureHistory2004"), (.amended2018, "article1StateNatureHistory2018")] :=
   { components := [
       ⟨"中华人民共和国", "organization", "引用共享国家对象。五项属性（含国家类别）由本款绑定；本款不认定国家成立日期。", ⟨.term PRC⟩, [⟨"主体", "仅指共享的中华人民共和国组织身份，不据本款认定成立日期。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"是", "relation", "把五项属性（含国家类别）归于同一个可按时点查询的组织。", ⟨.polymorphicTerm ``hasRecordedStateNatureAt⟩, [⟨"述谓", "给同一组织标记类别和性质，不表示两个机构相同，也不授予职权。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -1069,8 +1070,9 @@ private def prohibitionScope (hasRestrictiveContext : Bool) : List ReviewScopeFa
     else "与款首共用同一时点所选制度集合；本版没有登记限缩所需的同版语境。"⟩,
   ⟨"未核条件", "待核登记、国籍或制度证据不是已成立，也不推出许可。"⟩]
 
-@[legal_auxiliary "Template for retained edition mappings; not an independent review registration"] def fundamentalSystemComponents :
-    OrderedSourceMapping fundamentalSystemStatement Article1Paragraph2ReviewComponent :=
+reviewed_clause fundamentalSystemComponents : Article1Paragraph2ReviewComponent of fundamentalSystemStatement
+  at .retained stateStatusArticle.editions in constitutionFamily as article1FundamentalSystemHistory
+  aliases_by_edition [(.enacted1982, "article1FundamentalSystemHistory1982"), (.amended1988, "article1FundamentalSystemHistory1988"), (.amended1993, "article1FundamentalSystemHistory1993"), (.amended1999, "article1FundamentalSystemHistory1999"), (.amended2004, "article1FundamentalSystemHistory2004"), (.amended2018, "article1FundamentalSystemHistory2018")] :=
   { components := [
     ⟨"社会主义", "setCriterion", "词项表示时变概念对象；按实际时点另查既有通用解释，不把查询结果当作词项的类型。", .typed (.ideology .socialism) (.polymorphicTerm ``socialistIdeologyBy), [⟨"概念范围", "指首句用于制度归类的时变社会主义概念，不是制度集合本身。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"制度", "system", "按所选解释绑定的制度归类判据取得左侧集合；右侧也是制度集合。", .typed (.classifiedSystemFamily socialistSystemClass) (.polymorphicTerm ``socialistSystemSetAt), [⟨"集合范围", "指所选解释下的社会主义制度集合，不是某一时点的一项制度。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -1089,8 +1091,9 @@ private def prohibitionScope (hasRestrictiveContext : Bool) : List ReviewScopeFa
     ⟨"制度", "systemAttribute", "根本制度是中华人民共和国的制度属性；其值是该时点的制度集合，不是单一制度。", .typed (.systemAttribute fundamentalSystemStatement.expected) (.polymorphicTerm ``fundamentalSystemsAt), [⟨"属性值", "指中华人民共和国在相应时点的根本制度集合，不预设只有一个成员。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"。", "punctuation", "在真实时点比较制度集合；版本效力仍由法律日历和 Editions 判定。", .typed .sentenceEnd (.polymorphicTerm ``fundamentalSentenceAt), fundamentalSentenceScope, [.conclusion, .scopeFacets]⟩] }
 
-@[legal_auxiliary "Template for retained edition mappings; not an independent review registration"] def partyLeadershipComponents :
-    OrderedSourceMapping partyLeadershipStatement Article1Paragraph2ReviewComponent :=
+reviewed_clause partyLeadershipComponents : Article1Paragraph2ReviewComponent of partyLeadershipStatement
+  at .retained [.amended2018] in constitutionFamily as article1LeadershipHistory
+  aliases_by_edition [(.amended2018, "article1LeadershipHistory2018")] :=
   { components := [
     ⟨"中国共产党", "organization", "领导动作的主体是同一个共享时变组织；其身份与时点事实分开。", .typed (.organization CPC.id) (.term CPC), [⟨"主体", "只认定这句所指的领导主体，不从条文新增的日期推定组织成立，也不据此推定组织类别或具体职权。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"领导", "action", "党的领导动作，按该句法源核对解释；不推定具体职权。", .typed (.action partyLeadershipAction) (.term partyLeadershipAction), [⟨"动作范围", "指被第二句规定为最本质特征的党的领导，不推定某项具体职权。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -1121,14 +1124,6 @@ private def prohibitionScope (hasRestrictiveContext : Bool) : List ReviewScopeFa
     ⟨"制度", "system", "一般读法与首句共用同一时点所选解释下的社会主义制度集合；另可限于当时的中国特色社会主义制度。", .targetAlternatives (.classifiedSystemFamily socialistSystemClass) generalSocialistSystemScope datedChineseCharacteristicSystemScope
       (.alternativePolymorphicTerm ``Article1ProtectionTarget.setsAtInstant), [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"。", "punctuation", "该时点的全称禁令；主体和制度事实不因同属一天而合并。", .typed .sentenceEnd (.polymorphicTerm ``prohibitionSentenceAt), (prohibitionScope true), [.conclusion, .scopeFacets]⟩] }
-
-@[legal_versioned_model] def article1LeadershipHistory :=
-  LegalModel.Versioned.fromEditions constitutionFamily id [
-    .fromModel [.amended2018] partyLeadershipStatement
-  ] (namedProjections := [(.amended2018, "article1LeadershipHistory2018")])
-
-@[legal_model] def article1LeadershipHistory2018Components :
-    OrderedSourceMapping article1LeadershipHistory2018 Article1Paragraph2ReviewComponent := OrderedSourceMapping.onSameText (target := article1LeadershipHistory2018) partyLeadershipComponents rfl
 
 @[legal_auxiliary "汇总中句历史法源供核对必要语境"]
 private def protectionContextSources : List CnLaw.LawSource.SourceText :=
@@ -1196,43 +1191,6 @@ example (c : Article1ProtectionTargetCase) :
       (constitutionFamily.source .enacted1982 1 "2" fundamentalSystemProhibition.quotation) ≠ true) h.1
   · exact fun h => (by decide : sourceInForce constitutionEffectFor 20180310
       fundamentalSystemProhibition.reading.source ≠ true) h.1
-
-@[legal_versioned_model] def article1StateNatureHistory :=
-  LegalModel.Versioned.fromEditions constitutionFamily id [
-    .fromModel stateStatusArticle.editions
-      stateNatureStatement
-  ] (namedProjections := [(.enacted1982, "article1StateNatureHistory1982"), (.amended1988, "article1StateNatureHistory1988"), (.amended1993, "article1StateNatureHistory1993"), (.amended1999, "article1StateNatureHistory1999"), (.amended2004, "article1StateNatureHistory2004"), (.amended2018, "article1StateNatureHistory2018")])
-
-@[legal_model] def article1StateNatureHistory1982Components :
-    OrderedSourceMapping article1StateNatureHistory1982 StateNatureComponent := OrderedSourceMapping.onSameText (target := article1StateNatureHistory1982) constitutionalStateNatureComponents rfl
-@[legal_model] def article1StateNatureHistory1988Components :
-    OrderedSourceMapping article1StateNatureHistory1988 StateNatureComponent := OrderedSourceMapping.onSameText (target := article1StateNatureHistory1988) constitutionalStateNatureComponents rfl
-@[legal_model] def article1StateNatureHistory1993Components :
-    OrderedSourceMapping article1StateNatureHistory1993 StateNatureComponent := OrderedSourceMapping.onSameText (target := article1StateNatureHistory1993) constitutionalStateNatureComponents rfl
-@[legal_model] def article1StateNatureHistory1999Components :
-    OrderedSourceMapping article1StateNatureHistory1999 StateNatureComponent := OrderedSourceMapping.onSameText (target := article1StateNatureHistory1999) constitutionalStateNatureComponents rfl
-@[legal_model] def article1StateNatureHistory2004Components :
-    OrderedSourceMapping article1StateNatureHistory2004 StateNatureComponent := OrderedSourceMapping.onSameText (target := article1StateNatureHistory2004) constitutionalStateNatureComponents rfl
-@[legal_model] def article1StateNatureHistory2018Components :
-    OrderedSourceMapping article1StateNatureHistory2018 StateNatureComponent := OrderedSourceMapping.onSameText (target := article1StateNatureHistory2018) constitutionalStateNatureComponents rfl
-
-@[legal_versioned_model] def article1FundamentalSystemHistory :=
-  LegalModel.Versioned.fromEditions constitutionFamily id [
-    .fromModel stateStatusArticle.editions fundamentalSystemStatement
-  ] (namedProjections := [(.enacted1982, "article1FundamentalSystemHistory1982"), (.amended1988, "article1FundamentalSystemHistory1988"), (.amended1993, "article1FundamentalSystemHistory1993"), (.amended1999, "article1FundamentalSystemHistory1999"), (.amended2004, "article1FundamentalSystemHistory2004"), (.amended2018, "article1FundamentalSystemHistory2018")])
-
-@[legal_model] def article1FundamentalSystemHistory1982Components :
-    OrderedSourceMapping article1FundamentalSystemHistory1982 Article1Paragraph2ReviewComponent := OrderedSourceMapping.onSameText (target := article1FundamentalSystemHistory1982) fundamentalSystemComponents rfl
-@[legal_model] def article1FundamentalSystemHistory1988Components :
-    OrderedSourceMapping article1FundamentalSystemHistory1988 Article1Paragraph2ReviewComponent := OrderedSourceMapping.onSameText (target := article1FundamentalSystemHistory1988) fundamentalSystemComponents rfl
-@[legal_model] def article1FundamentalSystemHistory1993Components :
-    OrderedSourceMapping article1FundamentalSystemHistory1993 Article1Paragraph2ReviewComponent := OrderedSourceMapping.onSameText (target := article1FundamentalSystemHistory1993) fundamentalSystemComponents rfl
-@[legal_model] def article1FundamentalSystemHistory1999Components :
-    OrderedSourceMapping article1FundamentalSystemHistory1999 Article1Paragraph2ReviewComponent := OrderedSourceMapping.onSameText (target := article1FundamentalSystemHistory1999) fundamentalSystemComponents rfl
-@[legal_model] def article1FundamentalSystemHistory2004Components :
-    OrderedSourceMapping article1FundamentalSystemHistory2004 Article1Paragraph2ReviewComponent := OrderedSourceMapping.onSameText (target := article1FundamentalSystemHistory2004) fundamentalSystemComponents rfl
-@[legal_model] def article1FundamentalSystemHistory2018Components :
-    OrderedSourceMapping article1FundamentalSystemHistory2018 Article1Paragraph2ReviewComponent := OrderedSourceMapping.onSameText (target := article1FundamentalSystemHistory2018) fundamentalSystemComponents rfl
 
 @[legal_versioned_model] def article1ProhibitionHistory :=
   LegalModel.Versioned.fromEditions constitutionFamily id [

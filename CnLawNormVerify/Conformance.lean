@@ -1188,6 +1188,8 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
         pure () -- family registration and its identity type are classified directly
       else if projection then
         pure () -- exact model association already checked, never a coverage root
+      else if (versionedComponentsTag.getParam? env n).isSome then
+        pure () -- generated mappings are checked against their exact edition models
       else if auxiliary then
         IO.println s!"REVIEW auxiliary {n}: {(auxiliaryTag.getParam? env n).getD ""}"
       else if reading && covered.contains n then pure ()

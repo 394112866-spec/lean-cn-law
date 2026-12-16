@@ -324,4 +324,75 @@ initialize versionedMappingTag : ParametricAttribute Name ←
       | _ => throwError "expected @[legal_versioned_mapping versionedModel]"
   }
 
+
+/-- AI: Derive ordered review bindings from one authored template, requiring the
+same instrument, verbatim quotation and typed model value for each target. -/
+syntax (name := legal_versioned_components) "legal_versioned_components " ident : attr
+
+private def deriveVersionedComponents (template group : Name) : AttrM Unit := do
+  unless versionedModelTag.hasTag (← getEnv) group do
+    throwError "ordered review bindings need a declared Versioned model: {group}"
+  let info ← getConstInfo template
+  unless info.type.isAppOf ``LegalModel.OrderedSourceMapping do
+    throwError "ordered review bindings need an OrderedSourceMapping: {template}"
+  let binders := info.type.getAppArgs
+  let base := binders[1]!
+  for caseName in ← versionedCaseNames group do
+    let name := match caseName with
+      | .str parent label => parent.str (label ++ "Components")
+      | _ => caseName.str "components"
+    let (type, value) ← (do
+      let target := mkConst caseName
+      let same (projection : Name) : MetaM Bool := do
+        let left ← Meta.mkAppM projection #[target]
+        let right ← Meta.mkAppM projection #[base]
+        Meta.withTransparency .all (Meta.isDefEq left right)
+      let law (model : Expr) : MetaM Expr := do
+        Meta.mkAppM ``LawSource.Provision.law #[← Meta.mkAppM ``LegalModel.provision #[model]]
+      unless ← Meta.withTransparency .all (Meta.isDefEq (← law target) (← law base)) do
+        throwError "review target {caseName} is not in the same legal instrument"
+      unless ← same ``LegalModel.quotation do
+        throwError "review target {caseName} does not retain the reviewed quotation"
+      unless ← same ``LegalModel.expected do
+        throwError "review target {caseName} does not retain the typed model"
+      let text ← Meta.mkAppM ``LegalModel.quotation #[base]
+      let proof ← Meta.mkEqRefl text
+      let value ← Meta.mkAppOptM ``LegalModel.OrderedSourceMapping.onSameText
+        #[none, none, none, some base, some target, some (mkConst template), some proof]
+      pure ((← Meta.inferType value), value)
+      : MetaM (Expr × Expr)).run'
+    let declaration : Declaration := .defnDecl {
+      name, levelParams := info.levelParams, type, value, hints := .regular 0, safety := .safe }
+    addDecl declaration
+    compileDecl declaration
+    modelTag.setTag name
+
+initialize versionedComponentsTag : ParametricAttribute Name ←
+  registerParametricAttribute {
+    name := `legal_versioned_components
+    descr := "generate exact retained review component bindings"
+    applicationTime := .afterCompilation
+    getParam := fun decl stx => do
+      match stx with
+      | `(attr| legal_versioned_components $group:ident) =>
+        let name ← resolveGlobalConstNoOverload group
+        deriveVersionedComponents decl name
+        pure name
+      | _ => throwError "expected @[legal_versioned_components versionedModel]"
+  }
+
+/-- AI: A single authored review declaration supplies its existing sentence model,
+explicitly retained editions, names for published identities, and the ordered fields. -/
+syntax "reviewed_clause " ident " : " term " of " ident " at " "." "retained "
+  term " in " ident " as " ident " aliases_by_edition " term " := " term : command
+
+macro_rules
+  | `(reviewed_clause $mapping:ident : $component:term of $base:ident at .retained
+      $editions:term in $family:ident as $history:ident aliases_by_edition $names:term := $fields:term) =>
+    `(@[legal_versioned_model] def $history :=
+        LegalModel.Versioned.fromEditions $family id
+          [LegalModel.Versioned.EditionCase.fromModel $editions $base] (namedProjections := $names)
+      @[legal_versioned_components $history] def $mapping : LegalModel.OrderedSourceMapping $base $component :=
+        $fields)
+
 end CnLaw.LegalModel
