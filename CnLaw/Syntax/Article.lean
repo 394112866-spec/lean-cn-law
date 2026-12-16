@@ -129,6 +129,22 @@ inductive ClauseTree (Component : Type u) where
       (model : Option Lean.Name := none) (examples : List (String × Lean.Name) := [])
       (scope : List (String × String) := [])
 
+/-- AI: A typed phrase composes meaning and review syntax from the same operands.
+The semantic projection does not reparse the words or use their display labels. -/
+structure ComposedPhrase (Component : Type u) (Value : Type v) where
+  syntaxTree : ClauseTree Component
+  value : Value
+
+def ComposedPhrase.word (value : Value)
+    (render : Value → SourceComponent Component) : ComposedPhrase Component Value :=
+  ⟨.word (render value), value⟩
+
+def ComposedPhrase.binary (kind : PhraseKind) (description : String)
+    (left : ComposedPhrase Component Left) (right : ComposedPhrase Component Right)
+    (compose : Left → Right → Value) : ComposedPhrase Component Value :=
+  ⟨.phrase kind description [left.syntaxTree, right.syntaxTree],
+    compose left.value right.value⟩
+
 mutual
   def ClauseTree.layout : ClauseTree Component → Layout
     | .word _ => .token
@@ -285,10 +301,11 @@ open Lean
 declare_syntax_cat articleSentenceSpec
 syntax "syntax_clause " term (" subreadings_by " term)? (" syntax_bindings " term)? " => " command : articleSentenceSpec
 syntax "syntax_tree " ident " : " term
-  (" deriving_model " ident " (" ident " : " term ")" " returns " term
+  (" deriving_model " ident " (" ident " : " term ")" &" returns " term
     " source_reading " term " assembled_value " term " review_at " term:max
     " compatibility " "{" command* "}")?
-  (" defining_model " ident " returns " term " source_reading " term " assembled_value " term)?
+  (" defining_model " ident &" returns " term " source_reading " term:max
+     (" assembled_value " term)? (&" from_phrase " ident " := " term)?)?
   (" of " term:max)? (" at " "." &"retained " term " in " ident)?
   " history_as " ident (" aliases_by_edition " term)?
   (" review_context " "{" command* "}")?
@@ -331,7 +348,8 @@ macro_rules
             source_reading $reading:term assembled_value $value:term review_at $reviewIndex:term
             compatibility { $viewsBefore:command* }]?
           $[defining_model $staticModel:ident returns $staticType:term
-            source_reading $staticReading:term assembled_value $staticValue:term]?
+            source_reading $staticReading:term $[assembled_value $staticValue:term]?
+            $[from_phrase $phrase:ident := $phraseTree:term]?]?
           $[of $existingBase:term]? $[at .retained $explicitEditions:term in $explicitFamily:ident]?
           history_as $history:ident $[aliases_by_edition $names:term]?
           $[review_context { $reviewContext:command* }]?
@@ -351,6 +369,14 @@ macro_rules
               | none => `([])
             let stem := quote history.getId.getString!
             `(CnLaw.Edition.Family.historyAliases $family $editions $stem $suffixes)
+        let staticValue ← match staticValue.join, phrase.join, phraseTree.join with
+          | none, some phrase, some tree =>
+            commands := commands.push (← `(@[legal_auxiliary "AI: typed phrase declared at its sentence entry"]
+              def $phrase : ComposedPhrase $component $(staticType.getD component) := $tree))
+            some <$> `(ComposedPhrase.value $phrase)
+          | some inline, none, none => pure (some inline)
+          | none, none, none => pure none
+          | _, _, _ => Macro.throwErrorAt item "choose either an assembled value or a composed phrase"
         let base ← match model, instant, index, valueType, reading, value, reviewIndex, viewsBefore,
             staticModel, staticType, staticReading, staticValue, existingBase with
           | some model, some instant, some index, some valueType, some reading, some value,

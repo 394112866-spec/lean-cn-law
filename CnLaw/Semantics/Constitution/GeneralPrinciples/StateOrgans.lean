@@ -439,6 +439,69 @@ formalized_article article1Formalization
       | prohibition (rule : SystemProhibitionRule)
       deriving DecidableEq
 
+    open CnLaw.Semantics.Shared.LegalIdentityRelations
+    open CnLaw.Interpretation (Candidate)
+
+    /-- 行为主体是具体的组织或个人，不是两个类别标签。 -/
+    @[legal_model] abbrev SystemProhibitionActor := OrgId ⊕ CnLaw.Objects.PersonId
+
+    @[legal_model, legal_non_action] structure ProhibitedSystemAct where
+      actor : SystemProhibitionActor
+      state : OrgId
+      action : Action
+      target : IdeologicalSystemClass
+      deriving DecidableEq
+
+    /-- 特征以主义身份为主体，限定与特征值分开。 -/
+    @[legal_auxiliary "主义的时变属性；不把主义身份替换成具体制度身份"]
+    abbrev IdeologyFeature :=
+      TemporalProperty Day IdeologyId (DegreeAdverbKind × QualifierKind) (OrgId × Action) CnLaw.LawSource.SourceText
+
+    @[legal_model, legal_non_action] inductive Article1Paragraph2Component where
+      | classifiedSystemFamily (value : IdeologicalSystemClass)
+      | organization (id : OrgId)
+      | stateOrganization (state : TemporalOrganization)
+      | ideology (value : IdeologyId)
+      | action (value : TemporalAction)
+      | subjectClass (value : FundamentalSystemSubject)
+      | predication (statement : Article1Paragraph2Statement)
+      | possessive (attribution : PropertyAttribution OrgId StateSystemAttribute)
+      | fundamentalRole (role : SystemRole)
+      | systemAttribution (designation : StateSystemAttribute) (window : ProvisionWindow)
+      | systemAttribute (designation : StateSystemAttribute)
+      | ideologyFeature (value : IdeologyFeature)
+      | degreeAdverb (value : TemporalDegreeAdverb)
+      | essentialQualifier (value : TemporalQualifier)
+      | featureQualification (attribution : PropertyAttribution IdeologyFeature DegreeQualification)
+      | universalScope (window : ProvisionWindow)
+      | disjunction (left right : FundamentalSystemSubject)
+      | prohibitiveForce (rule : SystemProhibitionRule)
+      | sentenceEnd
+
+    @[legal_model, legal_non_action] structure SystemProhibitionCase where
+      conduct : ProhibitedSystemAct
+      day : Day
+      history : IdentityHistory Day CnLaw.LawSource.SourceText
+      sourceValid : CnLaw.LawSource.SourceText → Day → Bool
+
+    /-- 复核只改变对象范围，不复制制度定义；窗口外不适用本版候选。 -/
+    @[legal_model, legal_non_action] structure Article1ProtectionTargetCase where
+      day : Day
+      target : PoliticalSystemId
+      classification : ClassificationEvidence Day IdeologyId SystemClassification
+      knownMembersAt : TemporalMemberSet Day PoliticalSystemId
+      choice : Day → Option FundamentalSystemReadingChoice
+      chineseChoice : Day → Option FundamentalSystemReadingChoice
+      systemFacts : Facts Day OrgId SystemRole PoliticalSystemId
+
+    @[legal_model, legal_non_action] inductive Article1Paragraph2ReviewComponent where
+      | ordinary (value : Article1Paragraph2Component)
+      | typed (value : Article1Paragraph2Component) (binding : ReviewTypeBinding)
+      | alternatives (value : Article1Paragraph2Component)
+          (first second : LegalModel (Candidate SystemProhibitionCase)) (binding : ReviewTypeBinding)
+      | targetAlternatives (value : Article1Paragraph2Component)
+          (general atDate : LegalModel (Candidate Article1ProtectionTargetCase)) (binding : ReviewTypeBinding)
+
     private def partyLeadershipReading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText :=
       {
         aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
@@ -453,14 +516,20 @@ formalized_article article1Formalization
   syntax_tree partyLeadershipComponents : Article1Paragraph2ReviewComponent
     defining_model partyLeadershipStatement returns Article1Paragraph2Statement
       source_reading partyLeadershipReading
-      assembled_value (.essentialCharacteristic CPC.id partyLeadershipAction.id)
+      from_phrase partyLeadershipSubject :=
+        CnLaw.Syntax.ComposedPhrase.binary (Component := Article1Paragraph2ReviewComponent) .nominal "「中国共产党领导」整体是这一断定的左项；领导的主体是中国共产党。"
+          (CnLaw.Syntax.ComposedPhrase.word CPC (fun organization =>
+            CnLaw.Syntax.classifiedComponent "中国共产党" "领导动作的主体是同一个共享时变组织；其身份与时点事实分开。" organization
+              (fun organization => .typed (.organization organization.id) (.term organization))
+              [⟨"主体", "只认定这句所指的领导主体，不从条文新增的日期推定组织成立，也不据此推定组织类别或具体职权。"⟩] [.conclusion, .scopeFacets]))
+          (CnLaw.Syntax.ComposedPhrase.word partyLeadershipAction (fun action =>
+            ⟨"领导", "action", "党的领导动作，按该句法源核对解释；不推定具体职权。", .typed (.action action) (.term action),
+              [⟨"动作范围", "指被第二句规定为最本质特征的党的领导，不推定某项具体职权。"⟩], [.conclusion, .scopeFacets]⟩))
+          (fun organization action => .essentialCharacteristic organization.id action.id)
   at .retained (Versioned.editionsAtCitation constitutionFamily partyLeadershipReading.source)
     in constitutionFamily history_as article1LeadershipHistory :=
     .phrase .sentence "用「是」把中国共产党领导与中国特色社会主义的最本质特征相联系。" [
-      .phrase .nominal "「中国共产党领导」整体是这一断定的左项；领导的主体是中国共产党。" [
-        .word (CnLaw.Syntax.classifiedComponent "中国共产党" "领导动作的主体是同一个共享时变组织；其身份与时点事实分开。" CPC
-          (fun organization => .typed (.organization organization.id) (.term organization)) [⟨"主体", "只认定这句所指的领导主体，不从条文新增的日期推定组织成立，也不据此推定组织类别或具体职权。"⟩] [.conclusion, .scopeFacets]),
-        .word ⟨"领导", "action", "党的领导动作，按该句法源核对解释；不推定具体职权。", .typed (.action partyLeadershipAction) (.term partyLeadershipAction), [⟨"动作范围", "指被第二句规定为最本质特征的党的领导，不推定某项具体职权。"⟩], [.conclusion, .scopeFacets]⟩],
+      partyLeadershipSubject.syntaxTree,
       .phrase .predicate "「是」连接左项与右项特征，不把组织本身等同于特征。" [
         .word ⟨"是", "relation", "把中国共产党领导赋为该特征的值；本词项不承载整句的时效命题。", .typed (.predication partyLeadershipStatement.expected) (.term (fun (feature : Option (OrgId × Action)) (leader : OrgId) (act : Action) =>
           feature = some (leader, act))), [⟨"述谓", "把党的领导赋为该特征的值，不表示两个制度集合相等。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -485,16 +554,6 @@ formalized_article article1Formalization
     @[legal_auxiliary "同款新增中句是该项限缩候选的必要语境；不是把前句结论强加给末句"]
     def protectionReadingContext : RequiredEditionContext :=
       RequiredEditionContext.fromModel partyLeadershipStatement edition2018.validityWindow
-
-    /-- 行为主体是具体的组织或个人，不是两个类别标签。 -/
-    @[legal_model] abbrev SystemProhibitionActor := OrgId ⊕ CnLaw.Objects.PersonId
-
-    @[legal_model, legal_non_action] structure ProhibitedSystemAct where
-      actor : SystemProhibitionActor
-      state : OrgId
-      action : Action
-      target : IdeologicalSystemClass
-      deriving DecidableEq
 
     open CnLaw.Semantics.Shared.LegalIdentityRelations
 
@@ -526,32 +585,6 @@ formalized_article article1Formalization
       | .undetermined => .requires (match actor with
           | .inl org => .organizationRegistration org PRC.id
           | .inr person => .nationality person PRC.id)
-
-    /-- 特征以主义身份为主体，限定与特征值分开。 -/
-    @[legal_auxiliary "主义的时变属性；不把主义身份替换成具体制度身份"]
-    abbrev IdeologyFeature :=
-      TemporalProperty Day IdeologyId (DegreeAdverbKind × QualifierKind) (OrgId × Action) CnLaw.LawSource.SourceText
-
-    @[legal_model, legal_non_action] inductive Article1Paragraph2Component where
-      | classifiedSystemFamily (value : IdeologicalSystemClass)
-      | organization (id : OrgId)
-      | stateOrganization (state : TemporalOrganization)
-      | ideology (value : IdeologyId)
-      | action (value : TemporalAction)
-      | subjectClass (value : FundamentalSystemSubject)
-      | predication (statement : Article1Paragraph2Statement)
-      | possessive (attribution : PropertyAttribution OrgId StateSystemAttribute)
-      | fundamentalRole (role : SystemRole)
-      | systemAttribution (designation : StateSystemAttribute) (window : ProvisionWindow)
-      | systemAttribute (designation : StateSystemAttribute)
-      | ideologyFeature (value : IdeologyFeature)
-      | degreeAdverb (value : TemporalDegreeAdverb)
-      | essentialQualifier (value : TemporalQualifier)
-      | featureQualification (attribution : PropertyAttribution IdeologyFeature DegreeQualification)
-      | universalScope (window : ProvisionWindow)
-      | disjunction (left right : FundamentalSystemSubject)
-      | prohibitiveForce (rule : SystemProhibitionRule)
-      | sentenceEnd
 
     private def systemProhibitionReading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText :=
       {
@@ -682,12 +715,6 @@ formalized_article article1Formalization
 
     open CnLaw.Semantics.Shared.LegalIdentityRelations
     open CnLaw.Interpretation (Candidate)
-
-    @[legal_model, legal_non_action] structure SystemProhibitionCase where
-      conduct : ProhibitedSystemAct
-      day : Day
-      history : IdentityHistory Day CnLaw.LawSource.SourceText
-      sourceValid : CnLaw.LawSource.SourceText → Day → Bool
 
     /-- 只固定规范来自哪一国家及行为类型；行为是否实际发生须独立认定。 -/
     @[legal_model] private def isSystemProtectionCase (c : SystemProhibitionCase) : Prop :=
@@ -929,16 +956,6 @@ formalized_article article1Formalization
         (Article1ActorScope.mk false false).conditionAtInstant history (fun _ _ => false) instant (.inr person) =
           .established := ⟨rfl, rfl, rfl⟩
 
-    /-- 复核只改变对象范围，不复制制度定义；窗口外不适用本版候选。 -/
-    @[legal_model, legal_non_action] structure Article1ProtectionTargetCase where
-      day : Day
-      target : PoliticalSystemId
-      classification : ClassificationEvidence Day IdeologyId SystemClassification
-      knownMembersAt : TemporalMemberSet Day PoliticalSystemId
-      choice : Day → Option FundamentalSystemReadingChoice
-      chineseChoice : Day → Option FundamentalSystemReadingChoice
-      systemFacts : Facts Day OrgId SystemRole PoliticalSystemId
-
     @[legal_auxiliary "改变所指范围时共用同一个候选判断公式"]
     def targetScope (reading : Article1ProtectionTarget) (c : Article1ProtectionTargetCase) : Prop :=
       article1Formalization.retainedWindow.statusAt c.day = .inForce ∧
@@ -977,14 +994,6 @@ formalized_article article1Formalization
           supporting := [⟨protectionReadingContext.source, .relatedProvision,
             "2018年新增中句提供同款解释语境；不独立证明末句应当限缩。"⟩] },
         { candidate.2 with methods := [.systematic] }⟩
-
-    @[legal_model, legal_non_action] inductive Article1Paragraph2ReviewComponent where
-      | ordinary (value : Article1Paragraph2Component)
-      | typed (value : Article1Paragraph2Component) (binding : ReviewTypeBinding)
-      | alternatives (value : Article1Paragraph2Component)
-          (first second : LegalModel (Candidate SystemProhibitionCase)) (binding : ReviewTypeBinding)
-      | targetAlternatives (value : Article1Paragraph2Component)
-          (general atDate : LegalModel (Candidate Article1ProtectionTargetCase)) (binding : ReviewTypeBinding)
 
     example : edition2018.validityWindow.statusAt 20180310 = .notYetInForce := by decide
     example : edition2018.validityWindow.statusAt 20180311 = .inForce := by decide
