@@ -40,41 +40,90 @@ macro_rules
     commands := commands.push (← `(set_option linter.deprecated false in def $legacy : List ($kind × String) := [$suffixes,*]))
     return mkNullNode commands
 
-declare_syntax_cat editionCatalogRow
-declare_syntax_cat editionCatalogIdentity
-syntax str : editionCatalogIdentity
-syntax ident str : editionCatalogIdentity
-syntax "| " ident " => " str (num)? : editionCatalogRow
-syntax (name := editionsCmd) "editions " ident " : " ident " for " editionCatalogIdentity
-  &" titled " str " where " editionCatalogRow+ : command
+declare_syntax_cat editionCalendarDate
+declare_syntax_cat editionVersionKey
+declare_syntax_cat editionDatePair
+declare_syntax_cat editionDateGroup
+syntax num "-" num "-" num : editionCalendarDate
+syntax editionCalendarDate : editionVersionKey
+syntax str : editionVersionKey
+syntax ident : editionVersionKey
+syntax "(" editionVersionKey ", " "_" ")" : editionDatePair
+syntax "(" editionVersionKey ", " num ")" : editionDatePair
+syntax ident editionDatePair+ : editionDateGroup
+syntax (name := editionsCmd) "editions " ident " : " ident " for " ident str
+  &" titled " str " where " editionDateGroup+ : command
 
-/-- AI: The catalog declares version identities and optional commencement dates.
-Original-text locators and compatibility aliases are independent. -/
+private def editionDateKey (date : TSyntax `editionCalendarDate) : MacroM String := do
+  match date with
+  | `(editionCalendarDate| $y:num - $m:num - $d:num) =>
+    let year := y.getNat
+    let month := m.getNat
+    let day := d.getNat
+    let monthLengths := #[31, if year % 400 == 0 || (year % 4 == 0 && year % 100 != 0) then 29 else 28,
+      31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    unless year >= 1000 && year <= 9999 && month >= 1 && month <= 12 &&
+        day >= 1 && day <= monthLengths[month - 1]! do
+      Macro.throwErrorAt date "expected a valid YYYY-MM-DD version date"
+    let pad := fun n : Nat => if n < 10 then "0" ++ toString n else toString n
+    let year := toString year
+    pure (year ++ "-" ++ pad month ++ "-" ++ pad day)
+  | _ => Macro.throwErrorAt date "expected YYYY-MM-DD"
+
+/-- AI: Declare version dates in groups; an underscore keeps commencement unknown. -/
 macro_rules
-  | `(editions $family:ident : $kind:ident for $identity:editionCatalogIdentity titled $title:str where $rows:editionCatalogRow*) => do
-    let (instrument, pending) ← match identity with
-      | `(editionCatalogIdentity| $id:str) => pure (id, false)
-      | `(editionCatalogIdentity| $mode:ident $id:str) =>
-        if mode.getId == `pending then pure (id, true)
-        else Macro.throwErrorAt mode "expected pending"
-      | other => Macro.throwErrorAt other "expected a registered law identifier or pending key"
+  | `(editions $family:ident : $kind:ident for $identity:ident $instrument:str
+      titled $title:str where $groups:editionDateGroup*) => do
+    unless identity.getId == `registered || identity.getId == `pending do
+      Macro.throwErrorAt identity "expected registered or pending"
+    let pending := identity.getId == `pending
     if instrument.getString.trimAscii.isEmpty then
-      Macro.throwErrorAt identity "a catalog needs a nonempty law key"
+      Macro.throwErrorAt instrument "a catalog needs a nonempty law key"
     let mut keyRows : Array (TSyntax `editionIdentityRow) := #[]
     let mut catalogRows : Array (TSyntax `term) := #[]
+    let mut counts : NameMap Nat := {}
+    let mut canonicalNames : NameSet := {}
+    let mut shortAliases : Array (Ident × Ident) := #[]
     let catalog := mkIdentFrom kind (kind.getId.str "catalog")
     let registered := mkIdentFrom kind (kind.getId.str "registeredKeys")
     let defaults := mkIdentFrom family (Name.mkSimple "articleEditionDefaults")
-    for row in rows do
-      match row with
-      | `(editionCatalogRow| | $id:ident => $date:str $[$day:num]?) =>
-        keyRows := keyRows.push (← `(editionIdentityRow| | $id => $date))
-        let key := mkIdentFrom id (kind.getId ++ id.getId)
-        let start ← match day with
-          | none => `(none)
-          | some day => `(some $day)
-        catalogRows := catalogRows.push (← `(⟨$key, $start⟩))
-      | other => Macro.throwErrorAt other "expected a version catalog row"
+    for group in groups do
+      match group with
+      | `(editionDateGroup| $verb:ident $pairs:editionDatePair*) =>
+        unless verb.getId == `enacted || verb.getId == `amended do
+          Macro.throwErrorAt verb "expected enacted or amended"
+        let label := verb.getId.getString!
+        for pair in pairs do
+          let (version, startDay) ← match pair with
+            | `(editionDatePair| ($key:editionVersionKey, _)) => pure (key, none)
+            | `(editionDatePair| ($key:editionVersionKey, $day:num)) => pure (key, some day)
+            | _ => Macro.throwErrorAt pair "expected a pair (version key, commencement or _)"
+          let key ← match version with
+            | `(editionVersionKey| $date:editionCalendarDate) => editionDateKey date
+            | `(editionVersionKey| $id:str) => pure id.getString
+            | `(editionVersionKey| $id:ident) => pure id.getId.toString
+            | _ => Macro.throwErrorAt version "expected a version date or stable key"
+          if key.trimAscii.isEmpty then
+            Macro.throwErrorAt version "a version key cannot be empty"
+          let keyLit : TSyntax `str := ⟨Syntax.mkStrLit key⟩
+          let name := Name.mkSimple (label ++ key)
+          let canonical := mkIdentFrom version (kind.getId ++ name)
+          canonicalNames := canonicalNames.insert canonical.getId
+          let start ← match startDay with
+            | none => `(none)
+            | some day =>
+              let year := day.getNat / 10000
+              let short := kind.getId.str (label ++ toString year)
+              counts := counts.insert short ((counts.find? short).getD 0 + 1)
+              shortAliases := shortAliases.push (mkIdentFrom version short, canonical)
+              `(some $day)
+          keyRows := keyRows.push (← `(editionIdentityRow| | $(mkIdentFrom version name) => $keyLit))
+          catalogRows := catalogRows.push (← `(⟨$canonical, $start⟩))
+      | _ => Macro.throwErrorAt group "expected an enacted or amended group"
+    let aliases ← shortAliases.filterMapM fun (short, canonical) =>
+      if counts.find? short.getId == some 1 && !canonicalNames.contains short.getId then
+        return some (← `(abbrev $short : $kind := $canonical))
+      else pure none
     let commands : Array (TSyntax `command) := #[
       ← `(edition_keys $kind for $instrument where $keyRows*),
       ← `(@[legal_auxiliary "AI: edition identities and declared commencement dates"]
@@ -96,6 +145,6 @@ macro_rules
               uniqueValues := by decide }),
         ← `(@[legal_auxiliary "AI: article edition inputs derived from the instrument's catalog"]
           def $defaults : CnLaw.Edition.ArticleDefaults $kind := ⟨$family, $windows, []⟩)])
-    return mkNullNode commands
+    return mkNullNode (commands ++ aliases)
 
 end CnLaw.Edition
