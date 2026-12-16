@@ -129,7 +129,8 @@ open CnLaw.TemporalValidity (Day ProvisionWindow)
 
 formalized_article article1Formalization
   retained_from .enacted1982
-  in constitutionFamily with_windows constitutionEditionWindows where
+  in constitutionFamily with_windows constitutionEditionWindows
+  history_suffixes Edition.legacyReviewSuffixes where
   syntax_context {
     @[legal_auxiliary "解释与依该解释成立的归类判据；不凭空给出默认选择"]
     abbrev FundamentalSystemReadingChoice := SelectedReading SystemClassification
@@ -320,7 +321,6 @@ formalized_article article1Formalization
   }
 
   history_as article1StateNatureHistory
-  aliases_by_edition [(.enacted1982, "article1StateNatureHistory1982"), (.amended1988, "article1StateNatureHistory1988"), (.amended1993, "article1StateNatureHistory1993"), (.amended1999, "article1StateNatureHistory1999"), (.amended2004, "article1StateNatureHistory2004"), (.amended2018, "article1StateNatureHistory2018")]
     syntax_bindings (fun binding _ => binding)
     review_norm_structure constitutionalStateNatureProjection for constitutionalStateNature :=
     let sentence := BoundSentenceSyntax.mk stateNatureStatement (·.organization.id)
@@ -390,8 +390,7 @@ formalized_article article1Formalization
     methods := [.literal],conclusion := "社会主义制度为国家根本制度。"
     scopeNote := "制度性质为宪法规范表述，不定义任何具体组织或制裁。" }
       assembled_value (⟨PRC.id, .fundamental, socialistSystemClass⟩)
-  history_as article1FundamentalSystemHistory
-  aliases_by_edition [(.enacted1982, "article1FundamentalSystemHistory1982"), (.amended1988, "article1FundamentalSystemHistory1988"), (.amended1993, "article1FundamentalSystemHistory1993"), (.amended1999, "article1FundamentalSystemHistory1999"), (.amended2004, "article1FundamentalSystemHistory2004"), (.amended2018, "article1FundamentalSystemHistory2018")] :=
+  history_as article1FundamentalSystemHistory :=
     .phrase .sentence "用「是」把社会主义制度与中华人民共和国的根本制度联系起来。" [
       .phrase .nominal "「社会主义」在左侧限定所指的制度范围。" [
         .word ⟨"社会主义", "setCriterion", "词项表示时变概念对象；按实际时点另查既有通用解释，不把查询结果当作词项的类型。", .typed (.ideology .socialism) (.polymorphicTerm ``socialistIdeologyBy), [⟨"概念范围", "指首句用于制度归类的时变社会主义概念，不是制度集合本身。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -455,8 +454,7 @@ formalized_article article1Formalization
     defining_model partyLeadershipStatement returns Article1Paragraph2Statement
       source_reading partyLeadershipReading
       assembled_value (.essentialCharacteristic CPC.id partyLeadershipAction.id)
-  at .retained [.amended2018] in constitutionFamily history_as article1LeadershipHistory
-  aliases_by_edition [(.amended2018, "article1LeadershipHistory2018")] :=
+  at .retained [.amended2018] in constitutionFamily history_as article1LeadershipHistory :=
     .phrase .sentence "用「是」把中国共产党领导与中国特色社会主义的最本质特征相联系。" [
       .phrase .nominal "「中国共产党领导」整体是这一断定的左项；领导的主体是中国共产党。" [
         .word (CnLaw.Syntax.classifiedComponent "中国共产党" "领导动作的主体是同一个共享时变组织；其身份与时点事实分开。" CPC
@@ -580,7 +578,6 @@ formalized_article article1Formalization
       source_reading systemProhibitionReading
       assembled_value (.prohibition prcSystemProhibitionRule)
   history_as article1ProhibitionHistory
-  aliases_by_edition [(.enacted1982, "article1ProhibitionHistory1982"), (.amended1988, "article1ProhibitionHistory1988"), (.amended1993, "article1ProhibitionHistory1993"), (.amended1999, "article1ProhibitionHistory1999"), (.amended2004, "article1ProhibitionHistory2004"), (.amended2018, "article1ProhibitionHistory2018")]
   review_context {
     /-- 主句沿用时，竞争解释另核其必要语境；上下文未登记则只保留一般读法。 -/
     @[legal_auxiliary "复用定序词项并依同版法源过滤竞争解释"]

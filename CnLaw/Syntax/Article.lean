@@ -290,7 +290,7 @@ syntax "syntax_tree " ident " : " term
     " compatibility " "{" command* "}")?
   (" defining_model " ident " returns " term " source_reading " term " assembled_value " term)?
   (" of " term:max)? (" at " "." &"retained " term " in " ident)?
-  " history_as " ident " aliases_by_edition " term
+  " history_as " ident (" aliases_by_edition " term)?
   (" review_context " "{" command* "}")?
   (" with_review_adapter " ident)? (" subreadings_by " term)? (" syntax_bindings " term)?
   (" field_references " term)? (" review_norm_structure " ident " for " ident)?
@@ -299,14 +299,14 @@ syntax "syntax_setup " command : articleSentenceSpec
 syntax "syntax_context " "{" command* "}" : articleSentenceSpec
 syntax "formalized_article " ident
   (" retained_from " term (" through " term)? " in " ident " with_windows " term)?
-  " where " articleSentenceSpec+ : command
+  (" history_suffixes " term:max)? " where " articleSentenceSpec+ : command
 
 /-- AI: Keep published clause names while assembling one authored article. Generated ordered
 mappings and the grouped query share the same history, components, and version adapter. -/
 macro_rules
   | `(formalized_article $name:ident
       $[retained_from $first:term $[through $last:term]? in $retainedFamily:ident with_windows $windows:term]?
-      where $items:articleSentenceSpec*) => do
+      $[history_suffixes $suffixes:term]? where $items:articleSentenceSpec*) => do
     let mut commands : Array (TSyntax `command) := #[]
     let declared := mkIdentFrom name (name.getId.str "retainedEditions")
     if let (some first, some family, some evidence) := (first, retainedFamily, windows) then
@@ -333,7 +333,7 @@ macro_rules
           $[defining_model $staticModel:ident returns $staticType:term
             source_reading $staticReading:term assembled_value $staticValue:term]?
           $[of $existingBase:term]? $[at .retained $explicitEditions:term in $explicitFamily:ident]?
-          history_as $history:ident aliases_by_edition $names:term
+          history_as $history:ident $[aliases_by_edition $names:term]?
           $[review_context { $reviewContext:command* }]?
           $[with_review_adapter $adapter:ident]? $[subreadings_by $extract:term]?
           $[syntax_bindings $put:term]? $[field_references $refs:term]?
@@ -343,6 +343,14 @@ macro_rules
           | none, none, some family => pure ((⟨declared.raw⟩ : TSyntax `term), family)
           | _, _, _ => Macro.throwErrorAt item "specify the retained editions on the article or this sentence"
         if reviewFamily.isNone then reviewFamily := some family
+        let names ← match names with
+          | some explicit => pure explicit
+          | none =>
+            let suffixes ← match suffixes with
+              | some custom => pure custom
+              | none => `([])
+            let stem := quote history.getId.getString!
+            `(CnLaw.Edition.Family.historyAliases $family $editions $stem $suffixes)
         let base ← match model, instant, index, valueType, reading, value, reviewIndex, viewsBefore,
             staticModel, staticType, staticReading, staticValue, existingBase with
           | some model, some instant, some index, some valueType, some reading, some value,

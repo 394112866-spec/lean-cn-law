@@ -87,6 +87,17 @@ def Family.reference? [DecidableEq α] (f : Family α) (value : α) : Option Ref
 def Family.namedReferences (family : Family α) : List NamedReference :=
   family.registered.map Prod.snd
 
+/-- AI: Preserve explicitly published legacy identities. For new entries use
+an injective encoding of the full stable key; future same-year editions cannot
+rename a previously published alias. Unknown keys do not get aliases. -/
+def Family.historyAliases [DecidableEq α] (family : Family α) (editions : List α)
+    (stem : String) (legacySuffixes : List (α × String) := []) : List (α × String) :=
+  editions.filterMap fun edition => do
+    let r ← family.reference? edition
+    let suffix := ((legacySuffixes.find? (fun entry => entry.1 == edition)).map Prod.snd).getD
+      ("_v_" ++ String.intercalate "_" (r.key.toList.map (fun c => toString c.toNat)))
+    return (edition, stem ++ suffix)
+
 /-- 组合已固定版本的摘要与条款地址；地址存在性仍须核验相应正文。 -/
 def Version.position (v : Version) (article : ArticleId) (path : StructuralPath) : TextPosition :=
   ⟨v.corpusId, v.sha256, article, path⟩
@@ -153,6 +164,7 @@ def Family.windowFor? [DecidableEq α] (family : Family α) (evidence : List (Wi
 
 /-- AI: Infer the edition type of an inline declaration from its registered family.
 Window evidence is validated separately by `Family.retainedWindow`. -/
+@[deprecated "Use the family’s registered range or an explicit verified selection." (since := "2026-12-16")]
 def Family.editionList (_family : Family α) (editions : List α) : List α := editions
 
 /-- AI: A bounded slice of registered editions. This selects identities only;

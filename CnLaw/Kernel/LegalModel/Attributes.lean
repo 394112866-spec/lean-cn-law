@@ -193,6 +193,26 @@ initialize auxiliaryTag : ParametricAttribute String ←
       | _ => throwError "expected @[legal_auxiliary \"reason\"]"
   }
 
+/-- AI: Read declaration names derived from closed, kernel-reducible metadata.
+Do not evaluate author code with the native compiler to produce proof artifacts. -/
+private def versionedCaseLabel (label : Expr) : MetaM String := do
+  let literal ← Meta.whnf label
+  if let some s := Meta.getStringValue? literal then return s
+  let mut chars := mkApp (mkConst ``String.toList) label
+  let mut value := ""
+  for _ in [:512] do
+    chars ← Meta.whnf chars
+    if chars.isAppOfArity ``List.nil 1 then return value
+    unless chars.isAppOfArity ``List.cons 3 do
+      throwError "case name must reduce to closed text"
+    let fields := chars.getAppArgs
+    let code ← Meta.whnf (mkApp (mkConst ``Char.toNat) fields[1]!)
+    match code with
+    | .lit (.natVal n) => value := value.push (Char.ofNat n)
+    | _ => throwError "case name contains a character that cannot be reduced"
+    chars := fields[2]!
+  throwError "case name must be shorter than 512 characters"
+
 /-- 内部案例名由同一个版本化模型生成策略确定，作者无需维护索引。 -/
 private def versionedCaseNames (decl : Name) : AttrM (Array Name) := do
   let count ← (do
@@ -210,8 +230,7 @@ private def versionedCaseNames (decl : Name) : AttrM (Array Name) := do
       rest ← Meta.whnf rest
       if rest.isAppOf ``List.nil then break
       unless rest.isAppOf ``List.cons do throwError "cannot reduce version case names"
-      let label ← Meta.withTransparency .all (Meta.whnf rest.getAppArgs[1]!)
-      let .lit (.strVal value) := label | throwError "case name must be a literal string"
+      let value ← Meta.withTransparency .all (versionedCaseLabel rest.getAppArgs[1]!)
       labels := labels.push value
       rest := rest.getAppArgs[2]!
     pure labels
