@@ -186,6 +186,13 @@ unsafe def discoverNormVerify : MetaM Unit := do
       -- Classify by inferred type, not its declaration name or legal domain.
       let ty ← Meta.whnf info.type
       let meaning ← Meta.whnf ty.getAppArgs[0]!
+      -- AI: Competing interpretations are reviewed by the candidate exporter, not
+      -- counted as separate enacted Norm bindings merely because they share an anchor.
+      -- Explicit typed comparison owners still pass through the unchanged inventory checks.
+      if meaning.isAppOf ``CnLaw.Interpretation.Candidate &&
+          !(projections.any fun entry => entry.1 == decl) &&
+          !(organizationActors.any fun entry => entry.1 == decl) then
+        continue
       let listModel := meaning.isAppOf ``List
       -- Normalize type aliases even under List and qualify names so duplicate
       -- detection cannot be bypassed by a new spelling of the same type.
