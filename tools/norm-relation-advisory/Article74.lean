@@ -35,10 +35,13 @@ private def conditionResult := snapshot.compareConditionRelation source .conditi
 #guard conditionResult == RelationComparison.differs (false, false) (true, true) ||
   conditionResult == RelationComparison.agrees
 #guard snapshot.compareConditionRelation source .exclusion decodePolarity expected ==
-  RelationComparison.unavailable
+  RelationComparison.unavailable .missingRelation
 #guard snapshot.compareConditionRelation { source with quotation := "不受逮捕或者刑事审判。" }
-  .condition decodePolarity expected == RelationComparison.unavailable
+  .condition decodePolarity expected == RelationComparison.unavailable .missingQuotation
+#guard snapshot.compareConditionRelation
+  { source with provision := { source.provision with edition := "2004-03-14" } }
+  .condition decodePolarity expected == RelationComparison.unavailable .editionMismatch
 
-#eval IO.println s!"Article 74: same-edition condition polarity: {reprStr conditionResult}; exclusion unavailable. Scope: this witness only."
+#eval IO.println s!"Article 74: same-edition condition polarity: {reprStr conditionResult}; exclusion: {reprStr (snapshot.compareConditionRelation source .exclusion decodePolarity expected)}. Scope: this witness only."
 
 end Article74ConditionAdvisory
