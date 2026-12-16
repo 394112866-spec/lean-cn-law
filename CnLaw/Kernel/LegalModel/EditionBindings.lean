@@ -54,4 +54,44 @@ def candidateAtRetainedSource? (inForce : SourceText → C → Prop) (source : S
         applies := fun c => inForce source c ∧ candidate.applies c
         holds := fun c => inForce source c ∧ candidate.holds c }⟩
 
+/-- AI: One named field and its actual typed projection. -/
+structure ClauseField (Model Value : Type) where
+  name : Lean.Name
+  select : Model → Value
+
+/-- AI: The spelling and the projection come from the same declaration. -/
+macro "clause_field " field:ident : term =>
+  `(ClauseField.mk ``$field $field)
+
+/-- AI: Pinning can point across instruments. Following amendments requires a separate
+evidenced policy; it is not the default for any of these references. -/
+inductive FieldVersionPolicy where
+  | sameEdition
+  | fixed (target : SourceText)
+
+/-- AI: Keep both source anchors with a typed value; reuse does not import the
+target's conclusion, displace the citing reading, or determine the law in force. -/
+structure ClauseFieldUse (Value : Type) where
+  citing : SourceText
+  target : SourceText
+  field : Lean.Name
+  policy : FieldVersionPolicy
+  value : Value
+
+/-- AI: The target model history is supplied explicitly. Missing or conflicting exact
+candidates stay unresolved; never substitute a newer/older edition. -/
+def ClauseField.resolve? (field : ClauseField Model Value) (citing : SourceText)
+    (policy : FieldVersionPolicy) (targets : List (LegalModel Model)) :
+    Option (ClauseFieldUse Value) := do
+  let .registered citingLaw := citing.provision.law | none
+  let [target] := targets.filter (fun m =>
+    let source := m.reading.source
+    match policy with
+    | .sameEdition => source.provision.law == .registered citingLaw &&
+        source.provision.edition == citing.provision.edition
+    | .fixed expected => source == expected) | none
+  let .registered _ := target.provision.law | none
+  if citing.quotation.isEmpty || target.quotation.isEmpty then none
+  else some ⟨citing, target.reading.source, field.name, policy, field.select target.expected⟩
+
 end CnLaw.LegalModel

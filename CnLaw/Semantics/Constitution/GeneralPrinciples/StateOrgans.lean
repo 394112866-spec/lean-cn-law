@@ -351,11 +351,13 @@ reviewed_article article1Formalization where
           .phrase .modifier [
             .projected foundation.leaf
               ⟨"以", "relation", "引出「以……为基础」的关系，后接作为基础的对象。", ⟨.fromSyntax⟩, [⟨"关系起点", "仅在「以……为基础」结构中引出作为基础的工农联盟。"⟩], [.conclusion, .scopeFacets]⟩,
-            .word ⟨"工", "qualifier", "指工人，复用「工人阶级」中的同一个时变身份。", ⟨.term workerStatus⟩, [⟨"身份范围", "用于识别同一时点的工人候选，不直接认定联盟成员。"⟩], [.conclusion, .scopeFacets]⟩,
-            .word ⟨"农", "qualifier", "指农民，复用时变个人身份；本款不规定具体认定标准。", ⟨.term peasantStatus⟩, [⟨"身份范围", "用于识别同一时点的农民候选，不直接认定联盟成员。"⟩], [.conclusion, .scopeFacets]⟩,
-            .word ⟨"联盟", "collective", "连接工、农两类；联盟是独立的时变人的集合，不等于两类人的并集。", ⟨.polymorphicTermWithExamples ``workerPeasantAllianceModelFor [
-              ⟨"若同一时点两类人的范围都有依据，可以算出候选人的并集；这不是联盟成员结论。",
-              _, (fun {Instant : Type} => workerPeasantCandidatesAt_of_known (Instant := Instant))⟩]⟩, [⟨"集合范围", "工农联盟是独立的时变人的集合；工、农的并集只是候选范围。"⟩], [.conclusion, .scopeFacets]⟩,
+            .phrase .nominal [
+              .phrase .coordination [
+                .word ⟨"工", "qualifier", "指工人，复用「工人阶级」中的同一个时变身份。", ⟨.term workerStatus⟩, [⟨"身份范围", "用于识别同一时点的工人候选，不直接认定联盟成员。"⟩], [.conclusion, .scopeFacets]⟩,
+                .word ⟨"农", "qualifier", "指农民，复用时变个人身份；本款不规定具体认定标准。", ⟨.term peasantStatus⟩, [⟨"身份范围", "用于识别同一时点的农民候选，不直接认定联盟成员。"⟩], [.conclusion, .scopeFacets]⟩],
+              .word ⟨"联盟", "collective", "连接工、农两类；联盟是独立的时变人的集合，不等于两类人的并集。", ⟨.polymorphicTermWithExamples ``workerPeasantAllianceModelFor [
+                ⟨"若同一时点两类人的范围都有依据，可以算出候选人的并集；这不是联盟成员结论。",
+                _, (fun {Instant : Type} => workerPeasantCandidatesAt_of_known (Instant := Instant))⟩]⟩, [⟨"集合范围", "工农联盟是独立的时变人的集合；工、农的并集只是候选范围。"⟩], [.conclusion, .scopeFacets]⟩],
             .projected (foundation.atSlot `foundationLink).leaf
               ⟨"为", "relation", "与「以」配对，连接工农联盟和基础限定。", ⟨.fromSyntax⟩, [⟨"关系连接", "与「以」配对，把工农联盟接到基础限定，不是独立的等同判断。"⟩], [.conclusion, .scopeFacets]⟩,
             .word ⟨"基础", "qualifier", "限定工农联盟与国家的基础关系；按时点读取本款解释。", ⟨.term (⟨.foundation, stateNatureReadings⟩ : TemporalQualifier)⟩, [⟨"限定范围", "只限定工农联盟相对于国家的基础关系，不是第二款的根本制度。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -609,7 +611,10 @@ reviewed_article article1Formalization where
         | _ => some c
   }
   with_review_adapter prohibitionComponentsFor
-    subreadings_by article1Subreadings :=
+    subreadings_by article1Subreadings
+    field_references (fun citing =>
+      ((clause_field StateSystemAttribute.admissibleClass).resolve? citing .sameEdition
+        article1FundamentalSystemHistory.rules).toList.map CnLaw.Syntax.ArticleFieldUse.of) :=
     .phrase .sentence [
       .phrase .predicate [
         .word ⟨"禁止", "modality", "这条禁令属于中华人民共和国宪法；针对后述行为，不把中华人民共和国当作破坏行为的主体。", .typed (.prohibitiveForce prcSystemProhibitionRule) (.term prcSystemProhibitionRule), (prohibitionScope true), [.conclusion, .scopeFacets]⟩,
@@ -1035,6 +1040,16 @@ reviewed_article article1Formalization where
   }
 
 -- AI：六个已登记版本均从同一条文声明导出，旧版没有依赖 2018 中句的两项客体对照。
+-- AI: The last sentence cites the actual first sentence in every supported edition.
+example : stateStatusArticle.editions.all (fun edition =>
+    match (article1Formalization edition).flatMap (·.fieldUses),
+        article1FundamentalSystemHistory.ruleAt? edition with
+    | [use], some first =>
+      use.reference.citing.provision.edition == first.provision.edition &&
+      use.reference.target == first.reading.source &&
+      use.reference.field == ``StateSystemAttribute.admissibleClass
+    | _, _ => false) = true := by decide
+
 example : (stateStatusArticle.editions.map fun edition =>
     ((article1Formalization edition).flatMap (·.subreadings)).length) = [4, 4, 4, 4, 4, 6] := by decide
 

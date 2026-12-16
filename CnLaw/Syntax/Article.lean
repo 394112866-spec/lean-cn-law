@@ -1,5 +1,6 @@
 import CnLaw.Syntax.Temporal
 import CnLaw.Syntax.Sentence
+import CnLaw.Kernel.LegalModel.EditionBindings
 
 /-! AI: A clause layout consumes its ordered review components; it never reparses or copies the quotation. -/
 namespace CnLaw.Syntax
@@ -163,6 +164,14 @@ structure ArticleSubreading where
 def ArticleSubreading.ofCandidate (model : LegalModel (CnLaw.Interpretation.Candidate Case)) :
     ArticleSubreading := ⟨model.expected.id, _, model⟩
 
+/-- AI: A reference keeps its typed value without making the containing article heterogeneous
+at the type of its top-level query. -/
+structure ArticleFieldUse where
+  Value : Type
+  reference : ClauseFieldUse Value
+
+def ArticleFieldUse.of {Value : Type} (reference : ClauseFieldUse Value) : ArticleFieldUse := ⟨Value, reference⟩
+
 /-- AI: This is a single typed model, its edition-specific review components and a checked tree. -/
 structure ArticleSentence where
   key : Lean.Name
@@ -172,6 +181,7 @@ structure ArticleSentence where
   subreadings : List (Nat × ArticleSubreading)
   tree : ReadingTree
   generatedSyntaxModels : (Instant : Type) → List (Nat × GeneratedNodeModel)
+  fieldUses : List ArticleFieldUse
 
 abbrev Article (Edition : Type) := Edition → List ArticleSentence
 
@@ -181,7 +191,8 @@ def ArticleSentence.atEdition? {Edition Value : Type} {Component : Type u} [Deci
     (mapping : OrderedSourceMapping base Component) (layout : Layout)
     (adapt : List (SourceComponent Component) → CnLaw.LawSource.SourceText → List (SourceComponent Component))
     (edition : Edition)
-    (interpretations : Component → List ArticleSubreading := fun _ => []) : Option ArticleSentence :=
+    (interpretations : Component → List ArticleSubreading := fun _ => [])
+    (fieldUses : CnLaw.LawSource.SourceText → List ArticleFieldUse := fun _ => []) : Option ArticleSentence :=
   match versions.ruleAt? edition with
   | none => none
   | some model =>
@@ -196,7 +207,8 @@ def ArticleSentence.atEdition? {Edition Value : Type} {Component : Type u} [Deci
           (interpretations component.value).map fun sub => (i, sub)
         let generated := fun Instant => (layout.indexedProjections 0).2.filterMap fun (i, node) =>
           (node.generate bound Instant).map (fun value => (i, value))
-        some ⟨key, Value, model, components.map SourceComponent.text, selected, bound, generated⟩
+        some ⟨key, Value, model, components.map SourceComponent.text, selected, bound, generated,
+          fieldUses model.reading.source⟩
 
 /-- AI: Resolve the retained edition before constructing its sentence views. Only the
 source-window operation uses day precision; the authored reading filter receives the full instant. -/
@@ -238,7 +250,7 @@ syntax "syntax_tree " ident " : " term
   term " in " ident " as " ident " aliases_by_edition " term
   (" review_context " "{" command* "}")?
   (" with_review_adapter " ident)? (" subreadings_by " ident)? (" syntax_bindings " term)?
-  " := " term : articleSentenceSpec
+  (" field_references " term)?" := " term : articleSentenceSpec
 syntax "syntax_setup " command : articleSentenceSpec
 syntax "syntax_context " "{" command* "}" : articleSentenceSpec
 syntax "reviewed_article " ident " where " articleSentenceSpec+ : command
@@ -265,7 +277,7 @@ macro_rules
           $[of $existingBase:term]? at .retained $editions:term in $family:ident as $history:ident aliases_by_edition $names:term
           $[review_context { $reviewContext:command* }]?
           $[with_review_adapter $adapter:ident]? $[subreadings_by $extract:ident]?
-          $[syntax_bindings $put:term]? := $tree:term) =>
+          $[syntax_bindings $put:term]? $[field_references $refs:term]? := $tree:term) =>
         let base ← match model, instant, index, valueType, reading, value, reviewIndex, viewsBefore,
             staticModel, staticType, staticReading, staticValue, existingBase with
           | some model, some instant, some index, some valueType, some reading, some value,
@@ -297,9 +309,12 @@ macro_rules
         clauseCommands := clauseCommands.push (← `(reviewed_clause $mapping : $component of $base at .retained
           $editions in $family as $history aliases_by_edition $names $[with_review_adapter $adapter]? :=
           ClauseTree.review $authored $setter $base))
+        let refs ← match refs with
+          | some fn => pure fn
+          | none => `(fun _ => [])
         let key := quote mapping.getId
         views := views.push (← `(fun edition =>
-          ArticleSentence.atEdition? $key $history $mapping (ClauseTree.layout $authored) $adapt edition $extract))
+          ArticleSentence.atEdition? $key $history $mapping (ClauseTree.layout $authored) $adapt edition $extract $refs))
       | `(articleSentenceSpec| syntax_clause $layout:term $[subreadings_by $extract:ident]? $[syntax_bindings $put:term]? => $cmd:command) =>
         let extract ← match extract with
           | some fn => `($fn)
