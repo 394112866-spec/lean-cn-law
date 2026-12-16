@@ -298,7 +298,7 @@ syntax "syntax_tree " ident " : " term
 syntax "syntax_setup " command : articleSentenceSpec
 syntax "syntax_context " "{" command* "}" : articleSentenceSpec
 syntax "formalized_article " ident
-  (" retained_from " term (" through " term)? " in " ident " with_windows " term)?
+  (" retained_from " term (&" through " term)? " in " ident " with_windows " term)?
   (" history_suffixes " term:max)? " where " articleSentenceSpec+ : command
 
 /-- AI: Keep published clause names while assembling one authored article. Generated ordered

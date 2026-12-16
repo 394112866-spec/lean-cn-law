@@ -79,7 +79,7 @@ initialize editionFamilyTag : TagAttribute ←
 
 /-- AI: Read aliases from the open edition registry, not from an exhaustive
 set of constructors. The same authored rows supply the runtime keys. -/
-private partial def registeredEditionAliasNames (rows : Expr) : CoreM (List Name) := do
+partial def registeredEditionAliasNames (rows : Expr) : CoreM (List Name) := do
   if rows.isAppOfArity ``List.nil 1 then return []
   unless rows.isAppOfArity ``List.cons 3 do
     throwError "expected a generated edition registry list"
