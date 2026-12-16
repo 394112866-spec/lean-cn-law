@@ -20,10 +20,18 @@ def PhraseKind.reviewLabel : PhraseKind → String × String
   | .coordination => ("并列结构", "Coordination phrase")
   | .nominal => ("名词短语", "Noun phrase")
 
+/-- AI: A phrase's own source note and optional typed Lean declaration.
+No child model or reading is inherited by this annotation. -/
+structure PhraseReview where
+  description : String
+  model : Option Lean.Name := none
+  examples : List (String × Lean.Name) := []
+  deriving Repr
+
 /-- AI: The child order is the order in the source, including function words and punctuation. -/
 inductive Tree where
   | word (text : String) (slot : Option Lean.Name := none)
-  | phrase (kind : PhraseKind) (first : Tree) (rest : List Tree) (description : Option String := none)
+  | phrase (kind : PhraseKind) (first : Tree) (rest : List Tree) (review : Option PhraseReview := none)
   deriving Repr
 
 mutual
