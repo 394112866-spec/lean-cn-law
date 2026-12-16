@@ -1003,6 +1003,7 @@ import CnLaw.Semantics.Shared.PublicAffairs
 import CnLaw.Semantics.Shared.Qualifiers
 import CnLaw.Semantics.Shared.QuantityCriteria
 import CnLaw.Semantics.Shared.Relations
+import CnLaw.Semantics.Shared.ReviewVocabulary
 import CnLaw.Semantics.Shared.StateOrganizations
 import CnLaw.Semantics.Shared.StatutoryAllocation
 import CnLaw.Semantics.Shared.StatutorySchedule
@@ -1252,6 +1253,7 @@ import CnLaw.Findings.NationalSweepDiscoveries
 import CnLaw.Findings.NationalZ3Discoveries
 import CnLaw.Syntax.Article
 import CnLaw.Syntax.Continuity
+import CnLaw.Syntax.EditionRegistry
 import CnLaw.Syntax.Projection
 import CnLaw.Syntax.Sentence
 import CnLaw.Syntax.Temporal

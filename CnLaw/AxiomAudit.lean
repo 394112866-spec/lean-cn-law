@@ -164,6 +164,8 @@ DO NOT hand-edit; regenerate with:
 #print axioms CnLaw.InterpretiveAuthority.wrong_document_number_not_authorized
 -- CnLaw.Kernel.LegalModel
 #print axioms CnLaw.LegalModel.supportedEdition_hasRule
+-- CnLaw.Kernel.LegalModel.TemporalQuery
+#print axioms CnLaw.LegalModel.ClassificationEvidence.membersAt_unique
 -- CnLaw.Kernel.Norm
 #print axioms CnLaw.Coverage.complete_of_readComplete
 #print axioms CnLaw.Coverage.exists_read_of_readComplete
@@ -279,6 +281,8 @@ DO NOT hand-edit; regenerate with:
 #print axioms CnLaw.TimePeriod.combineDayClass_unknown_right
 -- CnLaw.Kernel.TemporalValidity
 #print axioms CnLaw.TemporalValidity.ProvisionWindow.not_inForce_cases
+#print axioms CnLaw.TemporalValidity.ProvisionWindow.statusAtInstant_dateClock
+#print axioms CnLaw.TemporalValidity.ProvisionWindow.statusAtInstant_sameLegalDay
 #print axioms CnLaw.TemporalValidity.ProvisionWindow.statusAt_before_begins
 #print axioms CnLaw.TemporalValidity.ProvisionWindow.statusAt_ended
 #print axioms CnLaw.TemporalValidity.ProvisionWindow.statusAt_inForce_iff
@@ -8936,6 +8940,10 @@ DO NOT hand-edit; regenerate with:
 #print axioms CnLaw.Semantics.TrustEnforcement.priority_only
 
 -- === CnLaw.Semantics.Constitution ===
+-- CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
+#print axioms CnLaw.Semantics.Constitution.StateInstitutions.fundamentalSetIsDatedChineseSingleton
+#print axioms CnLaw.Semantics.Constitution.StateInstitutions.historicalChineseSystemIsFundamental
+#print axioms CnLaw.Semantics.Constitution.StateInstitutions.workerPeasantCandidatesAt_of_known
 -- CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers
 #print axioms CnLaw.Semantics.Constitution.art89Grant_missing
 #print axioms CnLaw.Semantics.Constitution.art89Grant_wrongActor
@@ -12410,6 +12418,9 @@ DO NOT hand-edit; regenerate with:
 #print axioms CnLaw.CorpusPosition.resolveAt_inForce_all_ancestors_inForce
 #print axioms CnLaw.CorpusPosition.security_section_heading_boundaries
 #print axioms CnLaw.CorpusPosition.security_section_headings_not_item_paths
+-- CnLaw.Semantics.Shared.PoliticalConcepts
+#print axioms CnLaw.Semantics.Shared.PoliticalConcepts.IdeologicalSystemClass.members_subset
+#print axioms CnLaw.Semantics.Shared.PoliticalConcepts.PoliticalSystemSet.restrict_subset
 -- CnLaw.Semantics.Shared.QuantityCriteria
 #print axioms CnLaw.Semantics.ComparisonConditions.assessQuantity_exact
 #print axioms CnLaw.Semantics.ComparisonConditions.assessQuantity_mismatch
@@ -15690,3 +15701,7 @@ DO NOT hand-edit; regenerate with:
 #print axioms CnLaw.Semantics.NationalZ3Discoveries.wildlife_art55_ceiling_inversion_witness
 #print axioms CnLaw.Semantics.NationalZ3Discoveries.wildlife_art55_inversion_band
 #print axioms CnLaw.Semantics.NationalZ3Discoveries.wildlife_art55_patched_monotone
+
+-- === CnLaw.Other ===
+-- CnLaw.Syntax.Temporal
+#print axioms CnLaw.Syntax.treesAt_sound
