@@ -29,9 +29,9 @@ class ConstitutionHistoryTests(unittest.TestCase):
 
     def test_lean_version_pins_match_independent_source_files(self):
         root = HISTORY.parents[1]
-        subprocess.run(["lake", "build", "CnLaw.Semantics.Constitution.LegacyEditionText"],
+        subprocess.run(["lake", "build", "CnLaw.Semantics.Constitution.StateInstitutions.SupervisionCommissions"],
                        cwd=root, check=True, capture_output=True, text=True)
-        code = """import CnLaw.Semantics.Constitution.LegacyEditionText
+        code = """import CnLaw.Semantics.Constitution.StateInstitutions.SupervisionCommissions
 open CnLaw.Semantics.Constitution
 set_option linter.deprecated false
 #eval IO.println (edition2004.corpusId ++ " " ++ edition2004.sha256)
