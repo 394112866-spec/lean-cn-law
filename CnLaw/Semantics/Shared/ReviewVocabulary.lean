@@ -45,4 +45,8 @@ instance {Instant CollectionId : Type} :
     CnLaw.Syntax.ReviewDomain (CnLaw.Objects.TemporalPersonCollection Instant CollectionId) :=
   ⟨"collective", "人", "Person", some .set⟩
 
+instance {Subject First Second : Type} {Rest : List Type} :
+    CnLaw.Syntax.ReviewDomain (CnLaw.Objects.PropertyCoordinationGroup Subject First Second Rest) :=
+  ⟨"coordination", "属性并列", "Property coordination", some .relation⟩
+
 end CnLaw.Semantics.Shared

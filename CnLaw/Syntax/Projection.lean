@@ -76,6 +76,16 @@ def NodeProjection.coordination {Sentence Left Right : Type → Type} {Subject :
       (fun Instant => CnLaw.Objects.PropertyCoordination Subject (Left Instant) (Right Instant)) :=
   ⟨⟨slot, .coordination⟩, sentence, fun Instant => sentence.syntax.coordinates left right Instant⟩
 
+/-- AI: A punctuation anchor projects the entire typed coordination group. -/
+def NodeProjection.coordinationGroup {Sentence First Second : Type → Type} {Subject : Type}
+    {Rest : Type → List Type} (sentence : BoundSentenceSyntax Sentence Subject) (slot : Lean.Name)
+    (first : ∀ {Instant : Type}, Sentence Instant → First Instant)
+    (second : ∀ {Instant : Type}, Sentence Instant → Second Instant)
+    (rest : ∀ {Instant : Type}, Sentence Instant → CnLaw.Objects.PropertyTail (Rest Instant)) :
+    NodeProjection Sentence Subject
+      (fun Instant => CnLaw.Objects.PropertyCoordinationGroup Subject (First Instant) (Second Instant) (Rest Instant)) :=
+  ⟨⟨slot, .coordination⟩, sentence, fun Instant => sentence.syntax.coordinateGroup first second rest Instant⟩
+
 /-- AI: Some values have a static type even though the provenance and applicable reading vary. -/
 def NodeProjection.fixedReview (node : NodeProjection Sentence Subject (fun _ => Value)) :
     ReviewTypeBinding :=

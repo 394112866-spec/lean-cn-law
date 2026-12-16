@@ -329,8 +329,10 @@ reviewed_article article1Formalization
     let sentence := BoundSentenceSyntax.mk stateNatureStatement (·.organization.id)
     let foundation := CnLaw.Syntax.NodeProjection.field sentence `foundationIntro .modifier (·.foundation)
     .phrase .sentence "用一个判断把五项属性归于中华人民共和国。" [
+      .phrase .nominal "句子的主语是中华人民共和国。" [
       .word (CnLaw.Syntax.classifiedComponent "中华人民共和国" "引用共享国家对象。五项属性（含国家类别）由本款绑定；本款不认定国家成立日期。" PRC
-          (fun organization => ⟨.term organization⟩) [⟨"主体", "仅指共享的中华人民共和国组织身份，不据本款认定成立日期。"⟩] [.conclusion, .scopeFacets]),
+          (fun organization => ⟨.term organization⟩) [⟨"主体", "仅指共享的中华人民共和国组织身份，不据本款认定成立日期。"⟩] [.conclusion, .scopeFacets])],
+      .phrase .predicate "述部由「是」与后续名词短语组成，说明主语的类别及性质。" [
       .word ⟨"是", "relation", "把五项属性（含国家类别）归于同一个可按时点查询的组织。", ⟨.polymorphicTerm ``hasRecordedStateNatureAt⟩, [⟨"述谓", "给同一组织标记类别和性质，不表示两个机构相同，也不授予职权。"⟩], [.conclusion, .scopeFacets]⟩,
       .phrase .nominal "所述国家类别和性质共同修饰同一个组织，不是五个不同主体。" [
         .phrase .coordination "并列连接两项性质：由工人阶级领导、以工农联盟为基础。" [
@@ -344,8 +346,10 @@ reviewed_article article1Formalization
                   (fun value => ⟨.term value⟩) [⟨"动作范围", "限于工人阶级的领导，不直接认定某机关或个人有具体权限。"⟩] [.conclusion, .scopeFacets]),
             (CnLaw.Syntax.NodeProjection.modification sentence `leadership (·.leadership)).classifiedLeaf
               "的" "把工人阶级领导标记为同一国家的性质。" ⟨.fromSyntax⟩ [⟨"修饰范围", "只把工人阶级领导归为同一国家的性质。"⟩] [.conclusion, .scopeFacets]],
-          (CnLaw.Syntax.NodeProjection.coordination sentence `coordination (·.leadership) (·.foundation)).classifiedLeaf
-              "、" "构成并列关系：连接领导性质和基础性质，两项指向同一主体。" ⟨.fromSyntax⟩ [⟨"并列范围", "只连接领导性质和基础性质，不表示二者互为条件。"⟩] [.conclusion, .scopeFacets],
+          (CnLaw.Syntax.NodeProjection.coordinationGroup (Rest := fun _ => []) sentence
+              `coordination (·.leadership) (·.foundation) (fun _ => ())).classifiedLeaf
+              "、" "标记同一并列组；此处已识别的成员是领导性质和基础性质。" ⟨.fromSyntax⟩
+              [⟨"并列范围", "这一处的范围由句法节点确定；顿号本身不限制组的成员数，也不表示互为条件。"⟩] [.conclusion, .scopeFacets],
           .phrase .modifier "「以……为基础」以工农联盟为宾语，整个短语修饰同一国家。" [
             .projected foundation.leaf
               ⟨"以", "relation", "引出「以……为基础」的关系，后接作为基础的对象。", ⟨.fromSyntax⟩, [⟨"关系起点", "仅在「以……为基础」结构中引出作为基础的工农联盟。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -372,7 +376,7 @@ reviewed_article article1Formalization
               (Value := fun _ => PoliticalSystem) (·.politicalSystem)).classifiedFixedLeaf
               "的" "把人民民主专政制度标记为同一国家的性质。" ⟨.fromSyntax⟩ [⟨"修饰范围", "只把人民民主专政这一制度归为同一国家的性质。"⟩] [.conclusion, .scopeFacets]],
         .word ⟨"社会主义", "ideology", "此词项引用同一时变社会主义概念；具体含义按查询时点和法源取得。", ⟨.polymorphicTerm ``socialistIdeologyBy⟩, [⟨"概念范围", "指国家性质中的时变社会主义概念，具体含义按时点和法源核对，不指制度集合。"⟩], [.conclusion, .scopeFacets]⟩,
-        .word ⟨"国家", "organizationType", "「国家」是本款赋予该组织的类别属性，不是另一个组织。", ⟨.term article1StateCategoryConcept⟩, [⟨"类别范围", "本款只给该组织作明文归类；国家类别的含义可依法源和时点区分，本款不是其他组织的认定标准。"⟩], [.conclusion, .scopeFacets]⟩],
+        .word ⟨"国家", "organizationType", "「国家」是本款赋予该组织的类别属性，不是另一个组织。", ⟨.term article1StateCategoryConcept⟩, [⟨"类别范围", "本款只给该组织作明文归类；国家类别的含义可依法源和时点区分，本款不是其他组织的认定标准。"⟩], [.conclusion, .scopeFacets]⟩]],
       .word ⟨"。", "punctuation", "同一组织的五项属性：国家类别、工人阶级领导、以工农联盟为基础、人民民主专政、社会主义。", ⟨.termAtType (fun Instant => (stateNatureStatement Instant).expected)⟩,
         [⟨"主体与类别", "声明只归于共享中华人民共和国对象；国家是五项属性中的组织类别，不是另一个组织。"⟩,
         ⟨"领导与基础", "工人阶级的领导与以工农联盟为基础并列，均指向同一国家；两者是人的集合，不据本款认定具体成员。"⟩,

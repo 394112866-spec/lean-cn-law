@@ -24,6 +24,16 @@ def SentenceSyntax.coordinates {Left Right : Type → Type} (sentence : Sentence
     PropertyCoordination Subject (Left instant) (Right instant) :=
   ⟨sentence.subject (sentence.model instant), left (sentence.model instant), right (sentence.model instant)⟩
 
+/-- AI: Preserve the typed member order of one source coordination group. -/
+def SentenceSyntax.coordinateGroup {First Second : Type → Type} {Rest : Type → List Type}
+    (sentence : SentenceSyntax Sentence Subject)
+    (first : ∀ {Instant : Type}, Sentence Instant → First Instant)
+    (second : ∀ {Instant : Type}, Sentence Instant → Second Instant)
+    (rest : ∀ {Instant : Type}, Sentence Instant → PropertyTail (Rest Instant))
+    (instant : Type) : PropertyCoordinationGroup Subject (First instant) (Second instant) (Rest instant) :=
+  let value := sentence.model instant
+  ⟨sentence.subject value, first value, second value, rest value⟩
+
 end CnLaw.Objects
 
 namespace CnLaw.LegalModel

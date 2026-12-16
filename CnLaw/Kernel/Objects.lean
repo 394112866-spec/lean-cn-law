@@ -40,4 +40,18 @@ structure PropertyCoordination (Identity : Type u) (Property : Type v)
   next : Next
   deriving DecidableEq
 
+/-- AI: Source-ordered additional fields may have different types. -/
+def PropertyTail : List Type → Type
+  | [] => Unit
+  | first :: rest => first × PropertyTail rest
+
+/-- AI: An ordered group of at least two properties of one subject.
+This records coordination only; it does not choose AND, OR or another legal effect. -/
+structure PropertyCoordinationGroup (Identity First Second : Type)
+    (Rest : List Type := []) where
+  subject : Identity
+  first : First
+  second : Second
+  rest : PropertyTail Rest
+
 end CnLaw.Objects
