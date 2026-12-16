@@ -118,6 +118,41 @@ def Layout.bindReview (layout : Layout) (put : ReviewTypeBinding → Component �
     (mapReviewValues_keepsNonempty build 0 mapping.components).trans mapping.nonempty,
     congrArg String.join (mapReviewValues_keepsText build 0 mapping.components) |>.trans mapping.exactQuotation⟩
 
+/-- AI: The single authored tree carries each token, typed object or projection,
+and its human review annotation exactly once. The flat review order is derived. -/
+inductive ClauseTree (Component : Type u) where
+  | word (component : SourceComponent Component)
+  | projected (projection : Layout) (component : SourceComponent Component)
+  | phrase (kind : PhraseKind) (children : List (ClauseTree Component))
+
+mutual
+  def ClauseTree.layout : ClauseTree Component → Layout
+    | .word _ => .token
+    | .projected projection _ => projection
+    | .phrase kind children => .phrase kind (ClauseTree.layouts children)
+  def ClauseTree.layouts : List (ClauseTree Component) → List Layout
+    | [] => []
+    | first :: rest => first.layout :: ClauseTree.layouts rest
+end
+
+mutual
+  def ClauseTree.components : ClauseTree Component → List (SourceComponent Component)
+    | .word component | .projected _ component => [component]
+    | .phrase _ children => ClauseTree.componentsList children
+  def ClauseTree.componentsList : List (ClauseTree Component) → List (SourceComponent Component)
+    | [] => []
+    | first :: rest => first.components ++ ClauseTree.componentsList rest
+end
+
+/-- AI: Lower to existing publication/Norm interfaces without refilling any token. -/
+def ClauseTree.review (tree : ClauseTree Component)
+    (put : ReviewTypeBinding → Component → Component)
+    (base : LegalModel Value)
+    (nonempty : tree.components.all (fun leaf => !leaf.text.isEmpty) = true := by decide)
+    (exactText : String.join (tree.components.map SourceComponent.text) = base.quotation := by decide) :
+    OrderedSourceMapping base Component :=
+  tree.layout.bindReview put ⟨tree.components, nonempty, exactText⟩
+
 /-- AI: A typed subreading retained from a named candidate, not a synthetic parser interpretation. -/
 structure ArticleSubreading where
   id : String
@@ -193,6 +228,10 @@ open Lean
 
 declare_syntax_cat articleSentenceSpec
 syntax "syntax_clause " term (" subreadings_by " ident)? (" syntax_bindings " term)? " => " command : articleSentenceSpec
+syntax "syntax_tree " ident " : " term " of " term:max " at " "." "retained "
+  term " in " ident " as " ident " aliases_by_edition " term
+  (" with_review_adapter " ident)? (" subreadings_by " ident)? (" syntax_bindings " term)?
+  " := " term : articleSentenceSpec
 syntax "syntax_setup " command : articleSentenceSpec
 syntax "reviewed_article " ident " where " articleSentenceSpec+ : command
 
@@ -206,6 +245,28 @@ macro_rules
       match item with
       | `(articleSentenceSpec| syntax_setup $cmd:command) =>
         commands := commands.push cmd
+      | `(articleSentenceSpec| syntax_tree $mapping:ident : $component:term of $base:term at .retained
+          $editions:term in $family:ident as $history:ident aliases_by_edition $names:term
+          $[with_review_adapter $adapter:ident]? $[subreadings_by $extract:ident]?
+          $[syntax_bindings $put:term]? := $tree:term) =>
+        let authored := mkIdentFrom mapping (mapping.getId.str "syntax")
+        commands := commands.push (← `(@[legal_auxiliary "定稿句法树的机器生成引用"]
+          def $authored : ClauseTree $component := $tree))
+        let setter ← match put with
+          | some fn => pure fn
+          | none => `(fun _ value => value)
+        let adapt ← match adapter with
+          | some fn => `($fn)
+          | none => `(fun components _ => components)
+        let extract ← match extract with
+          | some fn => `($fn)
+          | none => `(fun _ => [])
+        commands := commands.push (← `(reviewed_clause $mapping : $component of $base at .retained
+          $editions in $family as $history aliases_by_edition $names $[with_review_adapter $adapter]? :=
+          ClauseTree.review $authored $setter $base))
+        let key := quote mapping.getId
+        views := views.push (← `(fun edition =>
+          ArticleSentence.atEdition? $key $history $mapping (ClauseTree.layout $authored) $adapt edition $extract))
       | `(articleSentenceSpec| syntax_clause $layout:term $[subreadings_by $extract:ident]? $[syntax_bindings $put:term]? => $cmd:command) =>
         let extract ← match extract with
           | some fn => `($fn)
