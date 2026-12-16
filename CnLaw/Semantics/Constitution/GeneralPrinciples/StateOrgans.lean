@@ -133,64 +133,6 @@ def stateStatusArticle : RetainedProvision constitutionFamily :=
 @[legal_auxiliary "解释与依该解释成立的归类判据；不凭空给出默认选择"]
 abbrev FundamentalSystemReadingChoice := SelectedReading SystemClassification
 
-@[legal_auxiliary "制度判断声明所需的事实、解释证据及调用者的明确选择"]
-structure FundamentalSystemStatementInputs where
-  systems : PoliticalSystemSet
-  systemAttributes : Facts Day OrgId SystemRole PoliticalSystemId
-  fundamentalSystemSets : Facts Day OrgId SystemRole PoliticalSystemSet
-  evidence : ReadingEvidence IdeologyId
-  classifications : (id : IdeologyId) → (reading : ConceptReading) → List (SystemClassification reading)
-  choiceAt : Day → Option FundamentalSystemReadingChoice
-  chineseChoiceAt : Day → Option FundamentalSystemReadingChoice := fun _ => none
-
-@[legal_auxiliary "在单条归类判据下取得一个集合，不把按日查询的结果列表当作制度类型"]
-def FundamentalSystemStatementInputs.systemsUnder (facts : FundamentalSystemStatementInputs) (criterion : LegalModel PoliticalSystemSet) :
-    PoliticalSystemId → Prop :=
-  facts.systems.restrict criterion.expected
-
-@[legal_auxiliary "归类判据本身的法源也必须在该日有效；不能借用概念解释的效力"]
-def FundamentalSystemStatementInputs.systemsForReadingAt (facts : FundamentalSystemStatementInputs) (id : IdeologyId)
-    (reading : ConceptReading) (day : Day) : List (LegalModel PoliticalSystemSet) :=
-  ((facts.classifications id reading).map SystemClassification.criterion).filterMap fun criterion =>
-    if sourceInForce facts.evidence.validity day criterion.reading.source then
-      some ⟨criterion.reading, facts.systemsUnder criterion⟩
-    else none
-
-@[legal_auxiliary "按日分别返回每条解释所支撑的制度集合，不合并、不继承旧判据"]
-def FundamentalSystemStatementInputs.socialistSystems (facts : FundamentalSystemStatementInputs) (day : Day) :
-    List (LegalModel PoliticalSystemSet) :=
-  (facts.evidence.meaningsAt .socialism day).flatMap (fun reading => facts.systemsForReadingAt .socialism reading day)
-
-@[legal_auxiliary "仅当含义和有法源的判据都能唯一确定时取得一个集合"]
-def FundamentalSystemStatementInputs.uniqueSystemsAt (facts : FundamentalSystemStatementInputs) (id : IdeologyId) (day : Day) :
-    Option PoliticalSystemSet :=
-  match facts.evidence.meaningsAt id day with
-  | [reading] =>
-    match facts.systemsForReadingAt id reading day with
-    | [criterion] => some criterion.expected
-    | _ => none
-  | _ => none
-
-@[legal_auxiliary "以同一个组织身份查询指定角色的制度，区分根本属性与当时所行制度"]
-def FundamentalSystemStatementInputs.systemForRoleAt (facts : FundamentalSystemStatementInputs) (role : SystemRole)
-    (day : Day) : Option PoliticalSystemId :=
-  let object : TemporalObject Day OrgId SystemRole PoliticalSystemId CnLaw.LawSource.SourceText :=
-    ⟨prcOrgId, [], facts.systemAttributes⟩
-  object.uniqueSourceVerifiedAttributeAt facts.evidence.validity role day
-
-@[legal_auxiliary "旧版历史示例的候选交集；不用于末句禁令的限缩对象判定"]
-def FundamentalSystemStatementInputs.chineseSystemSetAt (facts : FundamentalSystemStatementInputs) (day : Day) :
-    Option PoliticalSystemSet := do
-  let system ← facts.systemForRoleAt .inUse day
-  let socialist ← facts.uniqueSystemsAt .socialism day
-  let chinese ← facts.uniqueSystemsAt .socialismWithChineseCharacteristics day
-  return fun candidate => candidate = system ∧ socialist candidate ∧ chinese candidate
-
-@[legal_auxiliary "制度身份与同日含义的成员关系；证据不完整时不能给出肯定判断"]
-def FundamentalSystemStatementInputs.chineseSystemAt (facts : FundamentalSystemStatementInputs) (day : Day)
-    (system : PoliticalSystemId) : Prop :=
-  ∃ members : PoliticalSystemSet, facts.chineseSystemSetAt day = some members ∧ members system
-
 /-! ### 第1条第1款：同一主体的五项属性 -/
 
 /-- 只用于兼容整款 Norm 投影；逐项记录不使用这个联合类型。 -/
@@ -567,149 +509,9 @@ example : decodeStateNatureStatement
     methods := [.literal],conclusion := "社会主义制度为国家根本制度。"
     scopeNote := "制度性质为宪法规范表述，不定义任何具体组织或制裁。" }, ⟨PRC.id, .fundamental, socialistSystemClass⟩⟩
 
-@[legal_auxiliary "具名制度与按日给出的根本制度集合分别建模；不把任何单项制度自动升格为全集"]
-def FundamentalSystemStatementInputs.fundamentalSetOn (facts : FundamentalSystemStatementInputs) (day : Day) :
-    Option PoliticalSystemSet :=
-  let field := fundamentalSystemStatement.expected
-  ((Facts.readAt facts.fundamentalSystemSets
-    (fun source t => sourceInForce facts.evidence.validity t source) field.state field.role day).unique?).map (·.value)
-
-
 @[legal_auxiliary "两个制度集合以相等建模；不把集合与其一个成员等同"]
 def systemSetsEqual (socialist fundamental : PoliticalSystemSet) : Prop :=
   socialist = fundamental
-
-@[legal_auxiliary "左侧成员条件仅来自所选解释的归类判据，不附加未绑定法源的范围"]
-def fundamentalComparisonSet (systems : PoliticalSystemSet) (reading : ConceptReading)
-    (classification : SystemClassification reading) : PoliticalSystemId → Prop :=
-  systems.restrict classification.criterion.expected
-
-@[legal_auxiliary "明示选择；只核所选解释及依该解释建立的归类判据，不要求其他解释消失"]
-def FundamentalSystemStatementInputs.selectedSystemsAt (facts : FundamentalSystemStatementInputs) (concept : IdeologyId)
-    (choiceAt : Day → Option FundamentalSystemReadingChoice) (day : Day) (members : PoliticalSystemSet) : Prop :=
-  SelectedReading.holdsFor (choiceAt day) (facts.evidence.meaningsAt concept day)
-    (facts.classifications concept)
-    (fun _ classification => sourceInForce facts.evidence.validity day classification.criterion.reading.source)
-    (fun choice => members = fundamentalComparisonSet facts.systems choice.reading choice.classification)
-
--- 另一条有效解释不阻止逐一采用明确选择的候选。
-example (facts : FundamentalSystemStatementInputs) (day : Day) (chosen : FundamentalSystemReadingChoice)
-    (other : ConceptReading)
-    (two : facts.evidence.meaningsAt .socialismWithChineseCharacteristics day = [other, chosen.reading])
-    (criterion : chosen.classification ∈ facts.classifications .socialismWithChineseCharacteristics chosen.reading)
-    (active : sourceInForce facts.evidence.validity day chosen.classification.criterion.reading.source = true) :
-    facts.selectedSystemsAt .socialismWithChineseCharacteristics (fun _ => some chosen) day
-      (fundamentalComparisonSet facts.systems chosen.reading chosen.classification) :=
-  ⟨chosen, rfl, by simp [two], criterion, active, rfl⟩
-
-@[legal_auxiliary "既有首句查询接口直接读取结构体字段，不再另定一个制度类"]
-def FundamentalSystemStatementInputs.socialistSystemSetAt (inputs : FundamentalSystemStatementInputs)
-    (day : Day) (members : PoliticalSystemSet) : Prop :=
-  inputs.selectedSystemsAt fundamentalSystemStatement.expected.admissibleClass.requiredProperty
-    inputs.choiceAt day members
-
-@[legal_auxiliary "以共用的当日社会主义制度集合，与根本制度集合比较"]
-def fundamentalSystemAt (inputs : FundamentalSystemStatementInputs) (day : Day) : Prop :=
-  stateStatusArticle.window.statusAt day = .inForce ∧
-  ∃ socialist fundamental : PoliticalSystemSet,
-    inputs.socialistSystemSetAt day socialist ∧
-    inputs.fundamentalSetOn day = some fundamental ∧
-    systemSetsEqual socialist fundamental
-
-@[legal_auxiliary "第一句的效力范围限定"]
-def fundamentalSystemMembership (inputs : FundamentalSystemStatementInputs) : Prop :=
-  holdsDuring stateStatusArticle.window CnLaw.TemporalValidity.dateClock (fundamentalSystemAt inputs)
-
-/-- 由两集合相等推出根本地位；前提必须是匹配当日所选解释的成员资格。 -/
-@[legal_auxiliary "已知一项制度满足当日选定解释的判据时，首句的相等推出其根本地位"]
-theorem fundamentalSetMemberOfSelectedReading
-    (inputs : FundamentalSystemStatementInputs) (day : Day) (system : PoliticalSystemId)
-    (provisionHolds : fundamentalSystemAt inputs day) (choice : FundamentalSystemReadingChoice)
-    (selected : inputs.choiceAt day = some choice)
-    (member : fundamentalComparisonSet inputs.systems choice.reading choice.classification system) :
-    ∃ fundamental, inputs.fundamentalSetOn day = some fundamental ∧ fundamental system := by
-  obtain ⟨_, _, fundamental, ⟨actual, chosen, _, _, _, rfl⟩, recorded, equalSets⟩ := provisionHolds
-  have same : actual = choice := Option.some.inj (chosen.symm.trans selected)
-  subst actual
-  exact ⟨fundamental, recorded, equalSets ▸ member⟩
-
-/-- 若两个当日判据都确认这项具名制度，按日指代形成单元素集合。 -/
-@[legal_auxiliary "当日中国特色社会主义制度是具名制度，单元素集合还需两项当日归类证据"]
-theorem chineseSystemSetAtSingleton (facts : FundamentalSystemStatementInputs) (day : Day)
-    (system : PoliticalSystemId) (socialist chinese : PoliticalSystemSet)
-    (identity : facts.systemForRoleAt .inUse day = some system)
-    (socialistCriterion : facts.uniqueSystemsAt .socialism day = some socialist)
-    (chineseCriterion : facts.uniqueSystemsAt .socialismWithChineseCharacteristics day = some chinese)
-    (socialistMember : socialist system) (chineseMember : chinese system) :
-    facts.chineseSystemSetAt day = some (fun candidate => candidate = system) := by
-  unfold FundamentalSystemStatementInputs.chineseSystemSetAt
-  rw [identity, socialistCriterion, chineseCriterion]
-  change some (fun candidate : PoliticalSystemId => candidate = system ∧ socialist candidate ∧ chinese candidate) = some (fun candidate => candidate = system)
-  congr 1
-  funext candidate
-  apply propext
-  constructor
-  · intro member
-    exact member.1
-  · intro same
-    subst candidate
-    exact ⟨rfl, socialistMember, chineseMember⟩
-
-/-- 示例推论：只有当首句左侧选择精确的按日指代，右侧才随集合相等成为单元素集合。 -/
-@[legal_auxiliary "在所选左侧等于按日指代的集合时，把首句接到单元素结论"]
-theorem fundamentalSetIsDatedChineseSingleton
-    (inputs : FundamentalSystemStatementInputs) (day : Day) (system : PoliticalSystemId)
-    (sentence : fundamentalSystemAt inputs day) (choice : FundamentalSystemReadingChoice)
-    (chosen : inputs.choiceAt day = some choice)
-    (readingIsDated : inputs.chineseSystemSetAt day = some
-      (fundamentalComparisonSet inputs.systems choice.reading choice.classification))
-    (socialist chinese : PoliticalSystemSet)
-    (identity : inputs.systemForRoleAt .inUse day = some system)
-    (socialistCriterion : inputs.uniqueSystemsAt .socialism day = some socialist)
-    (chineseCriterion : inputs.uniqueSystemsAt .socialismWithChineseCharacteristics day = some chinese)
-    (socialistMember : socialist system) (chineseMember : chinese system) :
-    inputs.fundamentalSetOn day = some (fun candidate => candidate = system) := by
-  obtain ⟨_, _, fundamental, ⟨actual, actualChosen, _, _, _, rfl⟩, recorded, equalSets⟩ := sentence
-  have same : actual = choice := Option.some.inj (actualChosen.symm.trans chosen)
-  subst actual
-  have asSingleton := chineseSystemSetAtSingleton inputs day system socialist chinese
-    identity socialistCriterion chineseCriterion socialistMember chineseMember
-  have leftIsSingleton := Option.some.inj (readingIsDated.symm.trans asSingleton)
-  change fundamentalComparisonSet inputs.systems choice.reading choice.classification =
-    fundamental at equalSets
-  simpa [equalSets.symm.trans leftIsSingleton] using recorded
-
-/-- 历史解释汇集参考日前、核对范围内确曾实行的制度；
-    这不是把本版宪法适用于过去的事件。 -/
-@[legal_auxiliary "历史集合从过去的具名制度事实产生，日期范围必须显式给出"]
-def historicalChineseSystems (facts : FundamentalSystemStatementInputs) (withinHistory : Day → Prop)
-    (cutoff : Day) : PoliticalSystemSet :=
-  fun system => ∃ prior, prior < cutoff ∧ withinHistory prior ∧ facts.chineseSystemAt prior system
-
-@[legal_auxiliary "选定的解释如果把左侧读作历史制度集合，则其中已核实的制度属于参考日的根本制度集合"]
-theorem historicalChineseSystemIsFundamental
-    (inputs : FundamentalSystemStatementInputs) (cutoff prior : Day) (system : PoliticalSystemId)
-    (withinHistory : Day → Prop) (choice : FundamentalSystemReadingChoice)
-    (sentence : fundamentalSystemAt inputs cutoff)
-    (chosen : inputs.choiceAt cutoff = some choice)
-    (historicalReading : fundamentalComparisonSet inputs.systems choice.reading choice.classification =
-      historicalChineseSystems inputs withinHistory cutoff)
-    (earlier : prior < cutoff) (inScope : withinHistory prior)
-    (historicalSystem : inputs.chineseSystemAt prior system) :
-    ∃ fundamental, inputs.fundamentalSetOn cutoff = some fundamental ∧ fundamental system := by
-  apply fundamentalSetMemberOfSelectedReading inputs cutoff system sentence choice chosen
-  rw [historicalReading]
-  exact ⟨prior, earlier, inScope, historicalSystem⟩
-
-example (inputs : FundamentalSystemStatementInputs) (day : Day)
-    (missing : inputs.choiceAt day = none) : ¬ fundamentalSystemAt inputs day := by
-  simp [fundamentalSystemAt, FundamentalSystemStatementInputs.socialistSystemSetAt,
-    FundamentalSystemStatementInputs.selectedSystemsAt, SelectedReading.holdsFor, missing]
-
-example (inputs : FundamentalSystemStatementInputs) (day : Day)
-    (missing : inputs.fundamentalSetOn day = none) : ¬ fundamentalSystemAt inputs day := by
-  simp [fundamentalSystemAt, FundamentalSystemStatementInputs.socialistSystemSetAt,
-    FundamentalSystemStatementInputs.selectedSystemsAt, SelectedReading.holdsFor, missing]
 
 @[legal_auxiliary "最本质特征与具体领导关系的对应；不涉及是否有特定职权"]
 def isLeadershipFeature (feature : Option (OrgId × Action)) (leader : OrgId) (act : Action) : Prop :=
@@ -748,63 +550,6 @@ def partyLeadershipAction : TemporalAction := ⟨.lead, [partyLeadershipReading]
 @[legal_auxiliary "同款新增中句是该项限缩候选的必要语境；不是把前句结论强加给末句"]
 def protectionReadingContext : RequiredEditionContext :=
   RequiredEditionContext.fromModel partyLeadershipStatement edition2018.validityWindow
-
-@[legal_auxiliary "限缩读法复用所选社会主义判据；只有两项归类均确认才生成单元素集合"]
-def FundamentalSystemStatementInputs.selectsDatedChineseSystemAt
-    (inputs : FundamentalSystemStatementInputs) (day : Day) (members : PoliticalSystemSet) : Prop :=
-  protectionReadingContext.activeOn day = true ∧
-  ∃ (system : PoliticalSystemId) (socialist chinese : PoliticalSystemSet),
-    inputs.systemForRoleAt .inUse day = some system ∧
-    inputs.selectedSystemsAt fundamentalSystemStatement.expected.admissibleClass.requiredProperty
-      inputs.choiceAt day socialist ∧
-    inputs.selectedSystemsAt .socialismWithChineseCharacteristics inputs.chineseChoiceAt day chinese ∧
-    socialist system ∧ chinese system ∧ members = (fun candidate => candidate = system)
-
-example (inputs : FundamentalSystemStatementInputs) (day : Day)
-    (system : PoliticalSystemId) (socialist chinese : PoliticalSystemSet)
-    (identity : inputs.systemForRoleAt .inUse day = some system)
-    (selected : inputs.socialistSystemSetAt day socialist)
-    (cc : inputs.selectedSystemsAt .socialismWithChineseCharacteristics inputs.chineseChoiceAt day chinese)
-    (sourceInForce : protectionReadingContext.activeOn day = true)
-    (inSocialist : socialist system) (inChinese : chinese system) :
-    inputs.selectsDatedChineseSystemAt day (fun candidate => candidate = system) :=
-  ⟨sourceInForce, system, socialist, chinese, identity, selected, cc, inSocialist, inChinese, rfl⟩
-
-example (inputs : FundamentalSystemStatementInputs) (members : PoliticalSystemSet) :
-    ¬ inputs.selectsDatedChineseSystemAt 20180310 members := by
-  intro selected
-  exact (by decide : protectionReadingContext.activeOn 20180310 ≠ true) selected.1
-
-example : protectionReadingContext.activeOn 20180311 = true := by decide
-
-example (inputs : FundamentalSystemStatementInputs) (day : Day) (members : PoliticalSystemSet)
-    (missing : inputs.systemForRoleAt .inUse day = none) :
-    ¬ inputs.selectsDatedChineseSystemAt day members := by
-  simp [FundamentalSystemStatementInputs.selectsDatedChineseSystemAt, missing]
-
-@[legal_auxiliary "两种行为对象解释都按日获得成员集合，不将缺证解释为空集合"]
-def Article1ProtectionTarget.selectsSystemsAt (reading : Article1ProtectionTarget)
-    (inputs : FundamentalSystemStatementInputs) (day : Day) (members : PoliticalSystemSet) : Prop :=
-  match reading with
-  | .socialistClass =>
-      inputs.selectedSystemsAt fundamentalSystemStatement.expected.admissibleClass.requiredProperty
-        inputs.choiceAt day members
-  | .chineseSystemAtDate => inputs.selectsDatedChineseSystemAt day members
-
-example (inputs : FundamentalSystemStatementInputs) (day : Day) (members : PoliticalSystemSet)
-    (selected : inputs.socialistSystemSetAt day members)
-    (missing : inputs.fundamentalSetOn day = none) :
-    Article1ProtectionTarget.socialistClass.selectsSystemsAt inputs day members ∧
-      ¬ fundamentalSystemAt inputs day := by
-  refine ⟨selected, ?_⟩
-  simp [fundamentalSystemAt, missing]
-
-@[legal_auxiliary "明确有可用的成员集合并且对象属于它"]
-def Article1ProtectionTarget.includes (reading : Article1ProtectionTarget)
-    (inputs : FundamentalSystemStatementInputs) (day : Day) (system : PoliticalSystemId) : Prop :=
-  ∃ members : PoliticalSystemSet, reading.selectsSystemsAt inputs day members ∧ members system
-
--- 只要给出同一个当日解释选择，款首和款末的一般读法就没有第二套制度范围。
 
 /-- 行为主体是具体的组织或个人，不是两个类别标签。 -/
 @[legal_model] abbrev SystemProhibitionActor := OrgId ⊕ CnLaw.Objects.PersonId
@@ -877,15 +622,12 @@ abbrev IdeologyFeature :=
   | possessive (attribution : PropertyAttribution OrgId StateSystemAttribute)
   | fundamentalRole (role : SystemRole)
   | systemAttribution (designation : StateSystemAttribute) (window : ProvisionWindow)
-      (formula : FundamentalSystemStatementInputs → Prop)
   | systemAttribute (designation : StateSystemAttribute)
   | ideologyFeature (value : IdeologyFeature)
   | degreeAdverb (value : TemporalDegreeAdverb)
   | essentialQualifier (value : TemporalQualifier)
   | featureQualification (attribution : PropertyAttribution IdeologyFeature DegreeQualification)
-  | universalScope (window : ProvisionWindow) (formula : FundamentalSystemStatementInputs → Article1ProtectionTarget →
-      Article1ActorScope → (Day → OrganizationRegistration) → (Day → Nationality) →
-      (Day → SystemProhibitionActor → Action → PoliticalSystemId → Prop) → Prop)
+  | universalScope (window : ProvisionWindow)
   | disjunction (left right : FundamentalSystemSubject)
   | prohibitiveForce (rule : SystemProhibitionRule)
   | sentenceEnd
@@ -1002,24 +744,6 @@ private def actorScopeCandidate (id conclusion note : String) (restricted : Bool
     "按行为时点核对在中国的登记。找不到当日依据不等于未注册；登记不直接决定管辖权。" true (organizationDomain true)
   ⟨c.1, c.2⟩
 
-@[legal_auxiliary "第三句的按日判断：逐日量化适用的主体及行为对象"]
-def article1ProhibitionOn (inputs : FundamentalSystemStatementInputs) (reading : Article1ProtectionTarget)
-    (eligible : Day → SystemProhibitionActor → Prop)
-    (prohibited : Day → SystemProhibitionActor → Action → PoliticalSystemId → Prop)
-    (day : Day) : Prop :=
-  stateStatusArticle.window.statusAt day = .inForce ∧
-  ∃ members : PoliticalSystemSet, reading.selectsSystemsAt inputs day members ∧
-    ∀ actor : SystemProhibitionActor, eligible day actor →
-      ∀ system, members system → prohibited day actor prcSystemProhibitionRule.action system
-
-@[legal_auxiliary "第三句的效力范围限定"]
-def article1ProhibitionForScope (inputs : FundamentalSystemStatementInputs) (reading : Article1ProtectionTarget)
-    (scope : Article1ActorScope) (registration : Day → OrganizationRegistration)
-    (nationality : Day → Nationality)
-    (prohibited : Day → SystemProhibitionActor → Action → PoliticalSystemId → Prop) : Prop :=
-  holdsDuring stateStatusArticle.window CnLaw.TemporalValidity.dateClock (article1ProhibitionOn inputs reading
-    (fun day => scope.eligible (registration day) (nationality day)) prohibited)
-
 @[legal_auxiliary "根本制度属性只读取相应记录和法源效力，不要求整条输入"]
 def fundamentalSystemsAt (facts : Facts Instant OrgId SystemRole PoliticalSystemSet)
     (sourceValid : CnLaw.LawSource.SourceText → Instant → Bool)
@@ -1045,7 +769,21 @@ def fundamentalSentenceAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
     (socialistSystemSetAt classification knownMembersAt choice)
     (fundamentalSystemsAt facts classification.sourceValid) instant
 
-@[legal_auxiliary "一般读法直接复用首句；只有限缩读法才查询行为时点的实际制度与中句效力"]
+@[legal_auxiliary "具名的当时制度只有同时满足两项已选归类才构成单元素集合"]
+def chineseSystemMembersAt
+    (classification : ClassificationEvidence Instant IdeologyId SystemClassification)
+    (knownMembersAt : TemporalMemberSet Instant PoliticalSystemId)
+    (choice chineseChoice : Instant → Option FundamentalSystemReadingChoice)
+    (systemFacts : Facts Instant OrgId SystemRole PoliticalSystemId)
+    (instant : Instant) (members : PoliticalSystemSet) : Prop :=
+  ∃ (system : PoliticalSystemId) (socialist chinese : PoliticalSystemSet),
+    Facts.uniqueVerifiedValueAt systemFacts classification.sourceValid PRC.id .inUse instant = some system ∧
+    socialistSystemSetAt classification knownMembersAt choice instant socialist ∧
+    classification.membersAt knownMembersAt .socialismWithChineseCharacteristics chineseChoice
+      (fun _ selected => selected.criterion) instant chinese ∧
+    socialist system ∧ chinese system ∧ members = (fun candidate => candidate = system)
+
+@[legal_auxiliary "一般读法直接复用首句；限缩读法还须核实中句在行为时点有效"]
 def Article1ProtectionTarget.setsAtInstant (reading : Article1ProtectionTarget)
     (clock : CnLaw.TemporalValidity.EditionClock Instant)
     (classification : ClassificationEvidence Instant IdeologyId SystemClassification)
@@ -1057,12 +795,53 @@ def Article1ProtectionTarget.setsAtInstant (reading : Article1ProtectionTarget)
   | .socialistClass => socialistSystemSetAt classification knownMembersAt choice instant members
   | .chineseSystemAtDate =>
       protectionReadingContext.activeOn (clock.legalDay instant) = true ∧
-      ∃ (system : PoliticalSystemId) (socialist chinese : PoliticalSystemSet),
-        Facts.uniqueVerifiedValueAt systemFacts classification.sourceValid PRC.id .inUse instant = some system ∧
-        socialistSystemSetAt classification knownMembersAt choice instant socialist ∧
-        classification.membersAt knownMembersAt .socialismWithChineseCharacteristics chineseChoice
-          (fun _ selected => selected.criterion) instant chinese ∧
-        socialist system ∧ chinese system ∧ members = (fun candidate => candidate = system)
+      chineseSystemMembersAt classification knownMembersAt choice chineseChoice systemFacts instant members
+
+@[legal_auxiliary "在同一时点，若首句明确选定的有据集合是单元素，则根本制度集合也只有该元素"]
+theorem fundamentalSetIsDatedChineseSingleton
+    (clock : CnLaw.TemporalValidity.EditionClock Instant)
+    (classification : ClassificationEvidence Instant IdeologyId SystemClassification)
+    (knownMembersAt : TemporalMemberSet Instant PoliticalSystemId)
+    (choice : Instant → Option FundamentalSystemReadingChoice)
+    (facts : Facts Instant OrgId SystemRole PoliticalSystemSet)
+    (instant : Instant) (system : PoliticalSystemId)
+    (sentence : fundamentalSentenceAt clock classification knownMembersAt choice facts instant)
+    (members : PoliticalSystemSet)
+    (selected : socialistSystemSetAt classification knownMembersAt choice instant members)
+    (chineseChoice : Instant → Option FundamentalSystemReadingChoice)
+    (systemFacts : Facts Instant OrgId SystemRole PoliticalSystemId)
+    (verified : chineseSystemMembersAt classification knownMembersAt choice chineseChoice systemFacts instant members)
+    (identity : Facts.uniqueVerifiedValueAt systemFacts classification.sourceValid PRC.id .inUse instant = some system) :
+    fundamentalSystemsAt facts classification.sourceValid instant = some (· = system) := by
+  obtain ⟨actualSystem, socialist, chinese, recordedSystem, _, _, _, _, singleton⟩ := verified
+  cases Option.some.inj (recordedSystem.symm.trans identity)
+  obtain ⟨_, left, _, actual, recorded, rfl⟩ := sentence
+  have same := classification.membersAt_unique _ _ _ _ _ actual selected
+  exact recorded.trans (congrArg some (same.trans singleton))
+
+@[legal_auxiliary "参考时点的历史读法若覆盖此前有据的制度，则其成员也属于参考时点的根本制度集合"]
+theorem historicalChineseSystemIsFundamental [LT Instant]
+    (clock : CnLaw.TemporalValidity.EditionClock Instant)
+    (classification : ClassificationEvidence Instant IdeologyId SystemClassification)
+    (knownMembersAt : TemporalMemberSet Instant PoliticalSystemId)
+    (choice chineseChoice : Instant → Option FundamentalSystemReadingChoice)
+    (facts : Facts Instant OrgId SystemRole PoliticalSystemSet)
+    (systemFacts : Facts Instant OrgId SystemRole PoliticalSystemId)
+    (reference prior : Instant) (historicalScope : Instant → Prop)
+    (system : PoliticalSystemId)
+    (sentence : fundamentalSentenceAt clock classification knownMembersAt choice facts reference)
+    (selected : socialistSystemSetAt classification knownMembersAt choice reference
+      (fun candidate => ∃ time members, time < reference ∧ historicalScope time ∧
+        chineseSystemMembersAt classification knownMembersAt choice chineseChoice systemFacts time members ∧
+        members candidate))
+    (earlier : prior < reference) (inScope : historicalScope prior) (members : PoliticalSystemSet)
+    (verified : chineseSystemMembersAt classification knownMembersAt choice chineseChoice systemFacts prior members)
+    (member : members system) :
+    ∃ fundamental, fundamentalSystemsAt facts classification.sourceValid reference = some fundamental ∧ fundamental system := by
+  obtain ⟨_, left, right, actual, recorded, equal⟩ := sentence
+  have same := classification.membersAt_unique _ _ _ _ _ selected actual
+  exact ⟨right, recorded, (same.trans equal) ▸
+    ⟨prior, members, earlier, inScope, verified, member⟩⟩
 
 @[legal_auxiliary "仅组合末句明示的主体、行为、制度范围和沿用法源"]
 def prohibitionSentenceAt
@@ -1148,13 +927,20 @@ example (person : PersonId) (org : OrgId) (instant : Instant) :
 
 /-- 复核只改变对象范围，不复制制度定义；窗口外不适用本版候选。 -/
 @[legal_model, legal_non_action] structure Article1ProtectionTargetCase where
-  interpretation : FundamentalSystemStatementInputs
   day : Day
   target : PoliticalSystemId
+  classification : ClassificationEvidence Day IdeologyId SystemClassification
+  knownMembersAt : TemporalMemberSet Day PoliticalSystemId
+  choice : Day → Option FundamentalSystemReadingChoice
+  chineseChoice : Day → Option FundamentalSystemReadingChoice
+  systemFacts : Facts Day OrgId SystemRole PoliticalSystemId
 
 @[legal_auxiliary "改变所指范围时共用同一个候选判断公式"]
 def targetScope (reading : Article1ProtectionTarget) (c : Article1ProtectionTargetCase) : Prop :=
-  stateStatusArticle.window.statusAt c.day = .inForce ∧ reading.includes c.interpretation c.day c.target
+  stateStatusArticle.window.statusAt c.day = .inForce ∧
+  ∃ members : PoliticalSystemSet,
+    reading.setsAtInstant CnLaw.TemporalValidity.dateClock c.classification c.knownMembersAt
+      c.choice c.chineseChoice c.systemFacts c.day members ∧ members c.target
 
 @[legal_auxiliary "组装两种候选共用的解释和判定参数，具名声明再各自绑定"]
 private def protectionTargetCandidate (tag conclusion note : String) (reading : Article1ProtectionTarget) :
@@ -1198,26 +984,6 @@ private def protectionTargetCandidate (tag conclusion note : String) (reading : 
 
 example : edition2018.validityWindow.statusAt 20180310 = .notYetInForce := by decide
 example : edition2018.validityWindow.statusAt 20180311 = .inForce := by decide
-
-example (facts : FundamentalSystemStatementInputs) (day : Day) (left right : ConceptReading)
-    (competing : facts.evidence.meaningsAt .socialism day = [left, right]) :
-    facts.uniqueSystemsAt .socialism day = none := by
-  simp [FundamentalSystemStatementInputs.uniqueSystemsAt, competing]
-
-example (facts : FundamentalSystemStatementInputs) (day : Day) (reading : ConceptReading)
-    (one : facts.evidence.meaningsAt .socialism day = [reading])
-    (missing : facts.classifications .socialism reading = []) :
-    facts.uniqueSystemsAt .socialism day = none := by
-  simp [FundamentalSystemStatementInputs.uniqueSystemsAt, FundamentalSystemStatementInputs.systemsForReadingAt, one, missing]
-
--- 即使两种解释同时有效，每次明确选定一种，款首与款末仍得到同一个集合。
-example (first second : FundamentalSystemStatementInputs) (day : Day)
-    (left right : PoliticalSystemSet)
-    (firstSelected : first.socialistSystemSetAt day left)
-    (secondSelected : second.socialistSystemSetAt day right) :
-    Article1ProtectionTarget.socialistClass.selectsSystemsAt first day left ∧
-    Article1ProtectionTarget.socialistClass.selectsSystemsAt second day right :=
-  ⟨firstSelected, secondSelected⟩
 
 @[legal_auxiliary "以第2款首句的解释确定根本制度限定词的语义"]
 def fundamentalQualifier : TemporalQualifier :=
@@ -1350,12 +1116,12 @@ private def prohibitionScope (hasRestrictiveContext : Bool) : List ReviewScopeFa
     ⟨"社会主义", "setCriterion", "词项表示时变概念对象；按实际时点另查既有通用解释，不把查询结果当作词项的类型。", .typed (.ideology .socialism) (.polymorphicTerm ``socialistIdeologyBy), [⟨"概念范围", "指首句用于制度归类的时变社会主义概念，不是制度集合本身。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"制度", "system", "按所选解释绑定的制度归类判据取得左侧集合；右侧也是制度集合。", .typed (.classifiedSystemFamily socialistSystemClass) (.polymorphicTerm ``socialistSystemSetAt), [⟨"集合范围", "指所选解释下的社会主义制度集合，不是某一时点的一项制度。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"是", "relation", "在该句的沿用效力范围内按时点比较：按该时点所选解释得到的社会主义制度集合，与根本制度集合相等。",
-      .typed (.systemAttribution fundamentalSystemStatement.expected stateStatusArticle.window fundamentalSystemMembership)
+      .typed (.systemAttribution fundamentalSystemStatement.expected stateStatusArticle.window)
         (.termWithExamples systemSetsEqual [
-          ⟨"若所选解释只指当天有据识别的中国特色社会主义制度 S，左侧是单元素集合 {S}，右侧根本制度集合也就是 {S}。",
-            _, fundamentalSetIsDatedChineseSingleton⟩,
-          ⟨"若所选解释指参考日前、在核对范围内曾实行的全部中国特色社会主义制度，则其中每项都属于参考日的根本制度集合；不表示本版宪法追溯生效。",
-            _, historicalChineseSystemIsFundamental⟩]), [⟨"述谓", "按时点和所选解释比较两个制度集合是否相等，不判断单个制度与集合是否相等。"⟩], [.conclusion, .scopeFacets]⟩,
+          ⟨"若所选解释只指该时点有据识别的中国特色社会主义制度 S，左侧是单元素集合 {S}，右侧根本制度集合也就是 {S}。",
+            _, @fundamentalSetIsDatedChineseSingleton⟩,
+          ⟨"若所选解释指参考时点之前、在核对范围内曾实行的全部中国特色社会主义制度，则其中每项都属于参考时点的根本制度集合；不表示本版宪法追溯生效。",
+            _, @historicalChineseSystemIsFundamental⟩]), [⟨"述谓", "按时点和所选解释比较两个制度集合是否相等，不判断单个制度与集合是否相等。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"中华人民共和国", "organization", "与第1款引用同一个共享国家对象。", .typed (.stateOrganization PRC) (.term PRC), [⟨"主体", "只指拥有根本制度属性的共享中华人民共和国对象。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"的", "modification", "将根本制度属性归于中华人民共和国。", .typed
       (.possessive ⟨PRC.id, fundamentalSystemStatement.expected⟩)
@@ -1382,7 +1148,7 @@ private def prohibitionScope (hasRestrictiveContext : Bool) : List ReviewScopeFa
   { components := [
     ⟨"禁止", "modality", "这条禁令属于中华人民共和国宪法；针对后述行为，不把中华人民共和国当作破坏行为的主体。", .typed (.prohibitiveForce prcSystemProhibitionRule) (.term prcSystemProhibitionRule), (prohibitionScope true), [.conclusion, .scopeFacets]⟩,
     ⟨"任何", "quantifier", "Lean 以 ∀ 量化满足所选条件的每个具体组织或个人；该禁止属于中华人民共和国宪法，不预先选定制度的指称范围。",
-      .typed (.universalScope stateStatusArticle.window article1ProhibitionForScope)
+      .typed (.universalScope stateStatusArticle.window)
         (.polymorphicTerm ``prohibitionThroughout),
       [⟨"量化", "逐一覆盖该解释下的具体组织或个人，而不是只比较两个主体类别。"⟩,
        ⟨"条件", "限缩时核对行为时点的组织登记或个人国籍；未核事实保留为具体条件。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -1460,12 +1226,12 @@ example (source : CnLaw.LawSource.SourceText) (c : Article1ProtectionTargetCase)
       generalSocialistSystemScope.expected.holds c := by
   simp [candidateInEdition, valid]
 
-example (inputs : FundamentalSystemStatementInputs) (target : PoliticalSystemId) :
+example (c : Article1ProtectionTargetCase) :
     let historical := constitutionFamily.source .enacted1982 1 "2" fundamentalSystemProhibition.quotation
     ¬ (candidateInEdition Article1ProtectionTargetCase.day historical generalSocialistSystemScope).2.holds
-        ⟨inputs, 20180311, target⟩ ∧
+        { c with day := 20180311 } ∧
     ¬ (candidateInEdition Article1ProtectionTargetCase.day fundamentalSystemProhibition.reading.source
-        datedChineseCharacteristicSystemScope).2.applies ⟨inputs, 20180310, target⟩ := by
+        datedChineseCharacteristicSystemScope).2.applies { c with day := 20180310 } := by
   constructor
   · exact fun h => (by decide : sourceInForce constitutionEffectFor 20180311
       (constitutionFamily.source .enacted1982 1 "2" fundamentalSystemProhibition.quotation) ≠ true) h.1

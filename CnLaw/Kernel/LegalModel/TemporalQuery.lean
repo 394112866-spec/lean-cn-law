@@ -25,6 +25,21 @@ def ClassificationEvidence.membersAt {Instant Key Member : Type} {Criterion : Co
       (fun selected => members = fun member =>
         all member ∧ (criterionModel selected.reading selected.classification).expected member)
 
+/-- AI: The same explicit selection and verified universe determine one member predicate. -/
+theorem ClassificationEvidence.membersAt_unique {Instant Key Member : Type} {Criterion : ConceptReading → Type}
+    (evidence : ClassificationEvidence Instant Key Criterion)
+    (knownMembersAt : Instant → Option (Member → Prop)) (key : Key)
+    (choiceAt : Instant → Option (SelectedReading Criterion))
+    (criterionModel : (reading : ConceptReading) → Criterion reading → LegalModel (Member → Prop))
+    (instant : Instant) {a b : Member → Prop}
+    (first : evidence.membersAt knownMembersAt key choiceAt criterionModel instant a)
+    (second : evidence.membersAt knownMembersAt key choiceAt criterionModel instant b) : a = b := by
+  obtain ⟨all, known, chosen, choice, _, _, _, applied⟩ := first
+  obtain ⟨all', known', chosen', choice', _, _, _, applied'⟩ := second
+  cases Option.some.inj (known.symm.trans known')
+  cases Option.some.inj (choice.symm.trans choice')
+  exact applied.trans applied'.symm
+
 /-- 任意时点上的集合相等；两个集合都须独立有据。 -/
 def sourcedSetEqualityAt {Instant Member : Type} (active : Instant → Prop) (left : Instant → (Member → Prop) → Prop)
     (right : Instant → Option (Member → Prop)) (instant : Instant) : Prop :=
