@@ -186,6 +186,53 @@ end OrganizationFixture""")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("organization mapping requires", result.stdout + result.stderr)
 
+    def test_deprecated_organization_words_are_checked_per_occurrence(self):
+        source = """import CnLaw.Kernel.TemporalOrganization
+open CnLaw.Organization CnLaw.LegalModel
+namespace DeprecatedOrgWordFixture
+@[legal_model] def modernId : OrgId := ⟨"modern-fixture"⟩
+@[legal_auxiliary "shared temporal organization fixture"]
+def modern : TemporalOrganization := ⟨modernId⟩
+@[legal_model] def modernIdentity : LegalModel OrgId :=
+  ⟨{ source := ⟨⟨.pending "fixture" "Fixture", "v1", 1, "1"⟩, "Modern"⟩,
+     methods := [.literal], conclusion := "fixture", scopeNote := "fixture" }, modernId⟩
+@[legal_model, legal_organization] def modernNames : IdentityNames modernIdentity :=
+  ⟨["Modern"], by decide, by decide, by decide, true, []⟩
+@[legal_model] def legacyId : OrgId := ⟨"legacy-fixture"⟩
+@[legal_model] def legacyIdentity : LegalModel OrgId :=
+  ⟨{ source := ⟨⟨.pending "fixture" "Fixture", "v1", 1, "2"⟩, "Legacy"⟩,
+     methods := [.literal], conclusion := "fixture", scopeNote := "fixture" }, legacyId⟩
+@[legal_model, legal_organization] def legacyNames : IdentityNames legacyIdentity :=
+  ⟨["Legacy"], by decide, by decide, by decide, true, []⟩
+@[legal_model] def category : OrgType := ⟨"category-fixture"⟩
+@[legal_model] def categoryIdentity : LegalModel OrgType :=
+  ⟨{ source := ⟨⟨.pending "fixture" "Fixture", "v1", 1, "3"⟩, "Category"⟩,
+     methods := [.literal], conclusion := "fixture", scopeNote := "fixture" }, category⟩
+@[legal_model, legal_organization] def categoryNames : IdentityNames categoryIdentity :=
+  ⟨["Category"], by decide, by decide, by decide, false, []⟩
+@[legal_auxiliary "notice even if never used"]
+abbrev unusedId : OrgId := legacyId
+attribute [deprecated "Migrate to a temporal object" (since := "2026-12-16")] unusedId
+@[legal_model] def statement : LegalModel Bool :=
+  ⟨{ source := ⟨⟨.pending "fixture" "Fixture", "v1", 1, "4"⟩, "Modern and Modern"⟩,
+     methods := [.literal], conclusion := "fixture", scopeNote := "fixture" }, true⟩
+@[legal_model] def words : OrderedSourceMapping statement ReviewTypeBinding :=
+  { components := [
+      ⟨"Modern", "organization", "object", .term modern, [], []⟩,
+      ⟨" and ", "relation", "conjunction", .term true, [], []⟩,
+      ⟨"Modern", "organization", "legacy representation", .term modern.id, [], []⟩] }
+end DeprecatedOrgWordFixture
+"""
+        result = self.audit(source)
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0, output)
+        self.assertIn("deprecated organization word 'Legacy'", output)
+        self.assertIn("deprecated organization declaration DeprecatedOrgWordFixture.unusedId", output)
+        self.assertIn("word 'Modern' at DeprecatedOrgWordFixture.words#3", output)
+        self.assertNotIn("word 'Modern' at DeprecatedOrgWordFixture.words#1", output)
+        self.assertNotIn("word 'Modern' at DeprecatedOrgWordFixture.modernNames", output)
+        self.assertNotIn("deprecated organization word 'Category'", output)
+
     def test_organization_duplicate_across_unrelated_modules(self):
         def owner(namespace):
             return f"""import CnLaw.Kernel.LegalModel.Attributes

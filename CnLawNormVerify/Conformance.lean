@@ -1,4 +1,5 @@
 import CnLaw.Kernel.LegalModel.Attributes
+import CnLaw.Kernel.TemporalOrganization
 import CnLawNormVerify.Comparison
 import CnLawNormVerify.Discovery
 import CnLaw.Semantics.Shared.ActionVocabulary
@@ -151,6 +152,37 @@ private partial def organizationOrigins (kind n : Name) (visited : List Name := 
       if related then
         result := result ++ (← organizationOrigins kind d (n :: visited))
   return result.eraseDups
+
+/-- Find named temporal views by the actual canonical OrgId stored in their
+constructor, never by string equality, a name alias, or another organization
+merely mentioned in the value. Only semantic declarations count as migration. -/
+private def temporalOrganizationOwners (env : Environment) : MetaM (Std.HashSet Name) := do
+  let mut result : Std.HashSet Name := {}
+  for (n, info) in env.constants do
+    if !info.type.isConstOf ``CnLaw.Organization.TemporalOrganization ||
+        !ordinary (moduleOf env n) || Lean.Linter.isDeprecated env n then continue
+    let some value := info.value? | continue
+    unless value.isAppOf ``CnLaw.Organization.TemporalOrganization.mk do continue
+    let some id := value.getAppArgs.back? | continue
+    let mut owners : List Name := []
+    for ref in id.getUsedConstants do
+      if let some field := env.find? ref then
+        let type ← Meta.whnf field.type
+        if type.isConstOf ``CnLaw.Organization.OrgId ||
+            (type.isAppOf ``LegalModel &&
+              (← Meta.whnf type.getAppArgs[0]!).isConstOf ``CnLaw.Organization.OrgId) then
+          owners := owners ++ (← organizationOrigins ``CnLaw.Organization.OrgId ref)
+    if let [owner] := owners.eraseDups then
+      result := result.insert owner
+  return result
+
+/-- A term has a temporal representation only if the object is stored as a value
+in its binding. An object used solely to project its ID is a reference. -/
+private partial def hasTemporalOrganizationValue (value : Expr) : MetaM Bool := do
+  if value.isAppOf ``CnLaw.Organization.TemporalOrganization.id then return false
+  if (← Meta.whnf (← Meta.inferType value)).isConstOf ``CnLaw.Organization.TemporalOrganization then
+    return true
+  value.getAppArgs.anyM hasTemporalOrganizationValue
 
 /-- Read explicit source mapping entries from the compiled declaration.
 The audit does not scan legal strings or infer roles from constructor names. -/
@@ -543,6 +575,15 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
               let rows ← Meta.mkAppM ``LegalModel.OrderedSourceMapping.components #[mkConst decl]
               for (ctor, _) in ← listConstructorValues rows do
                 mappedConstructors := mappedConstructors.insert ctor
+              for (row, ordinal) in (← listValues rows).zipIdx do
+                let category ← Meta.evalExpr String (mkConst ``String)
+                  (← Meta.mkAppM ``LegalModel.SourceComponent.category #[row])
+                unless category == "organization" do continue
+                let value ← Meta.whnf (← Meta.mkAppM ``LegalModel.SourceComponent.value #[row])
+                unless ← hasTemporalOrganizationValue value do
+                  let term ← Meta.evalExpr String (mkConst ``String)
+                    (← Meta.mkAppM ``LegalModel.SourceComponent.text #[row])
+                  logWarning m!"deprecated organization word '{term}' at {decl}#{ordinal + 1}: its model does not contain a temporal organization value; a bare OrgId identifies but does not model the organization."
         continue
       unless mappingType.isAppOf ``LegalModel.EnumerationMapping do continue
       let target := mappingType.getAppArgs.back?.bind Expr.constName?
@@ -658,6 +699,7 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
       if modules.contains m then
         newOrganizationIssues := newOrganizationIssues.insert m ((newOrganizationIssues.getD m #[]).push
           s!"{decl}: organization use must reference a complete local EnumerationMapping")
+  let temporalOwners ← temporalOrganizationOwners env
   for i in [:env.header.moduleNames.size] do
     let m := env.header.moduleNames[i]!.toString
     if !ordinary m then continue
@@ -698,6 +740,9 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
                 let ref : CnLaw.Organization.OrgRef :=
                   if kind == ``CnLaw.Organization.OrgId then .organization ⟨key⟩ else .organizationType ⟨key⟩
                 for name in names do
+                  if kind == ``CnLaw.Organization.OrgId && !temporalOwners.contains owner &&
+                      (modules.contains m || modules.contains (moduleOf env owner)) then
+                    logWarning m!"deprecated organization word '{name}' at {decl}: owner {owner} has only an OrgId; keep its key when migrating to a temporal organization."
                   let previousNames := organizationNames.getD name #[]
                   if let .organization current := ref then
                     for (prior, oldDecl) in previousNames do
@@ -714,6 +759,12 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
       if modules.contains m then
         newOrganizationIssues := newOrganizationIssues.insert m ((newOrganizationIssues.getD m #[]).push
           s!"{decl}: organization mapping requires one source-bound identity and nonconflicting canonical name evidence")
+  -- During migration only the owned, concrete OrgId representation is deprecated.
+  -- References to an organization key, and OrgType categories, are not deprecated.
+  for (n, info) in env.constants do
+    if !info.type.isConstOf ``CnLaw.Organization.OrgId || !modules.contains (moduleOf env n) then continue
+    if Lean.Linter.isDeprecated env n then
+      logWarning m!"deprecated organization declaration {n}: retained for compatibility; migrate users before removal."
   -- When a reviewed mapping explicitly uses the exact registered organization
   -- label, its typed meaning must reference the defined organ/category. A local
   -- enum is permitted, but it must project to the common organization reference.
@@ -746,6 +797,10 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
           if !(resolved.any known.contains) then
             newOrganizationIssues := newOrganizationIssues.insert m ((newOrganizationIssues.getD m #[]).push
               s!"{decl}: mapped organization name {name} requires a source-bound legal_organization_use reference to the registered definition")
+          else if let some (.organization id) := resolved then
+            if let some (owner, _) := organizationKeys.get? (``CnLaw.Organization.OrgId, id.key) then
+              unless temporalOwners.contains owner do
+                logWarning m!"deprecated organization word '{name}' at {decl}: its mapped organization {owner} still has only an OrgId. The reference itself remains valid."
   for decl in roots do
     let c ← getConstInfo decl
     let m := moduleOf env decl
