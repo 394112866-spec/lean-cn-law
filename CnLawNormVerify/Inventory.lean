@@ -1,4 +1,6 @@
 import Lean
+import CnLaw.Syntax.Article
+import CnLaw.Syntax.EditionRegistry
 
 /-!
 Inventory standard explicit theorem declarations from the compiled environment.
@@ -15,9 +17,46 @@ namespace CnLawAudit
 
 open Lean Elab Command
 
+open CnLaw.Syntax
+
+/-- AI: Inspect exactly the source-command slots that the article macro emits.
+Do not scan arbitrary terms, which can contain quotations of inactive commands. -/
+private def articleSourceCommands? (cmd : Syntax) : Option (Array Syntax) := do
+  let `(formalized_article $_:ident
+        $[retained_from $_:term $[through $_:term]? in $_:ident with_windows $_:term]?
+        $[history_suffixes $_:term]? where $items:articleSentenceSpec*) := cmd | none
+  let mut commands := #[]
+  for item in items do
+    match item with
+    | `(articleSentenceSpec| syntax_context { $context:command* }) =>
+      commands := commands ++ context.map TSyntax.raw
+    | `(articleSentenceSpec| syntax_setup $setup:command) =>
+      commands := commands.push setup.raw
+    | `(articleSentenceSpec| syntax_clause $_:term $[subreadings_by $_:term]?
+        $[syntax_bindings $_:term]? => $clause:command) =>
+      commands := commands.push clause.raw
+    | `(articleSentenceSpec| syntax_tree $_:ident : $_:term
+        $[deriving_model $_:ident ($_:ident : $_:term) returns $_:term source_reading $_:term
+          assembled_value $_:term review_at $_:term compatibility { $views:command* }]?
+        $[defining_model $_:ident returns $_:term source_reading $_:term assembled_value $_:term]?
+        $[of $_:term]? $[at .retained $_:term in $_:ident]?
+        history_as $_:ident $[aliases_by_edition $_:term]?
+        $[review_context { $context:command* }]?
+        $[with_review_adapter $_:ident]? $[subreadings_by $_:term]?
+        $[syntax_bindings $_:term]? $[field_references $_:term]?
+        $[review_norm_structure $_:ident for $_:ident]? := $_:term) =>
+      commands := commands ++ (views.getD #[]).map TSyntax.raw ++ (context.getD #[]).map TSyntax.raw
+    | _ => none
+  return commands
+
 /-- Track the option scope of supported commands. A `mutual` block handles its own options. -/
 private partial def checkRecDepthCommand (path : System.FilePath) (fileMap : FileMap)
     (depth : Nat) (cmd : Syntax) : IO Nat := do
+  if let some children := articleSourceCommands? cmd then
+    let mut localDepth := depth
+    for child in children do
+      localDepth ← checkRecDepthCommand path fileMap localDepth child
+    return depth
   match cmd.getKind with
   | ``Parser.Command.set_option =>
     if depth == 0 && cmd[1].getId == `maxRecDepth then
@@ -52,10 +91,51 @@ private def parseCheckedFile (env : Environment) (path : System.FilePath) :
 
 /-- The supported command subset contains no user-defined command elaborators. -/
 private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attributeMetadata : Bool := false)
-    (compatibilityMetadata : Bool := false) :
+    (compatibilityMetadata : Bool := false) (syntaxModule : Name := .anonymous) :
     Except String (Array (Nat × Nat)) := do
   let kind := cmd.getKind
   if attributeMetadata && kind == ``Parser.Command.initialize then return #[]
+  -- AI: Recognize only the project-owned grammar registrations and rule targets.
+  let articleGrammar := syntaxModule == `CnLaw.Syntax.Article
+  let clauseGrammar := syntaxModule == `CnLaw.Syntax.Sentence
+  let editionGrammar := syntaxModule == `CnLaw.Syntax.EditionRegistry
+  if kind == ``Parser.Command.syntax then
+    let keyword := ((cmd[7][0][0].isStrLit?).getD "").trimAscii.toString
+    let category := cmd[9].getId
+    if (articleGrammar && ((category == `articleSentenceSpec &&
+        ["syntax_clause", "syntax_tree", "syntax_setup", "syntax_context"].contains keyword) ||
+        (category == `command && keyword == "formalized_article"))) ||
+      (clauseGrammar && category == `command && keyword == "reviewed_clause") ||
+      (editionGrammar && ((category == `editionIdentityRow && keyword == "|") ||
+        (category == `editionHistoryAlias && ["legacy_year", "legacy_suffix"].contains keyword) ||
+        (category == `command && keyword == "edition_keys"))) then return #[]
+  if kind == ``Parser.Command.syntaxCat &&
+      ((articleGrammar && cmd[2].getId == `articleSentenceSpec) ||
+       (editionGrammar && #[`editionIdentityRow, `editionHistoryAlias].contains cmd[2].getId)) then return #[]
+  if kind == `Lean.Parser.Command.macro_rules then
+    let alternatives := cmd[5][0].getArgs
+    if !alternatives.isEmpty && alternatives.all (fun alt =>
+      let pattern := alt[1][0]
+      let keyword := (Syntax.getQuotContent pattern)[0].getAtomVal
+      (articleGrammar && keyword == "formalized_article") ||
+        (clauseGrammar && keyword == "reviewed_clause") || (editionGrammar && keyword == "edition_keys")) then
+      return #[]
+  if articleGrammar && kind == ``Parser.Command.initialize && cmd[2][0].getId == `articleProjectionTag then
+    return #[]
+  if let some children := articleSourceCommands? cmd then
+    let mut result := #[]
+    for child in children do
+      result := result ++ (← theoremSpans child replay attributeMetadata compatibilityMetadata syntaxModule)
+    return result
+  -- AI: These two command macros emit only typed definitions/aliases, not theorems.
+  match cmd with
+  | `(reviewed_clause $_:ident : $_:term of $_:term at .retained $_:term in $_:ident
+      as $_:ident aliases_by_edition $_:term $[with_review_adapter $_:ident]? := $_:term) => return #[]
+  | `(reviewed_clause $_:ident : $_:term of_temporal $_:ident at .retained $_:term in $_:ident
+      as $_:ident aliases_by_edition $_:term syntax_subject $_:term := fun $_:ident => $_:term) => return #[]
+  | `(edition_keys $_:ident for $_:str $[deprecated_aliases $_:str]? where $_:editionIdentityRow*) => return #[]
+  | `(#guard $_:term) => return #[]
+  | _ => pure ()
   -- Lean's built-in module deprecation records metadata only; unlike an
   -- arbitrary command elaborator it cannot introduce a theorem.
   if kind == ``Parser.Command.deprecated_module then return #[]
@@ -67,7 +147,7 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
   -- auxiliary classification, versioned-mapping and deferral request attributes, not new
   -- theorem/command elaborators.
   if attributeMetadata && kind == ``Parser.Command.syntax &&
-      #[`legal_auxiliary, `legal_versioned_mapping, `norm_verify_defer].contains cmd[5][0][3].getId &&
+      #[`legal_auxiliary, `legal_versioned_mapping, `legal_versioned_components, `norm_verify_defer].contains cmd[5][0][3].getId &&
       cmd[9].getId == `attr then return #[]
   if kind == ``Parser.Command.declaration then
     let decl := cmd[1]
@@ -83,10 +163,10 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
     return #[]
   if kind == ``Parser.Command.mutual then
     let mut result := #[]
-    for child in cmd[1].getArgs do result := result ++ (← theoremSpans child replay attributeMetadata compatibilityMetadata)
+    for child in cmd[1].getArgs do result := result ++ (← theoremSpans child replay attributeMetadata compatibilityMetadata syntaxModule)
     return result
   if kind == ``Parser.Command.in then
-    return (← theoremSpans cmd[0] replay attributeMetadata compatibilityMetadata) ++ (← theoremSpans cmd[2] replay attributeMetadata compatibilityMetadata)
+    return (← theoremSpans cmd[0] replay attributeMetadata compatibilityMetadata syntaxModule) ++ (← theoremSpans cmd[2] replay attributeMetadata compatibilityMetadata syntaxModule)
   if replay && #[``Parser.Command.eval, ``Parser.Command.evalBang, ``Parser.Command.check,
       ``Parser.Command.guardCmd].contains kind then
     return #[]
@@ -140,7 +220,7 @@ def collectInventory (root : System.FilePath) (modules : Array Name)
     for cmd in commands do
       match theoremSpans cmd (attributeMetadata := mod == `CnLaw.Kernel.LegalModel.Attributes)
         (compatibilityMetadata := mod == `CnLaw.Kernel.TemporalValidity ||
-          mod == `CnLaw.Generated.DatedReferenceData) with
+          mod == `CnLaw.Generated.DatedReferenceData) (syntaxModule := mod) with
       | .error message => throwError "{mod}: {message}"
       | .ok found => spans := spans ++ found
     expectedSpans := expectedSpans.insert mod spans
