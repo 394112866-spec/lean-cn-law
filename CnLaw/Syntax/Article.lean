@@ -148,7 +148,7 @@ def ArticleSubreading.ofCandidate (model : LegalModel (CnLaw.Interpretation.Cand
 and its human review annotation exactly once. The flat review order is derived. -/
 inductive ClauseTree (Component : Type u) where
   | word (component : SourceComponent Component)
-  | named (anchor : Anchor) (component : SourceComponent Component)
+  | named (anchor : Anchor) (component : SourceComponent Component) (fields : List Lean.Name := [])
   | citing (anchor : Anchor) (component : SourceComponent Component)
       (resolve : CnLaw.LawSource.SourceText → List ArticleFieldUse)
   | projected (projection : Layout) (component : SourceComponent Component)
@@ -178,7 +178,7 @@ def ComposedPhrase.binary (kind : PhraseKind) (description : String)
 mutual
   def ClauseTree.layout : ClauseTree Component → Layout
     | .word _ => .token
-    | .named anchor _ | .citing anchor _ _ => .anchored anchor
+    | .named anchor _ _ | .citing anchor _ _ => .anchored anchor
     | .projected projection _ => projection
     | .editionReview node _ _ => node.layout
     | .phrase kind description children model examples scope =>
@@ -190,7 +190,7 @@ end
 
 mutual
   def ClauseTree.components : ClauseTree Component → List (SourceComponent Component)
-    | .word component | .named _ component | .projected _ component | .citing _ component _ => [component]
+    | .word component | .named _ component _ | .projected _ component | .citing _ component _ => [component]
     | .editionReview node _ _ => node.components
     | .phrase _ _ children _ _ _ => ClauseTree.componentsList children
   def ClauseTree.componentsList : List (ClauseTree Component) → List (SourceComponent Component)
@@ -288,16 +288,48 @@ def ClauseTree.scopeInContext {Component : Type u} (node : ClauseTree Component)
   .editionReview node fun source component =>
     some (if context source then component else { component with scopeFacets := withoutContext })
 
-/-- AI: Resolve a typed field only when the slot is unique and the entire authored
-tree matches the resolved target quotation, not merely a reused slot name. -/
-def ClauseTree.resolveFieldAt? (tree : ClauseTree Component) (slot : Lean.Name)
-    (field : ClauseField Model Value) (citing : CnLaw.LawSource.SourceText)
-    (policy : FieldVersionPolicy) (targets : List (LegalModel Model)) : Option (ClauseFieldUse Value) := do
+mutual
+  private def ClauseTree.offersField (slot field : Lean.Name) : ClauseTree Component → Bool
+    | .named anchor _ fields => anchor.slot == slot && fields.contains field
+    | .editionReview node _ _ => node.offersField slot field
+    | .phrase _ _ children _ _ _ => ClauseTree.anyOffersField slot field children
+    | _ => false
+  private def ClauseTree.anyOffersField (slot field : Lean.Name) : List (ClauseTree Component) → Bool
+    | [] => false
+    | first :: rest => first.offersField slot field || ClauseTree.anyOffersField slot field rest
+end
+
+/-- AI: Bind the word, its typed projection and the sentence history at the target declaration. -/
+structure AnchoredClauseField (Model Value : Type) where
+  private mk ::
+  field : ClauseField Model Value
+  origin : CnLaw.LawSource.SourceText
+  targets : List (LegalModel Model)
+  span : Option (Nat × Nat)
+  quotation : String
+
+/-- AI: Only the node that declares this field can supply its anchor. -/
+def ClauseTree.bindField (tree : ClauseTree Component) (anchor : Anchor)
+    (field : ClauseField Model Value) (base : LegalModel Model)
+    (targets : List (LegalModel Model)) : AnchoredClauseField Model Value :=
   let texts := tree.components.map SourceComponent.text
-  let rooted ← tree.layout.tree? texts
-  let _ ← rooted.uniqueSlotSpan? slot
-  let resolved ← field.resolve? citing policy targets
-  if String.join texts == resolved.target.quotation then some resolved else none
+  let span := if tree.offersField anchor.slot field.name then
+    (tree.layout.tree? texts).bind (·.uniqueSlotSpan? anchor.slot)
+    else none
+  ⟨field, base.reading.source, targets, span, String.join texts⟩
+
+/-- AI: The citing author supplies no target geometry, field or history separately. -/
+def AnchoredClauseField.resolve? (binding : AnchoredClauseField Model Value)
+    (citing : CnLaw.LawSource.SourceText) (policy : FieldVersionPolicy := .sameEdition) :
+    Option (ClauseFieldUse Value) := do
+  let some _ := binding.span | none
+  let result ← binding.field.resolve? citing policy binding.targets
+  let origin := binding.origin.provision
+  let target := result.target.provision
+  if binding.quotation == binding.origin.quotation &&
+      binding.quotation == result.target.quotation &&
+      target.law == origin.law && target.article == origin.article &&
+      target.paragraph == origin.paragraph then some result else none
 
 /-- AI: Lower to existing publication/Norm interfaces without refilling any token. -/
 def ClauseTree.review (tree : ClauseTree Component)
@@ -474,7 +506,7 @@ syntax "compose_model " ident &" returns " term " source_reading " term:max
 syntax "compose_model " ident &" returns " term " source_reading " term:max
   " from_nodes " ident+ " with_value " term : articleStaticModelSpec
 syntax (name := articleModelWord) "model_word " ident " : " term:max " := " term:max
-  (" at_slot " term:max)? " as_value " ident " => " term : term
+  (" at_slot " term:max (" exposes " ident)?)? " as_value " ident " => " term : term
 
 /-- AI: Lift the one typed payload of a named word before elaborating its parent.
 The renderer stays in place and consumes that same payload. A missing or reused
@@ -482,12 +514,13 @@ name is rejected rather than guessed from the visible text. -/
 private partial def bindModelWord (slot : Name) (bound : TSyntax `ident) (tree : Syntax) :
     MacroM (Syntax × List (TSyntax `term × TSyntax `term)) := do
   if tree.isOfKind `CnLaw.Syntax.articleModelWord then
-    let `(model_word $name:ident : $ty:term := $value:term $[at_slot $anchor:term]? as_value $arg:ident => $render:term) :=
+    let `(model_word $name:ident : $ty:term := $value:term $[at_slot $anchor:term $[exposes $field:ident]?]? as_value $arg:ident => $render:term) :=
       (⟨tree⟩ : TSyntax `term) | Macro.throwErrorAt tree "invalid named model word"
     if name.getId == slot then
-      let lowered ← match anchor with
-        | some anchor => `(ClauseTree.named $anchor (let $arg := $bound; $render))
-        | none => `(ClauseTree.word (let $arg := $bound; $render))
+      let lowered ← match anchor, field.join with
+        | some anchor, some field => `(ClauseTree.named $anchor (let $arg := $bound; $render) [``$field])
+        | some anchor, none => `(ClauseTree.named $anchor (let $arg := $bound; $render))
+        | none, _ => `(ClauseTree.word (let $arg := $bound; $render))
       return (lowered.raw, [(ty, value)])
   match tree with
   | .node info kind args =>
@@ -505,11 +538,23 @@ becoming inputs to the sentence's root model. Lower them in source order. -/
 private partial def remainingModelWords (tree : Syntax) : List (TSyntax `ident) :=
   if tree.isOfKind `CnLaw.Syntax.articleModelWord then
     match (⟨tree⟩ : TSyntax `term) with
-    | `(model_word $name:ident : $_ty:term := $_value:term $[at_slot $_anchor:term]?
+    | `(model_word $name:ident : $_ty:term := $_value:term $[at_slot $_anchor:term $[exposes $_field:ident]?]?
         as_value $_arg:ident => $_render:term) => [name]
     | _ => []
   else match tree with
     | .node _ _ args => args.toList.flatMap remainingModelWords
+    | _ => []
+
+/-- AI: The target word's projection produces one referable handle at its sentence. -/
+private partial def modelWordFields (tree : Syntax) :
+    List (TSyntax `ident × TSyntax `term × TSyntax `ident) :=
+  if tree.isOfKind `CnLaw.Syntax.articleModelWord then
+    match (⟨tree⟩ : TSyntax `term) with
+    | `(model_word $name:ident : $_ty:term := $_value:term at_slot $anchor:term exposes $field:ident
+        as_value $_arg:ident => $_render:term) => [(name, anchor, field)]
+    | _ => []
+  else match tree with
+    | .node _ _ args => args.toList.flatMap modelWordFields
     | _ => []
 
 syntax (name := articleModelPhrase) "model_phrase " ident " : " term:max " := " term:max
@@ -727,6 +772,14 @@ macro_rules
         clauseCommands := clauseCommands.push (← `(reviewed_clause $mapping : $component of $base at .retained
           $editions in $family as $history aliases_by_edition $names with_review_adapter $adapter :=
           ClauseTree.review $authored $setter $base))
+        for (word, anchor, field) in modelWordFields tree.raw do
+          let reference := mkIdentFrom word (mapping.getId.str (word.getId.getString! ++ "Ref"))
+          let node := mkIdentFrom word (mapping.getId ++ word.getId)
+          clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "AI: typed citation generated by the target word"]
+            def $reference :=
+              let projection := clause_field $field
+              have : projection.select ($base).expected = $node := rfl
+              ClauseTree.bindField $authored $anchor projection $base (($history).rules)))
         if let (some comparison, some normModel) := (comparison, normModel) then
           clauseCommands := clauseCommands.push (← `(@[norm_projection]
             def $comparison : CnLaw.LegalModel.EnumerationProjection $normModel :=

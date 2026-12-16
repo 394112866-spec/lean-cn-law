@@ -284,7 +284,8 @@ formalized_article article1Formalization
         .word ⟨"社会主义", "setCriterion", "词项表示时变概念对象；按实际时点另查既有通用解释，不把查询结果当作词项的类型。", .typed (.ideology constitutionalStateNatureComponents.ideology)
           (.temporalConcept constitutionalStateNatureComponents.ideology), [⟨"概念范围", "指首句用于制度归类的时变社会主义概念，不是制度集合本身。"⟩], [.conclusion, .scopeFacets]⟩,
         (model_word classification : IdeologicalSystemClass := socialistSystemClass
-          at_slot (⟨`fundamentalClass, .nominal⟩ : CnLaw.Syntax.Anchor) as_value classified =>
+          at_slot (⟨`fundamentalClass, .nominal⟩ : CnLaw.Syntax.Anchor)
+          exposes StateSystemAttribute.admissibleClass as_value classified =>
           ⟨"制度", "system", "指延续于该短语中的制度分类；整组制度的判定在「社会主义制度」短语核查。", .typed
           (.classifiedSystemFamily classified) (.term classified),
           [⟨"概念范围", "区分制度归类条件与按条件求得的制度集合。"⟩], [.conclusion, .scopeFacets]⟩)]
@@ -593,8 +594,7 @@ formalized_article article1Formalization
                    [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩
                 (fun citing =>
                       match candidateAtRetainedSource? targetSourceValid citing general,
-                        fundamentalSystemComponents.syntax.resolveFieldAt? `fundamentalClass
-                          (clause_field StateSystemAttribute.admissibleClass) citing .sameEdition article1FundamentalSystemHistory.rules with
+                        fundamentalSystemComponents.classificationRef.resolve? citing with
                       | some reading, some use => [CnLaw.Syntax.ArticleFieldUse.of `citedSystem reading use]
                       | _, _ => [])
               ClauseTree.retainedCandidates word targetSourceValid
@@ -843,6 +843,26 @@ example :
         (fun r t => facts.sourceValid r.source t) facts.instant (.inr person)).establishedP
     admitted c ∧ ¬ admitted { c with instant := false } :=
   ⟨trivial, fun h => h⟩
+
+-- AI: The selected earlier word is valid; a wrong unique word and a same-text wrong provision are not.
+example :
+    let base := fundamentalSystemStatement
+    let citing := fundamentalSystemProhibition.reading.source
+    let expected : CnLaw.Syntax.Anchor := ⟨`fundamentalClass, .nominal⟩
+    let wrong : CnLaw.Syntax.Anchor := ⟨`wrongWord, .nominal⟩
+    let field := clause_field StateSystemAttribute.admissibleClass
+    let nodes := fundamentalSystemComponents.syntax.components
+    let fake : ClauseTree Article1Paragraph2ReviewComponent :=
+      .phrase .sentence "" (nodes.zipIdx.map fun (node, i) =>
+        if i == 1 then .phrase .nominal "" [.named expected node [field.name]]
+        else if i == 6 then .phrase .nominal "" [.named wrong node]
+        else .word node)
+    let source := editionFamily.source .amended2018 2 "2" base.quotation
+    let sameTextOtherProvision := { base with reading := { base.reading with source } }
+    (fundamentalSystemComponents.classificationRef.resolve? citing).isSome = true ∧
+    ((fake.layout.tree? (nodes.map SourceComponent.text)).bind (·.uniqueSlotSpan? wrong.slot)).isSome = true ∧
+    ((fake.bindField wrong field base [base]).resolve? citing).isNone = true ∧
+    ((fake.bindField expected field base [sameTextOtherProvision]).resolve? citing).isNone = true := by decide
 
 -- AI：六个已登记版本均从同一条文声明导出，旧版没有依赖 2018 中句的两项客体对照。
 -- AI: The last sentence cites the actual first sentence in every supported edition.
