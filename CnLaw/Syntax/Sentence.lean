@@ -82,8 +82,8 @@ def ReviewTypeBinding.sentenceCoordination {Left Right : Type → Type}
 /-- AI: For a time-parametric sentence, derive the syntax input and retain the
 day-based source witness from the same model. The witness does not choose
 a time type for the sentence projections passed to the review body. -/
-syntax "reviewed_clause " ident " : " term " of_temporal " ident " at " "." "retained "
-  term " in " ident " as " ident " aliases_by_edition " term
+syntax "reviewed_clause " ident " : " term " of_temporal " ident " at " "." &"retained "
+  term " in " ident &" as " ident " aliases_by_edition " term
   " syntax_subject " term " := " "fun " ident " => " term : command
 
 macro_rules

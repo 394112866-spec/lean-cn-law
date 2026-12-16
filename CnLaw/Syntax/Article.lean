@@ -272,8 +272,8 @@ syntax "syntax_tree " ident " : " term
     " source_reading " term " assembled_value " term " review_at " term:max
     " compatibility " "{" command* "}")?
   (" defining_model " ident " returns " term " source_reading " term " assembled_value " term)?
-  (" of " term:max)? " at " "." "retained "
-  term " in " ident " as " ident " aliases_by_edition " term
+  (" of " term:max)? " at " "." &"retained "
+  term " in " ident &" as " ident " aliases_by_edition " term
   (" review_context " "{" command* "}")?
   (" with_review_adapter " ident)? (" subreadings_by " ident)? (" syntax_bindings " term)?
   (" field_references " term)?" := " term : articleSentenceSpec
