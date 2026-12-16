@@ -168,9 +168,14 @@ private def temporalOrganizationOwners (env : Environment) : MetaM (Std.HashSet 
     for ref in id.getUsedConstants do
       if let some field := env.find? ref then
         let type ← Meta.whnf field.type
-        if type.isConstOf ``CnLaw.Organization.OrgId ||
-            (type.isAppOf ``LegalModel &&
-              (← Meta.whnf type.getAppArgs[0]!).isConstOf ``CnLaw.Organization.OrgId) then
+        let isIdentity ← if type.isConstOf ``CnLaw.Organization.OrgId then
+            pure true
+          else if type.isAppOf ``LegalModel then
+            match type.getAppArgs[0]? with
+            | some arg => pure ((← Meta.whnf arg).isConstOf ``CnLaw.Organization.OrgId)
+            | none => pure false
+          else pure false
+        if isIdentity then
           owners := owners ++ (← organizationOrigins ``CnLaw.Organization.OrgId ref)
     if let [owner] := owners.eraseDups then
       result := result.insert owner

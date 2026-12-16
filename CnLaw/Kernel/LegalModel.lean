@@ -684,6 +684,8 @@ inductive ReviewTypeBinding where
   | term {α : Type} (value : α)
   /-- 通过真实声明展示包含类型参数的签名；不是把声明路径充当类型。 -/
   | polymorphicTerm (declaration : Lean.Name)
+  | polymorphicTermWithExamples (declaration : Lean.Name) (examples : List ReviewExample)
+  | alternativePolymorphicTerm (declaration : Lean.Name)
   | termWithExamples {α : Type} (value : α) (examples : List ReviewExample)
   | termInContext {Context α : Type} (value : Context → α)
   | referent {Context α : Type} (resolve : Context → Option α)
