@@ -181,11 +181,6 @@ def workerPeasantAllianceFor (Instant : Type) : TemporalPersonCollection Instant
 def workerStatus : TemporalPersonStatus :=
   ⟨.worker, stateNatureReadings⟩
 
-@[legal_auxiliary "工人身份限定此处指称的阶级，不设身份与成员资格等价"]
-def workerClassQualifier :
-    PropertyAttribution CollectiveConcept TemporalPersonStatus :=
-  ⟨.workerClass, workerStatus⟩
-
 @[legal_auxiliary "农民是人的时变身份；本款没有给出完整认定标准"]
 def peasantStatus : TemporalPersonStatus := ⟨.peasant, stateNatureReadings⟩
 
@@ -324,10 +319,6 @@ example (clock : CnLaw.TemporalValidity.EditionClock Instant)
     (clock : CnLaw.TemporalValidity.EditionClock Instant),
     holdsDuring stateStatusArticle.window clock (hasRecordedStateNatureAt clock PRC)⟩
 
-@[legal_auxiliary "按适用时点解释第1款中作为国家性质的基础关系"]
-def foundationQualifier : TemporalQualifier :=
-  ⟨.foundation, stateNatureReadings⟩
-
 @[legal_auxiliary "领导性质修饰中华人民共和国"]
 def workerLeadershipAttribution (Instant : Type) :
     PropertyAttribution OrgId (TemporalPersonCollection Instant CollectiveConcept × TemporalAction) :=
@@ -339,10 +330,6 @@ def workerPeasantBasisAttribution (Instant : Type) :
     PropertyAttribution OrgId (FoundationRelation OrgId (TemporalPersonCollection Instant CollectiveConcept)) :=
   let declaration := article1StateNatureAssertionFor Instant
   ⟨declaration.organization.id, declaration.foundation⟩
-
-@[legal_auxiliary "制度性质修饰中华人民共和国"]
-def peoplesDemocraticSystemAttribution : PropertyAttribution OrgId PoliticalSystem :=
-  ⟨PRC.id, peoplesDemocraticDictatorshipConcept.id⟩
 
 @[legal_auxiliary "并列领导与基础性质，保留两者各自的类型和顺序"]
 def leadershipBasisCoordination (Instant : Type) :
@@ -360,7 +347,8 @@ reviewed_clause constitutionalStateNatureComponents : StateNatureComponent of st
   { components := [
       ⟨"中华人民共和国", "organization", "引用共享国家对象。五项属性（含国家类别）由本款绑定；本款不认定国家成立日期。", ⟨.term PRC⟩, [⟨"主体", "仅指共享的中华人民共和国组织身份，不据本款认定成立日期。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"是", "relation", "把五项属性（含国家类别）归于同一个可按时点查询的组织。", ⟨.polymorphicTerm ``hasRecordedStateNatureAt⟩, [⟨"述谓", "给同一组织标记类别和性质，不表示两个机构相同，也不授予职权。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"工人", "qualifier", "以工人身份限定此处所指的阶级。第一款不把工人身份直接等同于阶级成员资格。", ⟨.term workerClassQualifier⟩, [⟨"身份限定", "工人身份限定所涉阶级，不直接推出阶级成员资格。"⟩], [.conclusion, .scopeFacets]⟩,
+      ⟨"工人", "qualifier", "以工人身份限定此处所指的阶级。第一款不把工人身份直接等同于阶级成员资格。", ⟨.term (⟨workerClassConcept.id, workerStatus⟩ :
+        PropertyAttribution CollectiveConcept TemporalPersonStatus)⟩, [⟨"身份限定", "工人身份限定所涉阶级，不直接推出阶级成员资格。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"阶级", "collective", "这里指工人阶级，是时变的人的集合，不是组织。本款不登记具体成员。", ⟨.polymorphicTerm ``workerClassFor⟩, [⟨"集合范围", "指工人阶级这一时变人的集合，不指组织，也不列举成员。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"领导", "action", "工人阶级的领导动作；保留同一动作标识并绑定本款解释。", ⟨.term workerLeadershipAction⟩, [⟨"动作范围", "限于工人阶级的领导，不直接认定某机关或个人有具体权限。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"的", "modification", "把工人阶级领导标记为同一国家的性质。", ⟨.polymorphicTerm ``workerLeadershipAttribution⟩, [⟨"修饰范围", "只把工人阶级领导归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -372,10 +360,11 @@ reviewed_clause constitutionalStateNatureComponents : StateNatureComponent of st
         ⟨"若同一时点两类人的范围都有依据，可以算出候选人的并集；这不是联盟成员结论。",
           _, (fun {Instant : Type} => workerPeasantCandidatesAt_of_known (Instant := Instant))⟩]⟩, [⟨"集合范围", "工农联盟是独立的时变人的集合；工、农的并集只是候选范围。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"为", "relation", "与「以」配对，连接工农联盟和基础限定。", ⟨.polymorphicTerm ``workerPeasantFoundationFor⟩, [⟨"关系连接", "与「以」配对，把工农联盟接到基础限定，不是独立的等同判断。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"基础", "qualifier", "限定工农联盟与国家的基础关系；按时点读取本款解释。", ⟨.term foundationQualifier⟩, [⟨"限定范围", "只限定工农联盟相对于国家的基础关系，不是第二款的根本制度。"⟩], [.conclusion, .scopeFacets]⟩,
+      ⟨"基础", "qualifier", "限定工农联盟与国家的基础关系；按时点读取本款解释。", ⟨.term (⟨.foundation, stateNatureReadings⟩ : TemporalQualifier)⟩, [⟨"限定范围", "只限定工农联盟相对于国家的基础关系，不是第二款的根本制度。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"的", "modification", "把工农联盟为基础标记为同一国家的性质。", ⟨.polymorphicTerm ``workerPeasantBasisAttribution⟩, [⟨"修饰范围", "只把以工农联盟为基础归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"人民民主专政", "system", "对象类别是政治制度。", ⟨.term peoplesDemocraticDictatorshipConcept⟩, [⟨"概念范围", "指人民民主专政这一政治制度，不从词项推出具体机关权限。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"的", "modification", "把人民民主专政制度标记为同一国家的性质。", ⟨.term peoplesDemocraticSystemAttribution⟩, [⟨"修饰范围", "只把人民民主专政这一制度归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
+      ⟨"的", "modification", "把人民民主专政制度标记为同一国家的性质。", ⟨.term (⟨stateNatureStatement.expected.organization.id,
+        stateNatureStatement.expected.politicalSystem⟩ : PropertyAttribution OrgId PoliticalSystem)⟩, [⟨"修饰范围", "只把人民民主专政这一制度归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"社会主义", "ideology", "此词项引用同一时变社会主义概念；具体含义按查询时点和法源取得。", ⟨.polymorphicTerm ``socialistIdeologyBy⟩, [⟨"概念范围", "指国家性质中的时变社会主义概念，具体含义按时点和法源核对，不指制度集合。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"国家", "organizationType", "「国家」是本款赋予该组织的类别属性，不是另一个组织。", ⟨.term article1StateCategoryConcept⟩, [⟨"类别范围", "本款只给该组织作明文归类；国家类别的含义可依法源和时点区分，本款不是其他组织的认定标准。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"。", "punctuation", "同一组织的五项属性：国家类别、工人阶级领导、以工农联盟为基础、人民民主专政、社会主义。", ⟨.polymorphicTerm ``article1StateNatureAssertionFor⟩,
@@ -468,14 +457,6 @@ example : decodeStateNatureStatement
     source := constitutionFamily.source .amended2018 1 "2" "社会主义制度是中华人民共和国的根本制度。"
     methods := [.literal],conclusion := "社会主义制度为国家根本制度。"
     scopeNote := "制度性质为宪法规范表述，不定义任何具体组织或制裁。" }, ⟨PRC.id, .fundamental, socialistSystemClass⟩⟩
-
-@[legal_auxiliary "两个制度集合以相等建模；不把集合与其一个成员等同"]
-def systemSetsEqual (socialist fundamental : PoliticalSystemSet) : Prop :=
-  socialist = fundamental
-
-@[legal_auxiliary "最本质特征与具体领导关系的对应；不涉及是否有特定职权"]
-def isLeadershipFeature (feature : Option (OrgId × Action)) (leader : OrgId) (act : Action) : Prop :=
-  feature = some (leader, act)
 
 @[legal_model, legal_non_action] structure SystemProhibitionRule where
   normState : OrgId
@@ -945,22 +926,9 @@ private def protectionTargetCandidate (tag conclusion note : String) (reading : 
 example : edition2018.validityWindow.statusAt 20180310 = .notYetInForce := by decide
 example : edition2018.validityWindow.statusAt 20180311 = .inForce := by decide
 
-@[legal_auxiliary "以第2款首句的解释确定根本制度限定词的语义"]
-def fundamentalQualifier : TemporalQualifier :=
-  ⟨.fundamental, (Versioned.EditionCase.fromModel (family := constitutionFamily) stateStatusArticle.editions
-    fundamentalSystemStatement).readings⟩
-
-@[legal_auxiliary "本质性限定的是特征；其具体含义由第2款第二句的解释给出"]
-def essentialQualifier : TemporalQualifier :=
-  ⟨.essential, [partyLeadershipStatement.reading]⟩
-
-@[legal_auxiliary "最是修饰本质性的程度副词，不指定数值刻度或唯一最高项"]
-def superlativeAdverb : TemporalDegreeAdverb :=
-  ⟨.superlative, [partyLeadershipStatement.reading]⟩
-
 @[legal_auxiliary "同一法源下由程度副词与本质性限定组合而成"]
 def essentialFeatureQualification : DegreeQualification :=
-  ⟨superlativeAdverb, essentialQualifier⟩
+  ⟨⟨.superlative, [partyLeadershipStatement.reading]⟩, ⟨.essential, [partyLeadershipStatement.reading]⟩⟩
 
 @[legal_auxiliary "把最本质这一限定实际用于中国特色社会主义的特征；党的领导是属性值"]
 def partyLeadershipFeature : IdeologyFeature :=
@@ -978,10 +946,6 @@ abbrev Article1IdeologyObject :=
 @[legal_auxiliary "在同一概念上装载本条给出的属性，不复制概念解释"]
 def article1IdeologyObjectOf (concept : Ideology) : Article1IdeologyObject :=
   ⟨concept.id, concept.readings, [partyLeadershipFeature].filter (fun p => p.subject == concept.id)⟩
-
-@[legal_auxiliary "表示「的」连接的是限定词和特征，而非整个句子的关系"]
-def essentialFeatureAttribution : PropertyAttribution IdeologyFeature DegreeQualification :=
-  ⟨partyLeadershipFeature, essentialFeatureQualification⟩
 
 @[legal_auxiliary "从对象取其有据的时变属性；记录型依据也必须在查询日有效"]
 def Article1IdeologyObject.featuresAt (object : Article1IdeologyObject)
@@ -1078,7 +1042,7 @@ reviewed_clause fundamentalSystemComponents : Article1Paragraph2ReviewComponent 
     ⟨"制度", "system", "按所选解释绑定的制度归类判据取得左侧集合；右侧也是制度集合。", .typed (.classifiedSystemFamily socialistSystemClass) (.polymorphicTerm ``socialistSystemSetAt), [⟨"集合范围", "指所选解释下的社会主义制度集合，不是某一时点的一项制度。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"是", "relation", "在该句的沿用效力范围内按时点比较：按该时点所选解释得到的社会主义制度集合，与根本制度集合相等。",
       .typed (.systemAttribution fundamentalSystemStatement.expected stateStatusArticle.window)
-        (.termWithExamples systemSetsEqual [
+        (.termWithExamples (fun (socialist fundamental : PoliticalSystemSet) => socialist = fundamental) [
           ⟨"若所选解释只指该时点有据识别的中国特色社会主义制度 S，左侧是单元素集合 {S}，右侧根本制度集合也就是 {S}。",
             _, @fundamentalSetIsDatedChineseSingleton⟩,
           ⟨"若所选解释指参考时点之前、在核对范围内曾实行的全部中国特色社会主义制度，则其中每项都属于参考时点的根本制度集合；不表示本版宪法追溯生效。",
@@ -1087,7 +1051,8 @@ reviewed_clause fundamentalSystemComponents : Article1Paragraph2ReviewComponent 
     ⟨"的", "modification", "将根本制度属性归于中华人民共和国。", .typed
       (.possessive ⟨PRC.id, fundamentalSystemStatement.expected⟩)
       (.term (⟨PRC.id, fundamentalSystemStatement.expected⟩ : PropertyAttribution OrgId StateSystemAttribute)), [⟨"归属", "只把根本制度属性归给中华人民共和国，不在此处确定属性值。"⟩], [.conclusion, .scopeFacets]⟩,
-    ⟨"根本", "qualifier", "限定中华人民共和国的制度属性为根本地位；按时点读取首句解释。", .typed (.fundamentalRole fundamentalSystemStatement.expected.role) (.term fundamentalQualifier), [⟨"限定范围", "只限定中华人民共和国的制度属性具有根本地位，不给一般社会主义制度划分类别。"⟩], [.conclusion, .scopeFacets]⟩,
+    ⟨"根本", "qualifier", "限定中华人民共和国的制度属性为根本地位；按时点读取首句解释。", .typed (.fundamentalRole fundamentalSystemStatement.expected.role) (.term (⟨.fundamental, (Versioned.EditionCase.fromModel (family := constitutionFamily)
+        stateStatusArticle.editions fundamentalSystemStatement).readings⟩ : TemporalQualifier)), [⟨"限定范围", "只限定中华人民共和国的制度属性具有根本地位，不给一般社会主义制度划分类别。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"制度", "systemAttribute", "根本制度是中华人民共和国的制度属性；其值是该时点的制度集合，不是单一制度。", .typed (.systemAttribute fundamentalSystemStatement.expected) (.polymorphicTerm ``fundamentalSystemsAt), [⟨"属性值", "指中华人民共和国在相应时点的根本制度集合，不预设只有一个成员。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"。", "punctuation", "在真实时点比较制度集合；版本效力仍由法律日历和 Editions 判定。", .typed .sentenceEnd (.polymorphicTerm ``fundamentalSentenceAt), fundamentalSentenceScope, [.conclusion, .scopeFacets]⟩] }
 
@@ -1097,11 +1062,12 @@ reviewed_clause partyLeadershipComponents : Article1Paragraph2ReviewComponent of
   { components := [
     ⟨"中国共产党", "organization", "领导动作的主体是同一个共享时变组织；其身份与时点事实分开。", .typed (.organization CPC.id) (.term CPC), [⟨"主体", "只认定这句所指的领导主体，不从条文新增的日期推定组织成立，也不据此推定组织类别或具体职权。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"领导", "action", "党的领导动作，按该句法源核对解释；不推定具体职权。", .typed (.action partyLeadershipAction) (.term partyLeadershipAction), [⟨"动作范围", "指被第二句规定为最本质特征的党的领导，不推定某项具体职权。"⟩], [.conclusion, .scopeFacets]⟩,
-    ⟨"是", "relation", "把中国共产党领导赋为该特征的值；本词项不承载整句的时效命题。", .typed (.predication partyLeadershipStatement.expected) (.term isLeadershipFeature), [⟨"述谓", "把党的领导赋为该特征的值，不表示两个制度集合相等。"⟩], [.conclusion, .scopeFacets]⟩,
+    ⟨"是", "relation", "把中国共产党领导赋为该特征的值；本词项不承载整句的时效命题。", .typed (.predication partyLeadershipStatement.expected) (.term (fun (feature : Option (OrgId × Action)) (leader : OrgId) (act : Action) =>
+      feature = some (leader, act))), [⟨"述谓", "把党的领导赋为该特征的值，不表示两个制度集合相等。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"中国特色社会主义", "referent", "与既有主义概念共用身份和解释；特征由同一时变对象按时点查询，不指某日实行的具体制度。", .typed (.ideology .socialismWithChineseCharacteristics) (.polymorphicTerm ``chineseIdeologyFor), [⟨"概念范围", "指时变中国特色社会主义这个主义概念，不指某时点实行的一项具体制度。"⟩], [.conclusion, .scopeFacets]⟩,
-    ⟨"最", "degreeAdverb", "最高程度副词，修饰本质性，不规定数值门槛或唯一最高项。", .typed (.degreeAdverb superlativeAdverb) (.term superlativeAdverb), [⟨"程度范围", "只限定本质程度，不给出数值门槛，也不据此证明唯一。"⟩], [.conclusion, .scopeFacets]⟩,
-    ⟨"本质", "qualifier", "本质性是对特征的定性限定；本句另由程度副词修饰它。", .typed (.essentialQualifier essentialQualifier) (.term essentialQualifier), [⟨"限定范围", "限定特征是否本质；程度由「最」另行限定。"⟩], [.conclusion, .scopeFacets]⟩,
-    ⟨"的", "modification", "把由最和本质组合成的限定接到特征上。", .typed (.featureQualification essentialFeatureAttribution) (.polymorphicTerm ``essentialFeatureAttributionFor), [⟨"修饰范围", "把「最本质」这一限定接到特征上，不改变主义对象的身份。"⟩], [.conclusion, .scopeFacets]⟩,
+    ⟨"最", "degreeAdverb", "最高程度副词，修饰本质性，不规定数值门槛或唯一最高项。", .typed (.degreeAdverb essentialFeatureQualification.degree) (.term essentialFeatureQualification.degree), [⟨"程度范围", "只限定本质程度，不给出数值门槛，也不据此证明唯一。"⟩], [.conclusion, .scopeFacets]⟩,
+    ⟨"本质", "qualifier", "本质性是对特征的定性限定；本句另由程度副词修饰它。", .typed (.essentialQualifier essentialFeatureQualification.qualifier) (.term essentialFeatureQualification.qualifier), [⟨"限定范围", "限定特征是否本质；程度由「最」另行限定。"⟩], [.conclusion, .scopeFacets]⟩,
+    ⟨"的", "modification", "把由最和本质组合成的限定接到特征上。", .typed (.featureQualification ⟨partyLeadershipFeature, essentialFeatureQualification⟩) (.polymorphicTerm ``essentialFeatureAttributionFor), [⟨"修饰范围", "把「最本质」这一限定接到特征上，不改变主义对象的身份。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"特征", "property", "中国特色社会主义的时变属性；限定为最本质，属性值为中国共产党领导。", .typed (.ideologyFeature partyLeadershipFeature) (.polymorphicTerm ``partyLeadershipFeatureFor), [⟨"属性范围", "只指中国特色社会主义在相应时点的最本质特征，不将党的领导等同于该主义。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"。", "punctuation", "在真实时点查询领导特征；第二句的法源仅提供日精度的效力。", .typed .sentenceEnd (.polymorphicTerm ``leadershipSentenceAt), leadershipSentenceScope, [.conclusion, .scopeFacets]⟩] }
 
