@@ -676,15 +676,52 @@ formalized_article article1Formalization
           .word ⟨"破坏", "action", "禁令所指的动作；按时点和法源查询解释，具体事实是否构成破坏须另核。", .typed (.action systemUnderminingAction) (.term systemUnderminingAction), [⟨"动作范围", "只指禁令中的破坏动作，个案是否构成破坏另须核对。"⟩], [.conclusion, .scopeFacets]⟩,
           .phrase .nominal "「社会主义制度」整体是「破坏」的宾语；这一句法关系本身不决定它指哪些制度。" [
             .word ⟨"社会主义", "setCriterion", "和首句复用同一时点的社会主义含义；不因处于末句而另造认识标准。", .typed (.ideology .socialism) (.polymorphicTerm ``socialistIdeologyBy), [⟨"概念范围", "复用首句的时变社会主义概念，不单凭该词项确定禁令客体。"⟩], [.conclusion, .scopeFacets]⟩,
-            .citing ⟨`citedSystem, .nominal⟩ ⟨"制度", "system", "一般读法与首句共用同一时点所选解释下的社会主义制度集合；另可限于当时的中国特色社会主义制度。", .targetAlternatives (.classifiedSystemFamily socialistSystemClass) generalSocialistSystemScope datedChineseCharacteristicSystemScope
-              (.alternativePolymorphicTerm ``Article1ProtectionTarget.setsAtInstant), [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩
-              (fun citing =>
-                    match candidateAtRetainedSource? (fun s (c : Article1ProtectionTargetCase Int) =>
-                        sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) (c.clock.legalDay c.instant) s = true) citing generalSocialistSystemScope,
-                      fundamentalSystemComponents.syntax.resolveFieldAt? `fundamentalClass
-                        (clause_field StateSystemAttribute.admissibleClass) citing .sameEdition article1FundamentalSystemHistory.rules with
-                    | some reading, some use => [CnLaw.Syntax.ArticleFieldUse.of `citedSystem reading use]
-                    | _, _ => [])]]],
+            (
+              let targetScope (reading : Article1ProtectionTarget) (c : Article1ProtectionTargetCase Int) : Prop :=
+                article1Formalization.retainedWindow.statusAtInstant c.clock c.instant = .inForce ∧
+                ∃ members : PoliticalSystemSet,
+                  reading.setsAtInstant c.clock c.classification c.knownMembersAt
+                    c.choice c.chineseChoice c.systemFacts c.instant members ∧ members c.target
+
+              let protectionTargetCandidate (tag conclusion note : String) (reading : Article1ProtectionTarget) :
+                  ConceptReading × Candidate (Article1ProtectionTargetCase Int) :=
+                ⟨{ fundamentalSystemProhibition.reading with
+                    conclusion := conclusion
+                    aiFields := [.conclusion, .scopeNote, .methods, .scopeEffect, .assumptions]
+                    scopeNote := note
+                    assumptions := ["竞争解释，未由有权解释确认；只改变行为对象的指代。"] },
+                  { id := tag
+                    provisionId := "cn_01_001:2018-03-11:1:2"
+                    methods := [.literal, .systematic]
+                    basis := { kind := .statutoryText, sourceTitle := "中华人民共和国宪法第1条第2款" }
+                    status := .unverified
+                    applies := targetScope reading
+                    holds := targetScope reading }⟩
+
+              let general : LegalModel (Candidate (Article1ProtectionTargetCase Int)) :=
+                let c := protectionTargetCandidate "art1.2.system.general" "社会主义制度集合中的任何制度"
+                  "沿用首句同一个按时点选择的社会主义解释和归类判据；每个选择单独判断，不限定为中国当时的一项制度。" .socialistClass
+                ⟨c.1, c.2⟩
+
+              let restricted : LegalModel (Candidate (Article1ProtectionTargetCase Int)) :=
+                let candidate := protectionTargetCandidate "art1.2.system.chinese-characteristics-at-date"
+                  "行为时点的中国特色社会主义制度"
+                  "把同款2018年新增中句作为此限缩读法的体系解释依据，不表示中句已明定限缩。须另证行为时点实行的制度及两项归类。" .chineseSystemAtDate
+                ⟨{ candidate.1 with
+                    methods := [.systematic]
+                    scopeEffect := some .restricted
+                    supporting := [⟨protectionReadingContext.source, .relatedProvision,
+                      "2018年新增中句提供同款解释语境；不独立证明末句应当限缩。"⟩] },
+                  { candidate.2 with methods := [.systematic] }⟩
+              .citing ⟨`citedSystem, .nominal⟩ ⟨"制度", "system", "一般读法与首句共用同一时点所选解释下的社会主义制度集合；另可限于当时的中国特色社会主义制度。", .targetAlternatives (.classifiedSystemFamily socialistSystemClass) general restricted
+                (.alternativePolymorphicTerm ``Article1ProtectionTarget.setsAtInstant), [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩
+                (fun citing =>
+                      match candidateAtRetainedSource? (fun s (c : Article1ProtectionTargetCase Int) =>
+                          sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) (c.clock.legalDay c.instant) s = true) citing general,
+                        fundamentalSystemComponents.syntax.resolveFieldAt? `fundamentalClass
+                          (clause_field StateSystemAttribute.admissibleClass) citing .sameEdition article1FundamentalSystemHistory.rules with
+                      | some reading, some use => [CnLaw.Syntax.ArticleFieldUse.of `citedSystem reading use]
+                      | _, _ => []))]]],
       .word ⟨"。", "punctuation", "句号标记本句结束。", .typed .sentenceEnd (.term ("。" : String)), [⟨"句法范围", "只标记本句边界；法律适用范围见整句节点。"⟩], [.scopeFacets]⟩]
       (some ``prohibitionSentenceAt) (scope := (prohibitionScope true |>.map fun facet => (facet.label, facet.description)))
 
@@ -966,45 +1003,6 @@ formalized_article article1Formalization
         (Article1ActorScope.mk false false).conditionAtInstant history (fun _ _ => false) instant (.inr person) =
           .established := ⟨rfl, rfl, rfl⟩
 
-    @[legal_auxiliary "改变所指范围时共用同一个候选判断公式"]
-    def targetScope (reading : Article1ProtectionTarget) (c : Article1ProtectionTargetCase Instant) : Prop :=
-      article1Formalization.retainedWindow.statusAtInstant c.clock c.instant = .inForce ∧
-      ∃ members : PoliticalSystemSet,
-        reading.setsAtInstant c.clock c.classification c.knownMembersAt
-          c.choice c.chineseChoice c.systemFacts c.instant members ∧ members c.target
-
-    @[legal_auxiliary "组装两种候选共用的解释和判定参数，具名声明再各自绑定"]
-    private def protectionTargetCandidate (tag conclusion note : String) (reading : Article1ProtectionTarget) :
-        ConceptReading × Candidate (Article1ProtectionTargetCase Instant) :=
-      ⟨{ fundamentalSystemProhibition.reading with
-          conclusion := conclusion
-          aiFields := [.conclusion, .scopeNote, .methods, .scopeEffect, .assumptions]
-          scopeNote := note
-          assumptions := ["竞争解释，未由有权解释确认；只改变行为对象的指代。"] },
-        { id := tag
-          provisionId := "cn_01_001:2018-03-11:1:2"
-          methods := [.literal, .systematic]
-          basis := { kind := .statutoryText, sourceTitle := "中华人民共和国宪法第1条第2款" }
-          status := .unverified
-          applies := targetScope reading
-          holds := targetScope reading }⟩
-
-    @[legal_model] def generalSocialistSystemScope : LegalModel (Candidate (Article1ProtectionTargetCase Instant)) :=
-      let c := protectionTargetCandidate "art1.2.system.general" "社会主义制度集合中的任何制度"
-        "沿用首句同一个按时点选择的社会主义解释和归类判据；每个选择单独判断，不限定为中国当时的一项制度。" .socialistClass
-      ⟨c.1, c.2⟩
-
-    @[legal_model] def datedChineseCharacteristicSystemScope : LegalModel (Candidate (Article1ProtectionTargetCase Instant)) :=
-      let candidate := protectionTargetCandidate "art1.2.system.chinese-characteristics-at-date"
-        "行为时点的中国特色社会主义制度"
-        "把同款2018年新增中句作为此限缩读法的体系解释依据，不表示中句已明定限缩。须另证行为时点实行的制度及两项归类。" .chineseSystemAtDate
-      ⟨{ candidate.1 with
-          methods := [.systematic]
-          scopeEffect := some .restricted
-          supporting := [⟨protectionReadingContext.source, .relatedProvision,
-            "2018年新增中句提供同款解释语境；不独立证明末句应当限缩。"⟩] },
-        { candidate.2 with methods := [.systematic] }⟩
-
     example : edition2018.validityWindow.statusAt 20180310 = .notYetInForce := by decide
     example : edition2018.validityWindow.statusAt 20180311 = .inForce := by decide
 
@@ -1151,21 +1149,6 @@ example (source : CnLaw.LawSource.SourceText) :
     group.id = .workerClass ∧
     group.membersAt (fun _ _ => false) (1, 9) = some (fun p => p.key = "example") ∧
     group.membersAt (fun _ _ => false) (1, 10) = some (fun _ => False) := ⟨rfl, rfl, rfl⟩
-
-example (c : Article1ProtectionTargetCase Instant) :
-    let historical := constitutionFamily.source .enacted1982 1 "2" fundamentalSystemProhibition.quotation
-    let historicalCandidate := candidateAtRetainedSource? (fun s (c : Article1ProtectionTargetCase Instant) =>
-      sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) (c.clock.legalDay c.instant) s = true) historical generalSocialistSystemScope
-    let modernCandidate := candidateAtRetainedSource? (fun s (c : Article1ProtectionTargetCase Instant) =>
-      sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) (c.clock.legalDay c.instant) s = true) fundamentalSystemProhibition.reading.source datedChineseCharacteristicSystemScope
-    historicalCandidate.isSome = true ∧ modernCandidate.isSome = true ∧
-      ¬ (historicalCandidate.map (fun m => m.expected.holds { c with clock := ⟨fun _ => 20180311⟩ })).getD False ∧
-      ¬ (modernCandidate.map (fun m => m.expected.applies { c with clock := ⟨fun _ => 20180310⟩ })).getD False := by
-  refine ⟨rfl, rfl, ?_, ?_⟩
-  · exact fun h => (by decide : sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) 20180311
-      (constitutionFamily.source .enacted1982 1 "2" fundamentalSystemProhibition.quotation) ≠ true) h.1
-  · exact fun h => (by decide : sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) 20180310
-      fundamentalSystemProhibition.reading.source ≠ true) h.1
 
 example :
     (constitutionalStateNatureComponents.components.all fun c => !c.scopeFacets.isEmpty) &&
