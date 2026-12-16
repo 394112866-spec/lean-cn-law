@@ -6476,6 +6476,21 @@ or authoritative legal interpretation.
 
 ---
 
+## Negotiable Instruments Law · Cheque particulars, authority to complete blanks and restrictions
+
+The [Negotiable Instruments Law as amended on 28 August 2004](https://www.nfra.gov.cn/cn/view/pages/ItemDetail.html?docId=879935) (`cn_03_009`) and the PBOC [Measures for Payment and Settlement](https://www.pbc.gov.cn/zhengwugongkai/attachDir/2025/11/2025111818072979794.pdf) (Yin Fa [1997] No. 393, effective 1 December 1997) must both apply. Check one domestic paper cheque at one point in time. The [model and sources](../../CnLaw/Semantics/CivilCommercial/NegotiableInstruments/ChequeCompletion.lean) use `CnLaw.Semantics.ChequeCompletion`.
+
+| Provision | Test | Public theorems |
+| --- | --- | --- |
+| Art. 84 | Check the word “cheque”, unconditional payment order, definite amount, drawee name, issue date and drawer signature. One confirmed omission triggers the missing-particular condition. All six must be verified to exclude it. A missing payee alone does not trigger it. | `required_gap_iff`, `complete_iff` |
+| Art. 85 | The drawer may authorise completion of a blank amount. Use remains barred while it is blank, even if authority is uncertain. | `amount_authority_iff`, `blank_amount` |
+| Art. 86(1) | A blank payee requires authority specific to that entry. Naming the payee cannot cure an Art. 84 omission such as a missing drawee. | `payee_authority_iff`, `payee_entry_effect` |
+| Measures, Art. 119 | Either blank bars both transfer by endorsement and presentment for payment. After the amount is entered, an uncertain payee entry leaves this restriction unresolved. | `settlement_bar_iff`, `after_amount_entry` |
+
+A blank amount can engage both the omission under Art. 84 and the completion mechanism under Art. 85. The model reports both and leaves ultimate validity before and after completion open. Disputed entries remain unresolved. Removing a particular restriction does not establish entitlement to payment. Presentment periods, recourse and other restrictions require separate checks.
+
+---
+
 ## Child support after divorce under a waiver or an unpaid commitment
 
 Articles 16 and 17 of the [Supreme People's Court Interpretation (II) on the Application of the Marriage and Family Book of the Civil Code](https://www.court.gov.cn/zixun/xiangqing/452771.html) (Fa Shi [2025] No. 1, effective 1 February 2025 under Article 23) map to `CnLaw.Semantics.ChildSupport`. This model covers post-divorce cases governed by the interpretation. Agreement validity, commitments, the child's status, causation and expense assessments must be established externally.
@@ -21517,6 +21532,22 @@ Article 11(2)–(3) and Article 12(2)–(3) supply ten diplomatic posts, five co
 Synthetic tests show that the sending department handles both second and third secretary ranks at dispatch. While abroad, it acts on the mission’s opinion for the former, while the mission handles the latter. A consul faces different procedures for counsellor and second secretary ranks. A minister-counsellor corresponds to minister rank and excludes counsellor rank from the basic list.
 
 The model leaves appointment authority under Art. 16, promotion eligibility and actual completion outside scope. The practical requirements for relying on the mission’s opinion under Art. 17 item 3 await legal review.
+
+---
+
+## Anti-Drug Law, Article 2 — statutory definition of narcotics and the boundary of lawful use
+
+[PRC Anti-Drug Law](https://flk.npc.gov.cn/), adopted 29 December 2007, effective 1 June 2008 (`cn_04_051`; checked 15 December 2026).
+Module `CnLaw.Semantics.Administrative.DrugControl.Definitions`, theorem namespace `CnLaw.Semantics.DrugControlDefinitions`.
+Linked to [legal review claim #444](https://github.com/lean-cn-law/lean-cn-law/issues/444).
+
+| Provision | Scenario and result | Public theorems |
+| --- | --- | --- |
+| Art. 2(1) | The definition first lists opium, heroin, methamphetamine (ice), morphine, cannabis and cocaine; any other substance must satisfy all three conditions: State-regulated, addiction-forming, and a narcotic or psychotropic drug. | `drugStatus_iff` |
+| Art. 2(2) | When any of medical treatment, teaching or research needs is met and the conduct is lawful, the five activities of production, operation, use, storage and transport share the same permission condition. The prohibition of illegal conduct in Art. 21(3) is cited only as systemic support. | `permissions2p2_iff`, `permissions2p2_uniform` |
+| Arts. 2(1), 2(2) | Tests two parallel readings side by side: classifying narcotics by substance scope, and excluding lawful-use situations from the term “narcotics”. Both are `unverified`, do not enter the current rule set, and disagree on a synthetic case. | `scopeCandidates_disagree_and_pending` |
+
+Model boundary: the supplied statutory text covers only the Anti-Drug Law and does not contain the text of Criminal Law Art. 357, so no cross-statute quotation is invented and no divergence between the two definitions is decided. Whether another substance belongs to the open category is an externally determined fact; no control list, addiction threshold or quantity threshold is invented. All theorems are anti-false-positive checks, not defects entered into the ledger, and await legal review; candidate readings are not classified as legislative defects, interpretive gaps or constructive leave. Independent Norm comparison and legal review remain pending.
 
 ---
 

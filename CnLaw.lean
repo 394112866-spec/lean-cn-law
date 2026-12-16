@@ -10,6 +10,8 @@ import CnLaw.Kernel.InterpretiveAuthority
 import CnLaw.Kernel.LawSource
 import CnLaw.Kernel.LegalModel
 import CnLaw.Kernel.LegalModel.Attributes
+import CnLaw.Kernel.LegalModel.EditionBindings
+import CnLaw.Kernel.LegalModel.TemporalQuery
 import CnLaw.Kernel.Norm
 import CnLaw.Kernel.Objects
 import CnLaw.Kernel.OfficeHolding
@@ -85,6 +87,7 @@ import CnLaw.Generated.Economic.BeneficialOwnershipMeasures
 import CnLaw.Generated.Economic.IitTransitionNotice
 import CnLaw.Generated.Economic.IncomeTaxImpl
 import CnLaw.Generated.Economic.IncomeTaxLaw
+import CnLaw.Generated.Economic.NetworkDataSecurityRegulation
 import CnLaw.Generated.Economic.PersonalPensionTaxNotice
 import CnLaw.Generated.Economic.SmePaymentRegulation
 import CnLaw.Generated.EditionHistory
@@ -554,6 +557,7 @@ import CnLaw.Semantics.CivilCommercial.JudicialInterpretations.TemporalEffect
 import CnLaw.Semantics.CivilCommercial.NegotiableInstruments.BillActs
 import CnLaw.Semantics.CivilCommercial.NegotiableInstruments.BillDates
 import CnLaw.Semantics.CivilCommercial.NegotiableInstruments.BillRecourse
+import CnLaw.Semantics.CivilCommercial.NegotiableInstruments.ChequeCompletion
 import CnLaw.Semantics.CivilCommercial.NegotiableInstruments.EndorsementChain
 import CnLaw.Semantics.CivilCommercial.Partnership.DebtExposure
 import CnLaw.Semantics.CivilCommercial.Partnership.ExitSettlement
