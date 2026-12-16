@@ -425,19 +425,18 @@ formalized_article article1Formalization
       | targetAlternatives (value : Article1Paragraph2Component)
           (general atDate : LegalModel (Candidate (Article1ProtectionTargetCase Int))) (binding : ReviewTypeBinding)
 
-    private def partyLeadershipReading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText :=
-      {
-        aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
-        source := constitutionFamily.source .amended2018 1 "2" "中国共产党领导是中国特色社会主义最本质的特征。"
-        methods := [.literal],conclusion := "中国共产党领导是中国特色社会主义最本质的特征。"
-        scopeNote := "使用既有具名政治组织身份；不产生本条未具体列明的国家职权。" }
 
 
   }
 
   syntax_tree partyLeadershipComponents : Article1Paragraph2ReviewComponent
     compose_model partyLeadershipStatement returns IdeologyFeature
-      source_reading partyLeadershipReading
+      source_reading (source_named partyLeadershipReading :=
+      {
+        aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
+        source := constitutionFamily.source .amended2018 1 "2" "中国共产党领导是中国特色社会主义最本质的特征。"
+        methods := [.literal],conclusion := "中国共产党领导是中国特色社会主义最本质的特征。"
+        scopeNote := "使用既有具名政治组织身份；不产生本条未具体列明的国家职权。" })
       from_nodes leader leading degree essence
       with_value {
         subject := .socialismWithChineseCharacteristics
@@ -534,13 +533,6 @@ formalized_article article1Formalization
         | .negated => .excluded
         | .undetermined => .requires requirement
 
-    private def systemProhibitionReading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText :=
-      {
-        aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
-        source := constitutionFamily.source .amended2018 1 "2" "禁止任何组织或者个人破坏社会主义制度。"
-        methods := [.literal],conclusion := "任何组织或者个人均不得破坏社会主义制度。"
-        scopeNote := "是否构成具体破坏及法律责任须另依法源认定。"
-        externalFacts := ["具体行为及适用法律的破坏行为认定。"] }
 
     example : CPC.id = cpcOrgId ∧ CPC.id ≠ PRC.id := ⟨rfl, by decide⟩
     example (instant : Instant) :
@@ -549,7 +541,13 @@ formalized_article article1Formalization
 
   syntax_tree fundamentalSystemProhibitionComponents : Article1Paragraph2ReviewComponent
     compose_model fundamentalSystemProhibition returns SystemProhibitionRule
-      source_reading systemProhibitionReading
+      source_reading (source_named systemProhibitionReading :=
+      {
+        aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
+        source := constitutionFamily.source .amended2018 1 "2" "禁止任何组织或者个人破坏社会主义制度。"
+        methods := [.literal],conclusion := "任何组织或者个人均不得破坏社会主义制度。"
+        scopeNote := "是否构成具体破坏及法律责任须另依法源认定。"
+        externalFacts := ["具体行为及适用法律的破坏行为认定。"] })
       from_nodes action
       with_value ⟨PRC.id, action.id, fundamentalSystemComponents.classification⟩
   history_as article1ProhibitionHistory

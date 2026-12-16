@@ -107,7 +107,7 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
         ["syntax_clause", "syntax_tree", "syntax_setup", "syntax_context"].contains keyword) ||
         (category == `articleStaticModelSpec && ["defining_model", "compose_model"].contains keyword) ||
         (category == `command && keyword == "formalized_article") ||
-        (category == `term && ["model_word", "model_phrase"].contains keyword))) ||
+        (category == `term && ["model_word", "model_phrase", "source_named"].contains keyword))) ||
       (clauseGrammar && category == `command && keyword == "reviewed_clause") ||
       (editionGrammar && ((category == `editionIdentityRow && keyword == "|") ||
         (category == `editionHistoryAlias && ["legacy_year", "legacy_suffix"].contains keyword) ||
