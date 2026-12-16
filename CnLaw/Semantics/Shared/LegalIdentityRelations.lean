@@ -56,17 +56,20 @@ def IdentityHistory.registrationAt (history : IdentityHistory Instant Source)
 
 /-- AI: Independent optional registration and nationality conditions.
 An omitted condition does not impose a territorial or jurisdictional restriction. -/
+@[legal_auxiliary "AI: Reusable input describing optional identity tests, without assigning them to a legal rule."]
 structure ActorIdentityScope where
   registrationIn : Option OrgId := none
   nationalityOf : Option OrgId := none
 
 /-- AI: Select the condition for the kind of actor being considered. -/
+@[legal_auxiliary "AI: Selects the recorded type of identity requirement without deciding its legal applicability."]
 def ActorIdentityScope.requirement (scope : ActorIdentityScope) :
     OrgId ⊕ PersonId → Option IdentityRequirement
   | .inl org => scope.registrationIn.map (.organizationRegistration org)
   | .inr person => scope.nationalityOf.map (.nationality person)
 
 /-- AI: Propositional interpretation when the two identity relations are supplied. -/
+@[legal_auxiliary "AI: Evaluates supplied identity relations; does not independently define a legal restriction."]
 def ActorIdentityScope.eligible (scope : ActorIdentityScope)
     (registration : OrganizationRegistration) (nationality : Nationality)
     (actor : OrgId ⊕ PersonId) : Prop :=
@@ -76,6 +79,7 @@ def ActorIdentityScope.eligible (scope : ActorIdentityScope)
 
 /-- AI: Evaluate the selected identity requirement at the fact instant.
 Missing or conflicting evidence leaves a condition to verify, not a refusal. -/
+@[legal_auxiliary "AI: Interprets evidence at the given instant; makes no legal rule or factual assertion."]
 def ActorIdentityScope.conditionAtInstant (scope : ActorIdentityScope)
     (history : IdentityHistory Instant Source)
     (readingApplies : CnLaw.Interpretation.Reading Source → Instant → Bool)
