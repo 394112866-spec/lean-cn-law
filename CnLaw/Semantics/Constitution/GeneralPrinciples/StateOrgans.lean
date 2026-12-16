@@ -383,20 +383,23 @@ formalized_article article1Formalization
         ("时间与边界", "法律日历只用于选用留存的规范文本，不据日期补造具体时刻、国家成立日、成员名单或机关职权。")])
 
   syntax_tree fundamentalSystemComponents : Article1Paragraph2ReviewComponent
-    defining_model fundamentalSystemStatement returns StateSystemAttribute
+    compose_model fundamentalSystemStatement returns StateSystemAttribute
       source_reading {
     aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
     source := constitutionFamily.source .amended2018 1 "2" "社会主义制度是中华人民共和国的根本制度。"
     methods := [.literal],conclusion := "社会主义制度为国家根本制度。"
     scopeNote := "制度性质为宪法规范表述，不定义任何具体组织或制裁。" }
-      assembled_value (⟨PRC.id, .fundamental, socialistSystemClass⟩)
+      from_nodes classification owner role
+      with_value ⟨owner.id, role, classification⟩
   history_as article1FundamentalSystemHistory :=
     .phrase .sentence "用「是」把社会主义制度与中华人民共和国的根本制度联系起来。" [
       .phrase .nominal "「社会主义」在左侧限定所指的制度范围。" [
         .word ⟨"社会主义", "setCriterion", "词项表示时变概念对象；按实际时点另查既有通用解释，不把查询结果当作词项的类型。", .typed (.ideology .socialism) (.polymorphicTerm ``socialistIdeologyBy), [⟨"概念范围", "指首句用于制度归类的时变社会主义概念，不是制度集合本身。"⟩], [.conclusion, .scopeFacets]⟩,
-        .named ⟨`fundamentalClass, .nominal⟩ ⟨"制度", "system", "指延续于该短语中的制度分类；整组制度的判定在「社会主义制度」短语核查。", .typed
-          (.classifiedSystemFamily socialistSystemClass) (.term socialistSystemClass),
-          [⟨"概念范围", "区分制度归类条件与按条件求得的制度集合。"⟩], [.conclusion, .scopeFacets]⟩]
+        (model_word classification : IdeologicalSystemClass := socialistSystemClass
+          at_slot (⟨`fundamentalClass, .nominal⟩ : CnLaw.Syntax.Anchor) as_value classified =>
+          ⟨"制度", "system", "指延续于该短语中的制度分类；整组制度的判定在「社会主义制度」短语核查。", .typed
+          (.classifiedSystemFamily classified) (.term classified),
+          [⟨"概念范围", "区分制度归类条件与按条件求得的制度集合。"⟩], [.conclusion, .scopeFacets]⟩)]
         (some ``socialistSystemSetAt),
       .phrase .predicate "述部把制度集合与中华人民共和国的根本制度属性相联系；不产生单个制度等同于集合的结论。" [
         .word ⟨"是", "relation", "在该句的沿用效力范围内按时点比较：按该时点所选解释得到的社会主义制度集合，与根本制度集合相等。",
@@ -408,13 +411,15 @@ formalized_article article1Formalization
           _, @historicalChineseSystemIsFundamental⟩]), [⟨"述谓", "按时点和所选解释比较两个制度集合是否相等，不判断单个制度与集合是否相等。"⟩], [.conclusion, .scopeFacets]⟩,
         .phrase .nominal "右侧所指是中华人民共和国的根本制度，不是一般的制度类别。" [
           .phrase .modifier "「的」把后面的制度属性归属于中华人民共和国。" [
-            .word (CnLaw.Syntax.classifiedComponent "中华人民共和国" "与第1款引用同一个共享国家对象。" PRC
+            (model_word owner : TemporalOrganization := PRC as_value subject =>
+              CnLaw.Syntax.classifiedComponent "中华人民共和国" "与第1款引用同一个共享国家对象。" subject
           (fun organization => .typed (.stateOrganization organization) (.term organization)) [⟨"主体", "只指拥有根本制度属性的共享中华人民共和国对象。"⟩] [.conclusion, .scopeFacets]),
             .word ⟨"的", "modification", "将根本制度属性归于中华人民共和国。", .typed
               (.possessive ⟨PRC.id, fundamentalSystemStatement.expected⟩)
               (.term (⟨PRC.id, fundamentalSystemStatement.expected⟩ : PropertyAttribution OrgId StateSystemAttribute)), [⟨"归属", "只把根本制度属性归给中华人民共和国，不在此处确定属性值。"⟩], [.conclusion, .scopeFacets]⟩],
-          .word ⟨"根本", "qualifier", "限定中华人民共和国的制度属性为根本地位；按时点读取首句解释。", .typed (.fundamentalRole fundamentalSystemStatement.expected.role) (.term (⟨.fundamental, (Versioned.EditionCase.fromModel (family := constitutionFamily)
-            article1Formalization.retainedEditions fundamentalSystemStatement).readings⟩ : TemporalQualifier)), [⟨"限定范围", "只限定中华人民共和国的制度属性具有根本地位，不给一般社会主义制度划分类别。"⟩], [.conclusion, .scopeFacets]⟩,
+          (model_word role : SystemRole := SystemRole.fundamental as_value name =>
+            ⟨"根本", "qualifier", "限定中华人民共和国的制度属性为根本地位；按时点读取首句解释。", .typed (.fundamentalRole name) (.term (⟨.fundamental, (Versioned.EditionCase.fromModel (family := constitutionFamily)
+            article1Formalization.retainedEditions fundamentalSystemStatement).readings⟩ : TemporalQualifier)), [⟨"限定范围", "只限定中华人民共和国的制度属性具有根本地位，不给一般社会主义制度划分类别。"⟩], [.conclusion, .scopeFacets]⟩),
           .word ⟨"制度", "systemAttribute", "这里是制度属性，不是单一制度。具体集合由包含主体和限定词的短语读取。", .typed
             (.systemAttribute fundamentalSystemStatement.expected) (.term fundamentalSystemStatement.expected),
             [⟨"属性范围", "不能单从「制度」一词推定其值或成员数量。"⟩], [.conclusion, .scopeFacets]⟩]
@@ -623,10 +628,8 @@ formalized_article article1Formalization
   syntax_tree fundamentalSystemProhibitionComponents : Article1Paragraph2ReviewComponent
     compose_model fundamentalSystemProhibition returns SystemProhibitionRule
       source_reading systemProhibitionReading
-      from_phrase prohibitedActionPhrase : TemporalAction :=
-        CnLaw.Syntax.ComposedPhrase.word systemUnderminingAction (fun action =>
-          ⟨"破坏", "action", "禁令所指的动作；按时点和法源查询解释，具体事实是否构成破坏须另核。", .typed (.action action) (.term action), [⟨"动作范围", "只指禁令中的破坏动作，个案是否构成破坏另须核对。"⟩], [.conclusion, .scopeFacets]⟩)
-      with_value (fun action => ⟨PRC.id, action.id, fundamentalSystemStatement.expected.admissibleClass⟩)
+      from_nodes action
+      with_value ⟨PRC.id, action.id, fundamentalSystemComponents.classification⟩
   history_as article1ProhibitionHistory
   review_using (fun components source =>
       let contextual := protectionReadingContext.admittedIn source
@@ -676,7 +679,10 @@ formalized_article article1Formalization
             .word ⟨"个人", "subject", "与组织并列的主体类别。", .alternatives (.subjectClass .person) allPersonsScope chineseNationalsScope
               (.alternativePolymorphicTerm ``Article1ActorScope.conditionAtInstant), [⟨"主体类别", "指禁令中的个人主体；是否要求中国国籍由所选候选解释决定。"⟩], [.conclusion, .scopeFacets]⟩]],
         .phrase .predicate "「破坏」及其宾语构成被禁止的行为；不在这一层判定什么实际行为构成破坏。" [
-          prohibitedActionPhrase.syntaxTree,
+          (model_word action : TemporalAction := systemUnderminingAction as_value act =>
+            ⟨"破坏", "action", "禁令所指的动作；按时点和法源查询解释，具体事实是否构成破坏须另核。",
+              .typed (.action act) (.term act), [⟨"动作范围", "只指禁令中的破坏动作，个案是否构成破坏另须核对。"⟩],
+              [.conclusion, .scopeFacets]⟩),
           .phrase .nominal "「社会主义制度」整体是「破坏」的宾语；这一句法关系本身不决定它指哪些制度。" [
             .word ⟨"社会主义", "setCriterion", "和首句复用同一时点的社会主义含义；不因处于末句而另造认识标准。", .typed (.ideology .socialism) (.polymorphicTerm ``socialistIdeologyBy), [⟨"概念范围", "复用首句的时变社会主义概念，不单凭该词项确定禁令客体。"⟩], [.conclusion, .scopeFacets]⟩,
             (

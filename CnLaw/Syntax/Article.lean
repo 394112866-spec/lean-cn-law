@@ -326,6 +326,35 @@ syntax "defining_model " ident &" returns " term " source_reading " term:max
   " assembled_value " term : articleStaticModelSpec
 syntax "compose_model " ident &" returns " term " source_reading " term:max
   &" from_phrase " ident " : " term " := " term " with_value " term : articleStaticModelSpec
+syntax "compose_model " ident &" returns " term " source_reading " term:max
+  " from_nodes " ident+ " with_value " term : articleStaticModelSpec
+syntax (name := articleModelWord) "model_word " ident " : " term:max " := " term:max
+  (" at_slot " term:max)? " as_value " ident " => " term : term
+
+/-- AI: Lift the one typed payload of a named word before elaborating its parent.
+The renderer stays in place and consumes that same payload. A missing or reused
+name is rejected rather than guessed from the visible text. -/
+private partial def bindModelWord (slot : Name) (bound : TSyntax `ident) (tree : Syntax) :
+    MacroM (Syntax × List (TSyntax `term × TSyntax `term)) := do
+  if tree.isOfKind `CnLaw.Syntax.articleModelWord then
+    let `(model_word $name:ident : $ty:term := $value:term $[at_slot $anchor:term]? as_value $arg:ident => $render:term) :=
+      (⟨tree⟩ : TSyntax `term) | Macro.throwErrorAt tree "invalid named model word"
+    if name.getId == slot then
+      let lowered ← match anchor with
+        | some anchor => `(ClauseTree.named $anchor (let $arg := $bound; $render))
+        | none => `(ClauseTree.word (let $arg := $bound; $render))
+      return (lowered.raw, [(ty, value)])
+  match tree with
+  | .node info kind args =>
+    let mut children := #[]
+    let mut declarations := []
+    for child in args do
+      let (child, occurrences) ← bindModelWord slot bound child
+      children := children.push child
+      declarations := declarations ++ occurrences
+    return (.node info kind children, declarations)
+  | other => return (other, [])
+
 syntax "syntax_clause " term (" subreadings_by " term)? (" syntax_bindings " term)? " => " command : articleSentenceSpec
 syntax (name := articleTreeSpec) "syntax_tree " ident " : " term
   (" deriving_model " ident " (" ident " : " term ")" &" returns " term
@@ -393,6 +422,7 @@ macro_rules
               | none => `([])
             let stem := quote history.getId.getString!
             `(CnLaw.Edition.Family.historyAliases $family $editions $stem $suffixes)
+        let mut authoredTree := tree
         let staticBinding ← match staticSpec with
           | none => pure none
           | some spec =>
@@ -406,6 +436,24 @@ macro_rules
               commands := commands.push (← `(@[legal_auxiliary "AI: typed phrase declared at its sentence entry"]
                 def $phrase : ComposedPhrase $component $phraseType := $tree))
               let value ← `($finish (ComposedPhrase.value $phrase))
+              pure (some (model, ty, reading, value))
+            | `(articleStaticModelSpec|
+                compose_model $model:ident returns $ty:term source_reading $reading:term
+                  from_nodes $slots:ident* with_value $body:term) =>
+              let mut value := body
+              let mut boundNames : Array Name := #[]
+              for slot in slots.reverse do
+                if boundNames.contains slot.getId then
+                  Macro.throwErrorAt slot "duplicate model input name"
+                boundNames := boundNames.push slot.getId
+                let bound := mkIdentFrom slot (mapping.getId ++ slot.getId)
+                let (next, found) ← bindModelWord slot.getId bound authoredTree.raw
+                let [(nodeType, nodeValue)] := found |
+                  Macro.throwErrorAt slot "model input must name exactly one word in this syntax tree"
+                authoredTree := ⟨next⟩
+                commands := commands.push (← `(@[legal_auxiliary "AI: typed value of the named syntax node"]
+                  def $bound : $nodeType := $nodeValue))
+                value ← `(let $slot := $bound; $value)
               pure (some (model, ty, reading, value))
             | other => Macro.throwErrorAt other "expected a supported static model form"
         let base ← match model, instant, index, valueType, reading, value, reviewIndex, viewsBefore,
@@ -434,7 +482,7 @@ macro_rules
           | _, _ => Macro.throwErrorAt item "choose one review adapter"
         let authored := mkIdentFrom mapping (mapping.getId.str "syntax")
         clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "定稿句法树的机器生成引用"]
-          def $authored : ClauseTree $component := $tree))
+          def $authored : ClauseTree $component := $authoredTree))
         let setter ← match put with
           | some fn => pure fn
           | none => `(fun _ value => value)
