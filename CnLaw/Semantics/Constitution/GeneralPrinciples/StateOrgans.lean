@@ -119,7 +119,7 @@ example : communistPartyId ≠ politicalConsultativeConferenceId := by decide
 
 open CnLaw.LegalModel
 open CnLaw.Objects (PersonId TemporalPersonCollection PropertyAttribution PropertyCoordination)
-open CnLaw.Semantics.Shared.LegalIdentityRelations (TemporalPersonStatus unionPersonRangesAt)
+open CnLaw.Semantics.Shared.LegalIdentityRelations (TemporalPersonStatus unionPersonRangesAt_of_known)
 open CnLaw.Semantics.Shared.ActionVocabulary (Action TemporalAction)
 open CnLaw.Semantics.Shared.PoliticalConcepts
 
@@ -146,27 +146,6 @@ formalized_article article1Formalization
     @[legal_auxiliary "第一款的同文法源定位，供同款各词项复用"]
     private def stateNatureReadings := Versioned.readingsForRetainedSource editionFamily
       article1Formalization.retainedEditions stateNatureReading
-
-    @[legal_auxiliary "工人作为人的身份属性；本款没有给出完整认定标准"]
-    def workerStatus : TemporalPersonStatus :=
-      ⟨.worker, stateNatureReadings⟩
-
-    @[legal_auxiliary "农民是人的时变身份；本款没有给出完整认定标准"]
-    def peasantStatus : TemporalPersonStatus := ⟨.peasant, stateNatureReadings⟩
-
-    @[legal_auxiliary "只计算已知的同一时点工农候选范围，不填充联盟成员"]
-    def workerPeasantCandidatesAt
-        (range : TemporalPersonStatus → TemporalMemberSet Instant PersonId) (instant : Instant) :
-        Option (PersonId → Prop) :=
-      unionPersonRangesAt (range workerStatus) (range peasantStatus) instant
-
-    @[legal_auxiliary "两个已知候选范围的并集化简，不推出联盟成员资格"]
-    theorem workerPeasantCandidatesAt_of_known
-        (range : TemporalPersonStatus → TemporalMemberSet Instant PersonId) (instant : Instant)
-        (workers peasants : PersonId → Prop)
-        (hw : range workerStatus instant = some workers) (hp : range peasantStatus instant = some peasants) :
-        workerPeasantCandidatesAt range instant = some (fun person => workers person ∨ peasants person) := by
-      simp [workerPeasantCandidatesAt, unionPersonRangesAt, TemporalMemberSet.union, TemporalMemberSet.combine, hw, hp]
 
     /-- AI：第一款的法律断言；国家及其五项性质在这个结构中一起声明。 -/
     @[legal_auxiliary "整款的可复用数据结构，不另定法律判断"]
@@ -235,8 +214,9 @@ formalized_article article1Formalization
         .phrase .coordination "并列连接两项性质：由工人阶级领导、以工农联盟为基础。" [
           .phrase .modifier "由「工人」限定「阶级」，「领导」及其后的「的」把这一性质接到同一国家。" [
             .phrase .nominal "「工人阶级」是整体所指的人的集合；工人身份限定阶级的范围，并非直接给出所有成员。" [
-            .word ⟨"工人", "qualifier", "以工人身份限定此处所指的阶级。第一款不把工人身份直接等同于阶级成员资格。", .term (⟨(.workerClass : CollectiveConcept), workerStatus⟩ :
-              PropertyAttribution CollectiveConcept TemporalPersonStatus), [⟨"身份限定", "工人身份限定所涉阶级，不直接推出阶级成员资格。"⟩], [.conclusion, .scopeFacets]⟩,
+            (model_word workerStatus : TemporalPersonStatus := ⟨.worker, stateNatureReadings⟩ as_value status =>
+            ⟨"工人", "qualifier", "以工人身份限定此处所指的阶级。第一款不把工人身份直接等同于阶级成员资格。", .term (⟨(.workerClass : CollectiveConcept), status⟩ :
+              PropertyAttribution CollectiveConcept TemporalPersonStatus), [⟨"身份限定", "工人身份限定所涉阶级，不直接推出阶级成员资格。"⟩], [.conclusion, .scopeFacets]⟩),
             (model_word workers : ((Time : Type) → TemporalPersonCollection Time CollectiveConcept) :=
               (fun _ => ⟨.workerClass, stateNatureReadings, []⟩) as_value collection =>
               ⟨"阶级", "collective", "这里是人的集合概念，不是组织。成员判据在「工人阶级」短语层核查。", .term (collection _root_.Unit).concept, [⟨"概念范围", "不凭这个词就判定任何人是否属于工人阶级。"⟩], [.conclusion, .scopeFacets]⟩)]
@@ -255,13 +235,16 @@ formalized_article article1Formalization
               ⟨"以", "relation", "引出「以……为基础」的关系，后接作为基础的对象。", .fromSyntax, [⟨"关系起点", "仅在「以……为基础」结构中引出作为基础的工农联盟。"⟩], [.conclusion, .scopeFacets]⟩,
             (model_phrase constituencies : ((Time : Type) →
                 TemporalPersonCollection.Constituencies Time CollectiveConcept TemporalPersonStatus) :=
-              (fun Time => ⟨constitutionalStateNatureComponents.alliance Time, [workerStatus, peasantStatus]⟩)
+              (fun Time => ⟨constitutionalStateNatureComponents.alliance Time, [constitutionalStateNatureComponents.workerStatus,
+                constitutionalStateNatureComponents.peasantStatus]⟩)
               using_name model =>
             .phrase .nominal "「工农联盟」是一个整体；展开内部构词不等于把它认定为两个集合的并集。" [
               .phrase .coordination "「工」和「农」并列，分别指工人和农民。" [
-                .word (CnLaw.Syntax.classifiedComponent "工" "指工人，复用「工人阶级」中的同一个时变身份。" workerStatus
+                .word (CnLaw.Syntax.classifiedComponent "工" "指工人，复用「工人阶级」中的同一个时变身份。"
+                  constitutionalStateNatureComponents.workerStatus
                   .term [⟨"身份范围", "用于识别同一时点的工人候选，不直接认定联盟成员。"⟩] [.conclusion, .scopeFacets]),
-                .word (CnLaw.Syntax.classifiedComponent "农" "指农民，复用时变个人身份；本款不规定具体认定标准。" peasantStatus
+                (model_word peasantStatus : TemporalPersonStatus := ⟨.peasant, stateNatureReadings⟩ as_value status =>
+                CnLaw.Syntax.classifiedComponent "农" "指农民，复用时变个人身份；本款不规定具体认定标准。" status
                   .term [⟨"身份范围", "用于识别同一时点的农民候选，不直接认定联盟成员。"⟩] [.conclusion, .scopeFacets])],
               (model_word alliance : ((Time : Type) → TemporalPersonCollection Time CollectiveConcept) :=
                 (fun _ => ⟨.workerPeasantAlliance, stateNatureReadings, []⟩) as_value collection =>
@@ -269,7 +252,7 @@ formalized_article article1Formalization
                   [⟨"概念范围", "联盟的参与方与成员范围在「工农联盟」短语层核查。"⟩], [.conclusion, .scopeFacets]⟩)]
               (some model)
               [("若同一时点两类人的范围都有依据，可以算出候选人的并集；这不是联盟成员结论。",
-                ``workerPeasantCandidatesAt_of_known)]),
+                ``unionPersonRangesAt_of_known)]),
             .projected (foundation.atSlot `foundationLink).leaf
               ⟨"为", "relation", "与「以」配对，连接工农联盟和基础限定。", .fromSyntax, [⟨"关系连接", "与「以」配对，把工农联盟接到基础限定，不是独立的等同判断。"⟩], [.conclusion, .scopeFacets]⟩,
             .word ⟨"基础", "qualifier", "限定工农联盟与国家的基础关系；按时点读取本款解释。", .term (⟨.foundation, stateNatureReadings⟩ : TemporalQualifier), [⟨"限定范围", "只限定工农联盟相对于国家的基础关系，不是第二款的根本制度。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -945,7 +928,7 @@ example (Instant : Type) : ((stateNatureStatement Instant).expected).foundation.
 
 -- 身份证据只影响身份查询，不能凭此填充阶级成员记录。
 example (source : CnLaw.LawSource.SourceText) (day : Day) :
-    workerStatus.statusAt [⟨⟨"example"⟩, .worker, true, ⟨fun _ => true⟩, .recorded source⟩]
+    constitutionalStateNatureComponents.workerStatus.statusAt [⟨⟨"example"⟩, .worker, true, ⟨fun _ => true⟩, .recorded source⟩]
       (fun _ _ => false) ⟨"example"⟩ day = .established ∧
     (constitutionalStateNatureComponents.workers Day).membersAt (fun _ _ => true) day = none := ⟨rfl, rfl⟩
 

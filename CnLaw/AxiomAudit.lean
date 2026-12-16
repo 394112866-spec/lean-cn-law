@@ -8943,7 +8943,6 @@ DO NOT hand-edit; regenerate with:
 -- CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 #print axioms CnLaw.Semantics.Constitution.StateInstitutions.fundamentalSetIsDatedChineseSingleton
 #print axioms CnLaw.Semantics.Constitution.StateInstitutions.historicalChineseSystemIsFundamental
-#print axioms CnLaw.Semantics.Constitution.StateInstitutions.workerPeasantCandidatesAt_of_known
 -- CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers
 #print axioms CnLaw.Semantics.Constitution.art89Grant_missing
 #print axioms CnLaw.Semantics.Constitution.art89Grant_wrongActor
@@ -12417,6 +12416,8 @@ DO NOT hand-edit; regenerate with:
 #print axioms CnLaw.Semantics.FixedFine.omission_iff
 #print axioms CnLaw.Semantics.FixedFine.outside_unresolved
 #print axioms CnLaw.Semantics.FixedFine.overlap_iff
+-- CnLaw.Semantics.Shared.LegalIdentityRelations
+#print axioms CnLaw.Semantics.Shared.LegalIdentityRelations.unionPersonRangesAt_of_known
 -- CnLaw.Semantics.Shared.LookupProvisionGenerated
 #print axioms CnLaw.CorpusPosition.ancestor_boundary_invariants
 #print axioms CnLaw.CorpusPosition.criminal_inserted_article_and_paragraph

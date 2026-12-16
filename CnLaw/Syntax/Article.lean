@@ -483,6 +483,18 @@ private partial def bindModelWord (slot : Name) (bound : TSyntax `ident) (tree :
     return (.node info kind children, declarations)
   | other => return (other, [])
 
+/-- AI: Named words can also feed another node in the same sentence without
+becoming inputs to the sentence's root model. Lower them in source order. -/
+private partial def remainingModelWords (tree : Syntax) : List (TSyntax `ident) :=
+  if tree.isOfKind `CnLaw.Syntax.articleModelWord then
+    match (⟨tree⟩ : TSyntax `term) with
+    | `(model_word $name:ident : $_ty:term := $_value:term $[at_slot $_anchor:term]?
+        as_value $_arg:ident => $_render:term) => [name]
+    | _ => []
+  else match tree with
+    | .node _ _ args => args.toList.flatMap remainingModelWords
+    | _ => []
+
 syntax (name := articleModelPhrase) "model_phrase " ident " : " term:max " := " term:max
   " using_name " ident " => " term : term
 
@@ -661,6 +673,14 @@ macro_rules
           | none, _, _, _, _, _, _, none, some chosen => pure chosen
           | _, _, _, _, _, _, _, _, _ =>
             Macro.throwErrorAt item "use exactly one inline or existing clause model"
+        for slot in remainingModelWords authoredTree.raw do
+          let bound := mkIdentFrom slot (mapping.getId ++ slot.getId)
+          let (next, found) ← bindModelWord slot.getId bound authoredTree.raw
+          let [(nodeType, nodeValue)] := found |
+            Macro.throwErrorAt slot "a typed word must have a unique name in this syntax tree"
+          authoredTree := ⟨next⟩
+          clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "AI: typed value of the named syntax node"]
+            def $bound : $nodeType := $nodeValue))
         let (loweredTree, phraseCommands) ← bindModelPhrases mapping.getId authoredTree.raw
         authoredTree := ⟨loweredTree⟩
         clauseCommands := clauseCommands ++ phraseCommands

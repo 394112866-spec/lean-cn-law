@@ -121,6 +121,14 @@ def unionPersonRangesAt (left right : TemporalMemberSet Instant PersonId) :
     TemporalMemberSet Instant PersonId :=
   left.union right
 
+@[legal_auxiliary "AI：两个已知范围的时点并集；不推出任何群体的成员资格"]
+theorem unionPersonRangesAt_of_known
+    (left right : TemporalMemberSet Instant PersonId) (instant : Instant)
+    (leftMembers rightMembers : PersonId → Prop)
+    (hl : left instant = some leftMembers) (hr : right instant = some rightMembers) :
+    unionPersonRangesAt left right instant = some (fun person => leftMembers person ∨ rightMembers person) := by
+  simp [unionPersonRangesAt, TemporalMemberSet.union, TemporalMemberSet.combine, hl, hr]
+
 example (right : Nat → Option (PersonId → Prop)) (instant : Nat) :
     unionPersonRangesAt (fun _ => none) right instant = none := rfl
 
