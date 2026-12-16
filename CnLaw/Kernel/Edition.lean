@@ -145,6 +145,10 @@ def Family.windowFor? [DecidableEq α] (family : Family α) (evidence : List (Wi
       | some w => if w == witness.window then pinned else none
   | _ => none
 
+/-- AI: Infer the edition type of an inline declaration from its registered family.
+Window evidence is validated separately by `Family.retainedWindow`. -/
+def Family.editionList (_family : Family α) (editions : List α) : List α := editions
+
 /-- Derive the window for an explicitly checked list of retaining editions.
 Unknown source windows are not skipped and the given order is not repaired. -/
 def Family.retainedWindow? [DecidableEq α] (family : Family α)

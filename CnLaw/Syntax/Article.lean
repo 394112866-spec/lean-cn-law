@@ -123,12 +123,14 @@ def Layout.bindReview (layout : Layout) (put : ReviewTypeBinding → Component �
 and its human review annotation exactly once. The flat review order is derived. -/
 inductive ClauseTree (Component : Type u) where
   | word (component : SourceComponent Component)
+  | named (anchor : Anchor) (component : SourceComponent Component)
   | projected (projection : Layout) (component : SourceComponent Component)
   | phrase (kind : PhraseKind) (children : List (ClauseTree Component))
 
 mutual
   def ClauseTree.layout : ClauseTree Component → Layout
     | .word _ => .token
+    | .named anchor _ => .anchored anchor
     | .projected projection _ => projection
     | .phrase kind children => .phrase kind (ClauseTree.layouts children)
   def ClauseTree.layouts : List (ClauseTree Component) → List Layout
@@ -138,7 +140,7 @@ end
 
 mutual
   def ClauseTree.components : ClauseTree Component → List (SourceComponent Component)
-    | .word component | .projected _ component => [component]
+    | .word component | .named _ component | .projected _ component => [component]
     | .phrase _ children => ClauseTree.componentsList children
   def ClauseTree.componentsList : List (ClauseTree Component) → List (SourceComponent Component)
     | [] => []
@@ -169,8 +171,16 @@ at the type of its top-level query. -/
 structure ArticleFieldUse where
   Value : Type
   reference : ClauseFieldUse Value
+  slot : Lean.Name
+  readingId : String
+  readingLabel : String
 
-def ArticleFieldUse.of {Value : Type} (reference : ClauseFieldUse Value) : ArticleFieldUse := ⟨Value, reference⟩
+/-- AI: A reference has an explicit anchor and belongs to one reading, not every model
+sharing the same spelling. The identifier is the existing interpretation candidate's ID. -/
+def ArticleFieldUse.of {Value : Type} (slot : Lean.Name)
+    (reading : LegalModel (CnLaw.Interpretation.Candidate Case))
+    (reference : ClauseFieldUse Value) : ArticleFieldUse :=
+  ⟨Value, reference, slot, reading.expected.id, reading.reading.conclusion⟩
 
 /-- AI: This is a single typed model, its edition-specific review components and a checked tree. -/
 structure ArticleSentence where
@@ -191,6 +201,9 @@ structure FieldUseSource where
   target : CnLaw.LawSource.SourceText
   field : Lean.Name
   policy : FieldVersionPolicy
+  citingSpan : Option (Nat × Nat)
+  readingId : String
+  readingLabel : String
 
 structure SentenceProjection where
   key : Lean.Name
@@ -206,7 +219,8 @@ def Article.projectForReview (article : Article Edition) (family : CnLaw.Edition
     ArticleProjection :=
   ⟨family.registered.flatMap fun (edition, _) => (article edition).map fun sentence =>
     ⟨sentence.key, sentence.tree.reading.source, sentence.tree.tree, sentence.fieldUses.map fun use =>
-      ⟨use.reference.citing, use.reference.target, use.reference.field, use.reference.policy⟩⟩⟩
+      ⟨use.reference.citing, use.reference.target, use.reference.field, use.reference.policy,
+       sentence.tree.tree.uniqueSlotSpan? use.slot, use.readingId, use.readingLabel⟩⟩⟩
 
 initialize articleProjectionTag : Lean.TagAttribute ←
   Lean.registerTagAttribute `article_review_projection "Compile a sentence's review syntax and typed references"
@@ -266,27 +280,37 @@ namespace CnLaw.Syntax
 open Lean
 
 declare_syntax_cat articleSentenceSpec
-syntax "syntax_clause " term (" subreadings_by " ident)? (" syntax_bindings " term)? " => " command : articleSentenceSpec
+syntax "syntax_clause " term (" subreadings_by " term)? (" syntax_bindings " term)? " => " command : articleSentenceSpec
 syntax "syntax_tree " ident " : " term
   (" deriving_model " ident " (" ident " : " term ")" " returns " term
     " source_reading " term " assembled_value " term " review_at " term:max
     " compatibility " "{" command* "}")?
   (" defining_model " ident " returns " term " source_reading " term " assembled_value " term)?
-  (" of " term:max)? " at " "." &"retained "
-  term " in " ident &" as " ident " aliases_by_edition " term
+  (" of " term:max)? (" at " "." &"retained " term " in " ident)?
+  " history_as " ident " aliases_by_edition " term
   (" review_context " "{" command* "}")?
-  (" with_review_adapter " ident)? (" subreadings_by " ident)? (" syntax_bindings " term)?
+  (" with_review_adapter " ident)? (" subreadings_by " term)? (" syntax_bindings " term)?
   (" field_references " term)? (" review_norm_structure " ident " for " ident)?
   " := " term : articleSentenceSpec
 syntax "syntax_setup " command : articleSentenceSpec
 syntax "syntax_context " "{" command* "}" : articleSentenceSpec
-syntax "reviewed_article " ident " where " articleSentenceSpec+ : command
+syntax "reviewed_article " ident
+  (" retained_editions " term " in " ident " with_windows " term)?
+  " where " articleSentenceSpec+ : command
 
 /-- AI: Keep published clause names while assembling one authored article. Generated ordered
 mappings and the grouped query share the same history, components, and version adapter. -/
 macro_rules
-  | `(reviewed_article $name:ident where $items:articleSentenceSpec*) => do
+  | `(reviewed_article $name:ident
+      $[retained_editions $retained:term in $retainedFamily:ident with_windows $windows:term]?
+      where $items:articleSentenceSpec*) => do
     let mut commands : Array (TSyntax `command) := #[]
+    let declared := mkIdentFrom name (name.getId.str "retainedEditions")
+    if let (some editions, some family, some evidence) := (retained, retainedFamily, windows) then
+      let window := mkIdentFrom name (name.getId.str "retainedWindow")
+      commands := commands.push (← `(def $declared := CnLaw.Edition.Family.editionList $family $editions))
+      commands := commands.push (← `(def $window :=
+        CnLaw.Edition.Family.retainedWindow $family $evidence $declared))
     let mut clauseCommands : Array (TSyntax `command) := #[]
     let mut reviewFamily : Option (TSyntax `ident) := none
     let mut views : Array (TSyntax `term) := #[]
@@ -302,11 +326,16 @@ macro_rules
             compatibility { $viewsBefore:command* }]?
           $[defining_model $staticModel:ident returns $staticType:term
             source_reading $staticReading:term assembled_value $staticValue:term]?
-          $[of $existingBase:term]? at .retained $editions:term in $family:ident as $history:ident aliases_by_edition $names:term
+          $[of $existingBase:term]? $[at .retained $explicitEditions:term in $explicitFamily:ident]?
+          history_as $history:ident aliases_by_edition $names:term
           $[review_context { $reviewContext:command* }]?
-          $[with_review_adapter $adapter:ident]? $[subreadings_by $extract:ident]?
+          $[with_review_adapter $adapter:ident]? $[subreadings_by $extract:term]?
           $[syntax_bindings $put:term]? $[field_references $refs:term]?
           $[review_norm_structure $comparison:ident for $normModel:ident]? := $tree:term) =>
+        let (editions, family) ← match explicitEditions, explicitFamily, retainedFamily with
+          | some editions, some family, _ => pure (editions, family)
+          | none, none, some family => pure ((⟨declared.raw⟩ : TSyntax `term), family)
+          | _, _, _ => Macro.throwErrorAt item "specify the retained editions on the article or this sentence"
         if reviewFamily.isNone then reviewFamily := some family
         let base ← match model, instant, index, valueType, reading, value, reviewIndex, viewsBefore,
             staticModel, staticType, staticReading, staticValue, existingBase with
@@ -349,7 +378,7 @@ macro_rules
         let key := quote mapping.getId
         views := views.push (← `(fun edition =>
           ArticleSentence.atEdition? $key $history $mapping (ClauseTree.layout $authored) $adapt edition $extract $refs))
-      | `(articleSentenceSpec| syntax_clause $layout:term $[subreadings_by $extract:ident]? $[syntax_bindings $put:term]? => $cmd:command) =>
+      | `(articleSentenceSpec| syntax_clause $layout:term $[subreadings_by $extract:term]? $[syntax_bindings $put:term]? => $cmd:command) =>
         let extract ← match extract with
           | some fn => `($fn)
           | none => `(fun _ => [])

@@ -26,6 +26,33 @@ mutual
     | first :: rest => first.tokens ++ Tree.tokensList rest
 end
 
+mutual
+  private def Tree.slotSpans (tree : Tree) (slot : Lean.Name) (offset : Nat) :
+      Nat × List (Nat × Nat) :=
+    match tree with
+    | .word text key =>
+      let next := offset + text.length
+      (next, if key == some slot then [(offset, next)] else [])
+    | .phrase _ first rest =>
+      let (next, a) := first.slotSpans slot offset
+      let (last, b) := Tree.slotSpansList rest slot next
+      (last, a ++ b)
+  private def Tree.slotSpansList (trees : List Tree) (slot : Lean.Name) (offset : Nat) :
+      Nat × List (Nat × Nat) :=
+    match trees with
+    | [] => (offset, [])
+    | first :: rest =>
+      let (next, a) := first.slotSpans slot offset
+      let (last, b) := Tree.slotSpansList rest slot next
+      (last, a ++ b)
+end
+
+/-- AI: Exact Unicode-scalar span; absent or ambiguous slots do not become UI marks. -/
+def Tree.uniqueSlotSpan? (tree : Tree) (slot : Lean.Name) : Option (Nat × Nat) :=
+  match (tree.slotSpans slot 0).2 with
+  | [(a,b)] => if a < b then some (a,b) else none
+  | _ => none
+
 /-- AI: A named semantic slot and its immediate grammatical role, not inferred from the surface word. -/
 structure Anchor where
   slot : Lean.Name

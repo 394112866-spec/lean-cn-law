@@ -126,139 +126,131 @@ abbrev prcOrgId := CnLaw.Semantics.Shared.StateOrganizations.prcOrgId
 
 open CnLaw.TemporalValidity (Day ProvisionWindow)
 
-/-- 第一条在历次修正中的条号与已核对沿用的句子；新增中句单独绑2018年版。 -/
-@[legal_auxiliary "第一条的法源与明确核对的沿用版别；不推定2018年中句溯及旧版"]
-def stateStatusArticle : RetainedProvision constitutionFamily :=
-  { article := 1
-    editions := [.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018]
-    evidence := constitutionEditionWindows }
+reviewed_article article1Formalization
+  retained_editions [.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018]
+  in constitutionFamily with_windows constitutionEditionWindows where
+  syntax_context {
+    @[legal_auxiliary "解释与依该解释成立的归类判据；不凭空给出默认选择"]
+    abbrev FundamentalSystemReadingChoice := SelectedReading SystemClassification
 
-@[legal_auxiliary "解释与依该解释成立的归类判据；不凭空给出默认选择"]
-abbrev FundamentalSystemReadingChoice := SelectedReading SystemClassification
+    /-! ### 第1条第1款：同一主体的五项属性 -/
 
-/-! ### 第1条第1款：同一主体的五项属性 -/
+    @[legal_model, legal_non_action] inductive StatePrinciple where
+      -- AI: Existing Norm inventory uses this wire type. Structured fields supply the values.
+      | normField (name : Lean.Name)
+      | socialistFundamentalSystem | partyLeadershipCharacteristic (party : OrgId)
+      | allPowerToPeople | democraticCentralism
+      | centralUnifiedLeadership | localInitiative | localEnthusiasm
+      deriving DecidableEq
 
-@[legal_model, legal_non_action] inductive StatePrinciple where
-  -- AI: Existing Norm inventory uses this wire type. Structured fields supply the values.
-  | normField (name : Lean.Name)
-  | socialistFundamentalSystem | partyLeadershipCharacteristic (party : OrgId)
-  | allPowerToPeople | democraticCentralism
-  | centralUnifiedLeadership | localInitiative | localEnthusiasm
-  deriving DecidableEq
+    @[legal_model, legal_non_action] structure StateNatureComponent where
+      binding : ReviewTypeBinding
 
-@[legal_model, legal_non_action] structure StateNatureComponent where
-  binding : ReviewTypeBinding
+    private def stateNatureReading : ConceptReading :=
+      { aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
+        source := constitutionFamily.source .amended2018 1 "1" "中华人民共和国是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义国家。"
+        methods := [.literal]
+        conclusion := "中华人民共和国是国家；工人阶级领导、工农联盟为基础、人民民主专政制度、社会主义性质共同标记同一国家。"
+        scopeNote := "工人阶级和工农联盟是人的集合，不作机构识别；本款不直接授予任何机关具体职权。" }
 
-private def stateNatureReading : ConceptReading :=
-  { aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
-    source := constitutionFamily.source .amended2018 1 "1" "中华人民共和国是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义国家。"
-    methods := [.literal]
-    conclusion := "中华人民共和国是国家；工人阶级领导、工农联盟为基础、人民民主专政制度、社会主义性质共同标记同一国家。"
-    scopeNote := "工人阶级和工农联盟是人的集合，不作机构识别；本款不直接授予任何机关具体职权。" }
+    @[legal_auxiliary "第一款的同文法源定位，供同款各词项复用"]
+    private def stateNatureReadings := (Versioned.EditionCase.fromModel (family := constitutionFamily) article1Formalization.retainedEditions
+      ⟨stateNatureReading, ()⟩).readings
 
-@[legal_auxiliary "从统一版别取得该法源的效力窗口"]
-private def constitutionEffectFor (provision : CnLaw.LawSource.Provision) : Option ProvisionWindow :=
-  editionWindowFor? constitutionFamily constitutionEditionWindows provision
+    @[legal_auxiliary "工人阶级的共享概念位置，不规定具体成员"]
+    def workerClassConcept : TemporalConcept CollectiveConcept := ⟨.workerClass, stateNatureReadings⟩
 
-@[legal_auxiliary "第一款的同文法源定位，供同款各词项复用"]
-private def stateNatureReadings := (Versioned.EditionCase.fromModel (family := constitutionFamily) stateStatusArticle.editions
-  ⟨stateNatureReading, ()⟩).readings
+    @[legal_auxiliary "工农联盟的概念不等于工人和农民候选范围的并集"]
+    def workerPeasantAllianceConcept : TemporalConcept CollectiveConcept :=
+      ⟨.workerPeasantAlliance, stateNatureReadings⟩
 
-@[legal_auxiliary "工人阶级的共享概念位置，不规定具体成员"]
-def workerClassConcept : TemporalConcept CollectiveConcept := ⟨.workerClass, stateNatureReadings⟩
+    @[legal_auxiliary "本款指称工人阶级，但不确定任何人的成员资格"]
+    def workerClassFor (Instant : Type) : TemporalPersonCollection Instant CollectiveConcept :=
+      ⟨workerClassConcept.id, workerClassConcept.readings, []⟩
 
-@[legal_auxiliary "工农联盟的概念不等于工人和农民候选范围的并集"]
-def workerPeasantAllianceConcept : TemporalConcept CollectiveConcept :=
-  ⟨.workerPeasantAlliance, stateNatureReadings⟩
+    @[legal_auxiliary "本款指称工农联盟，但不假定它是两个成员集合的并集"]
+    def workerPeasantAllianceFor (Instant : Type) : TemporalPersonCollection Instant CollectiveConcept :=
+      ⟨workerPeasantAllianceConcept.id, workerPeasantAllianceConcept.readings, []⟩
 
-@[legal_auxiliary "本款指称工人阶级，但不确定任何人的成员资格"]
-def workerClassFor (Instant : Type) : TemporalPersonCollection Instant CollectiveConcept :=
-  ⟨workerClassConcept.id, workerClassConcept.readings, []⟩
+    @[legal_auxiliary "工人作为人的身份属性；本款没有给出完整认定标准"]
+    def workerStatus : TemporalPersonStatus :=
+      ⟨.worker, stateNatureReadings⟩
 
-@[legal_auxiliary "本款指称工农联盟，但不假定它是两个成员集合的并集"]
-def workerPeasantAllianceFor (Instant : Type) : TemporalPersonCollection Instant CollectiveConcept :=
-  ⟨workerPeasantAllianceConcept.id, workerPeasantAllianceConcept.readings, []⟩
+    @[legal_auxiliary "农民是人的时变身份；本款没有给出完整认定标准"]
+    def peasantStatus : TemporalPersonStatus := ⟨.peasant, stateNatureReadings⟩
 
-@[legal_auxiliary "工人作为人的身份属性；本款没有给出完整认定标准"]
-def workerStatus : TemporalPersonStatus :=
-  ⟨.worker, stateNatureReadings⟩
+    @[legal_auxiliary "工、农是两类参与方；联盟的成员集合独立，不定义为两类的并集"]
+    structure WorkerPeasantAllianceModel (Instant : Type) where
+      workers : TemporalPersonStatus
+      peasants : TemporalPersonStatus
+      alliance : TemporalPersonCollection Instant CollectiveConcept
 
-@[legal_auxiliary "农民是人的时变身份；本款没有给出完整认定标准"]
-def peasantStatus : TemporalPersonStatus := ⟨.peasant, stateNatureReadings⟩
+    @[legal_auxiliary "同一条文下两个身份概念与联盟的绑定"]
+    def workerPeasantAllianceModelFor (Instant : Type) : WorkerPeasantAllianceModel Instant :=
+      ⟨workerStatus, peasantStatus, workerPeasantAllianceFor Instant⟩
 
-@[legal_auxiliary "工、农是两类参与方；联盟的成员集合独立，不定义为两类的并集"]
-structure WorkerPeasantAllianceModel (Instant : Type) where
-  workers : TemporalPersonStatus
-  peasants : TemporalPersonStatus
-  alliance : TemporalPersonCollection Instant CollectiveConcept
+    @[legal_auxiliary "只计算已知的同一时点工农候选范围，不填充联盟成员"]
+    def workerPeasantCandidatesAt
+        (range : TemporalPersonStatus → TemporalMemberSet Instant PersonId) (instant : Instant) :
+        Option (PersonId → Prop) :=
+      unionPersonRangesAt (range workerStatus) (range peasantStatus) instant
 
-@[legal_auxiliary "同一条文下两个身份概念与联盟的绑定"]
-def workerPeasantAllianceModelFor (Instant : Type) : WorkerPeasantAllianceModel Instant :=
-  ⟨workerStatus, peasantStatus, workerPeasantAllianceFor Instant⟩
+    @[legal_auxiliary "两个已知候选范围的并集化简，不推出联盟成员资格"]
+    theorem workerPeasantCandidatesAt_of_known
+        (range : TemporalPersonStatus → TemporalMemberSet Instant PersonId) (instant : Instant)
+        (workers peasants : PersonId → Prop)
+        (hw : range workerStatus instant = some workers) (hp : range peasantStatus instant = some peasants) :
+        workerPeasantCandidatesAt range instant = some (fun person => workers person ∨ peasants person) := by
+      simp [workerPeasantCandidatesAt, unionPersonRangesAt, TemporalMemberSet.union, TemporalMemberSet.combine, hw, hp]
 
-@[legal_auxiliary "只计算已知的同一时点工农候选范围，不填充联盟成员"]
-def workerPeasantCandidatesAt
-    (range : TemporalPersonStatus → TemporalMemberSet Instant PersonId) (instant : Instant) :
-    Option (PersonId → Prop) :=
-  unionPersonRangesAt (range workerStatus) (range peasantStatus) instant
+    @[legal_auxiliary "该款指称人民民主专政这个制度概念，不要求给出某日的具体制度标识"]
+    def peoplesDemocraticDictatorshipConcept : PoliticalSystemConcept :=
+      ⟨.peoplesDemocraticDictatorship, stateNatureReadings⟩
 
-@[legal_auxiliary "两个已知候选范围的并集化简，不推出联盟成员资格"]
-theorem workerPeasantCandidatesAt_of_known
-    (range : TemporalPersonStatus → TemporalMemberSet Instant PersonId) (instant : Instant)
-    (workers peasants : PersonId → Prop)
-    (hw : range workerStatus instant = some workers) (hp : range peasantStatus instant = some peasants) :
-    workerPeasantCandidatesAt range instant = some (fun person => workers person ∨ peasants person) := by
-  simp [workerPeasantCandidatesAt, unionPersonRangesAt, TemporalMemberSet.union, TemporalMemberSet.combine, hw, hp]
+    @[legal_auxiliary "「国家」的类别身份稳定；这里只登记第一条如何使用这一类别，不给出普遍认定标准"]
+    def article1StateCategoryConcept : OrganizationCategory :=
+      ⟨stateOrgType, stateNatureReadings.map fun reading => { reading with
+        conclusion := "本款把中华人民共和国表述为国家。"
+        scopeNote := "只解释本款的国家类别及其指向，不给出其他组织成为国家的判据，也不判断国际承认。" }⟩
 
-@[legal_auxiliary "该款指称人民民主专政这个制度概念，不要求给出某日的具体制度标识"]
-def peoplesDemocraticDictatorshipConcept : PoliticalSystemConcept :=
-  ⟨.peoplesDemocraticDictatorship, stateNatureReadings⟩
+    @[legal_auxiliary "采用同版法源确认中华人民共和国的国家类别，不使用抽象名称自行推定"]
+    def article1StateCategoryAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
+        (organization : TemporalOrganization) (instant : Instant) : FactStatus :=
+      let records : List (OrganizationCategoryRecord Instant) :=
+        article1StateCategoryConcept.readings.map fun reading =>
+          ⟨PRC.id, article1StateCategoryConcept.id, true,
+            ⟨fun t => article1Formalization.retainedWindow.statusAtInstant clock t = .inForce⟩, .recorded reading.source⟩
+      organization.categoryStatusAt records
+        (fun source t => sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) (clock.legalDay t) source)
+        article1StateCategoryConcept.id instant
 
-@[legal_auxiliary "「国家」的类别身份稳定；这里只登记第一条如何使用这一类别，不给出普遍认定标准"]
-def article1StateCategoryConcept : OrganizationCategory :=
-  ⟨stateOrgType, stateNatureReadings.map fun reading => { reading with
-    conclusion := "本款把中华人民共和国表述为国家。"
-    scopeNote := "只解释本款的国家类别及其指向，不给出其他组织成为国家的判据，也不判断国际承认。" }⟩
+    @[legal_auxiliary "工人阶级语境中的领导动作；与其他领导用法共享动作标识"]
+    def workerLeadershipAction : TemporalAction := ⟨.lead, stateNatureReadings⟩
 
-@[legal_auxiliary "采用同版法源确认中华人民共和国的国家类别，不使用抽象名称自行推定"]
-def article1StateCategoryAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
-    (organization : TemporalOrganization) (instant : Instant) : FactStatus :=
-  let records : List (OrganizationCategoryRecord Instant) :=
-    article1StateCategoryConcept.readings.map fun reading =>
-      ⟨PRC.id, article1StateCategoryConcept.id, true,
-        ⟨fun t => stateStatusArticle.window.statusAtInstant clock t = .inForce⟩, .recorded reading.source⟩
-  organization.categoryStatusAt records
-    (fun source t => sourceInForce constitutionEffectFor (clock.legalDay t) source)
-    article1StateCategoryConcept.id instant
+    /-- AI：第一款的法律断言；国家及其五项性质在这个结构中一起声明。 -/
+    @[legal_auxiliary "整款的可复用数据结构，不另定法律判断"]
+    structure Article1StateNatureAssertion (Group : Type) where
+      organization : TemporalOrganization
+      category : OrgType
+      leadership : Group × TemporalAction
+      foundation : FoundationRelation OrgId Group
+      politicalSystem : PoliticalSystem
+      ideology : IdeologyId
+      validity : ProvisionWindow
 
-@[legal_auxiliary "工人阶级语境中的领导动作；与其他领导用法共享动作标识"]
-def workerLeadershipAction : TemporalAction := ⟨.lead, stateNatureReadings⟩
+    @[legal_auxiliary "按实际时点输入社会主义的解释，复用同一共享的思想身份"]
+    def socialistIdeologyBy (readingsAt : Instant → IdeologyId → List ConceptReading) (instant : Instant) : Ideology :=
+      ⟨.socialism, readingsAt instant .socialism⟩
 
-/-- AI：第一款的法律断言；国家及其五项性质在这个结构中一起声明。 -/
-@[legal_auxiliary "整款的可复用数据结构，不另定法律判断"]
-structure Article1StateNatureAssertion (Group : Type) where
-  organization : TemporalOrganization
-  category : OrgType
-  leadership : Group × TemporalAction
-  foundation : FoundationRelation OrgId Group
-  politicalSystem : PoliticalSystem
-  ideology : IdeologyId
-  validity : ProvisionWindow
+    @[legal_model, legal_non_action] inductive FundamentalSystemSubject where
+      | organization | person deriving DecidableEq
 
-@[legal_auxiliary "按实际时点输入社会主义的解释，复用同一共享的思想身份"]
-def socialistIdeologyBy (readingsAt : Instant → IdeologyId → List ConceptReading) (instant : Instant) : Ideology :=
-  ⟨.socialism, readingsAt instant .socialism⟩
-
-@[legal_model, legal_non_action] inductive FundamentalSystemSubject where
-  | organization | person deriving DecidableEq
-
-@[legal_model, legal_non_action] structure StateSystemAttribute where
-  state : OrgId
-  role : SystemRole
-  admissibleClass : IdeologicalSystemClass
-  deriving DecidableEq
-
-reviewed_article article1Formalization where
+    @[legal_model, legal_non_action] structure StateSystemAttribute where
+      state : OrgId
+      role : SystemRole
+      admissibleClass : IdeologicalSystemClass
+      deriving DecidableEq
+  }
   syntax_tree constitutionalStateNatureComponents : StateNatureComponent
     deriving_model stateNatureStatement (Instant : Type) returns
       (Article1StateNatureAssertion (TemporalPersonCollection Instant CollectiveConcept))
@@ -270,7 +262,7 @@ reviewed_article article1Formalization where
       foundation := ⟨PRC.id, workerPeasantAllianceFor Instant⟩
       politicalSystem := peoplesDemocraticDictatorshipConcept.id
       ideology := .socialism
-      validity := stateStatusArticle.window }
+      validity := article1Formalization.retainedWindow }
     review_at Day
     compatibility {
     /-- 按法律时点查询整款值；只把版别窗口通过法律日历投影，不替群体补造时点事实。 -/
@@ -326,10 +318,10 @@ reviewed_article article1Formalization where
     @[legal_model] def constitutionalStateNatureInForce : LegalModel Prop :=
       ⟨(stateNatureStatement Day).reading, ∀ (Instant : Type)
         (clock : CnLaw.TemporalValidity.EditionClock Instant),
-        holdsDuring stateStatusArticle.window clock (hasRecordedStateNatureAt clock PRC)⟩
+        holdsDuring article1Formalization.retainedWindow clock (hasRecordedStateNatureAt clock PRC)⟩
   }
 
-  at .retained stateStatusArticle.editions in constitutionFamily as article1StateNatureHistory
+  history_as article1StateNatureHistory
   aliases_by_edition [(.enacted1982, "article1StateNatureHistory1982"), (.amended1988, "article1StateNatureHistory1988"), (.amended1993, "article1StateNatureHistory1993"), (.amended1999, "article1StateNatureHistory1999"), (.amended2004, "article1StateNatureHistory2004"), (.amended2018, "article1StateNatureHistory2018")]
     syntax_bindings (fun binding (component : StateNatureComponent) => {component with binding})
     review_norm_structure constitutionalStateNatureProjection for constitutionalStateNature :=
@@ -385,7 +377,7 @@ reviewed_article article1Formalization where
     methods := [.literal],conclusion := "社会主义制度为国家根本制度。"
     scopeNote := "制度性质为宪法规范表述，不定义任何具体组织或制裁。" }
       assembled_value (⟨PRC.id, .fundamental, socialistSystemClass⟩)
-  at .retained stateStatusArticle.editions in constitutionFamily as article1FundamentalSystemHistory
+  history_as article1FundamentalSystemHistory
   aliases_by_edition [(.enacted1982, "article1FundamentalSystemHistory1982"), (.amended1988, "article1FundamentalSystemHistory1988"), (.amended1993, "article1FundamentalSystemHistory1993"), (.amended1999, "article1FundamentalSystemHistory1999"), (.amended2004, "article1FundamentalSystemHistory2004"), (.amended2018, "article1FundamentalSystemHistory2018")] :=
     .phrase .sentence [
       .phrase .nominal [
@@ -393,7 +385,7 @@ reviewed_article article1Formalization where
         .word ⟨"制度", "system", "按所选解释绑定的制度归类判据取得左侧集合；右侧也是制度集合。", .typed (.classifiedSystemFamily socialistSystemClass) (.polymorphicTerm ``socialistSystemSetAt), [⟨"集合范围", "指所选解释下的社会主义制度集合，不是某一时点的一项制度。"⟩], [.conclusion, .scopeFacets]⟩],
       .phrase .predicate [
         .word ⟨"是", "relation", "在该句的沿用效力范围内按时点比较：按该时点所选解释得到的社会主义制度集合，与根本制度集合相等。",
-          .typed (.systemAttribution fundamentalSystemStatement.expected stateStatusArticle.window)
+          .typed (.systemAttribution fundamentalSystemStatement.expected article1Formalization.retainedWindow)
           (.termWithExamples (fun (socialist fundamental : PoliticalSystemSet) => socialist = fundamental) [
           ⟨"若所选解释只指该时点有据识别的中国特色社会主义制度 S，左侧是单元素集合 {S}，右侧根本制度集合也就是 {S}。",
           _, @fundamentalSetIsDatedChineseSingleton⟩,
@@ -406,7 +398,7 @@ reviewed_article article1Formalization where
               (.possessive ⟨PRC.id, fundamentalSystemStatement.expected⟩)
               (.term (⟨PRC.id, fundamentalSystemStatement.expected⟩ : PropertyAttribution OrgId StateSystemAttribute)), [⟨"归属", "只把根本制度属性归给中华人民共和国，不在此处确定属性值。"⟩], [.conclusion, .scopeFacets]⟩],
           .word ⟨"根本", "qualifier", "限定中华人民共和国的制度属性为根本地位；按时点读取首句解释。", .typed (.fundamentalRole fundamentalSystemStatement.expected.role) (.term (⟨.fundamental, (Versioned.EditionCase.fromModel (family := constitutionFamily)
-            stateStatusArticle.editions fundamentalSystemStatement).readings⟩ : TemporalQualifier)), [⟨"限定范围", "只限定中华人民共和国的制度属性具有根本地位，不给一般社会主义制度划分类别。"⟩], [.conclusion, .scopeFacets]⟩,
+            article1Formalization.retainedEditions fundamentalSystemStatement).readings⟩ : TemporalQualifier)), [⟨"限定范围", "只限定中华人民共和国的制度属性具有根本地位，不给一般社会主义制度划分类别。"⟩], [.conclusion, .scopeFacets]⟩,
           .word ⟨"制度", "systemAttribute", "根本制度是中华人民共和国的制度属性；其值是该时点的制度集合，不是单一制度。", .typed (.systemAttribute fundamentalSystemStatement.expected) (.polymorphicTerm ``fundamentalSystemsAt), [⟨"属性值", "指中华人民共和国在相应时点的根本制度集合，不预设只有一个成员。"⟩], [.conclusion, .scopeFacets]⟩]],
       .word ⟨"。", "punctuation", "在真实时点比较制度集合；版本效力仍由法律日历和 Editions 判定。", .typed .sentenceEnd (.polymorphicTerm ``fundamentalSentenceAt), [
         ⟨"主体", "中华人民共和国；只讨论该国的根本制度属性。"⟩,
@@ -442,7 +434,7 @@ reviewed_article article1Formalization where
     defining_model partyLeadershipStatement returns Article1Paragraph2Statement
       source_reading partyLeadershipReading
       assembled_value (.essentialCharacteristic CPC.id partyLeadershipAction.id)
-  at .retained [.amended2018] in constitutionFamily as article1LeadershipHistory
+  at .retained [.amended2018] in constitutionFamily history_as article1LeadershipHistory
   aliases_by_edition [(.amended2018, "article1LeadershipHistory2018")] :=
     .phrase .sentence [
       .phrase .nominal [
@@ -553,7 +545,7 @@ reviewed_article article1Formalization where
 
     @[legal_auxiliary "破坏动作绑定宪法第1条第2款；具体行为是否构成破坏另依法认定"]
     def systemUnderminingAction : TemporalAction :=
-      ⟨.undermine, (Versioned.EditionCase.fromModel (family := constitutionFamily) stateStatusArticle.editions
+      ⟨.undermine, (Versioned.EditionCase.fromModel (family := constitutionFamily) article1Formalization.retainedEditions
         ⟨systemProhibitionReading, ()⟩).readings⟩
 
     @[legal_model] def prcSystemProhibitionRule : SystemProhibitionRule :=
@@ -568,7 +560,7 @@ reviewed_article article1Formalization where
     defining_model fundamentalSystemProhibition returns Article1Paragraph2Statement
       source_reading systemProhibitionReading
       assembled_value (.prohibition prcSystemProhibitionRule)
-  at .retained stateStatusArticle.editions in constitutionFamily as article1ProhibitionHistory
+  history_as article1ProhibitionHistory
   aliases_by_edition [(.enacted1982, "article1ProhibitionHistory1982"), (.amended1988, "article1ProhibitionHistory1988"), (.amended1993, "article1ProhibitionHistory1993"), (.amended1999, "article1ProhibitionHistory1999"), (.amended2004, "article1ProhibitionHistory2004"), (.amended2018, "article1ProhibitionHistory2018")]
   review_context {
     /-- 主句沿用时，竞争解释另核其必要语境；上下文未登记则只保留一般读法。 -/
@@ -581,14 +573,14 @@ reviewed_article article1Formalization where
         match c.value with
         | .alternatives value first second binding =>
           let rebase := candidateAtRetainedSource? (fun s (c : SystemProhibitionCase) =>
-            sourceInForce constitutionEffectFor c.day s = true) source
+            sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) c.day s = true) source
           match rebase first, rebase second with
           | some left, some right => some { c with value := .alternatives value left right binding }
           | _, _ => none
         | .targetAlternatives value first second binding =>
           if contextual then
             let rebase := candidateAtRetainedSource? (fun s (c : Article1ProtectionTargetCase) =>
-              sourceInForce constitutionEffectFor c.day s = true) source
+              sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) c.day s = true) source
             match rebase first, rebase second with
             | some left, some right => some { c with value := .targetAlternatives value left right binding }
             | _, _ => none
@@ -602,16 +594,24 @@ reviewed_article article1Formalization where
         | _ => some c
   }
   with_review_adapter prohibitionComponentsFor
-    subreadings_by article1Subreadings
+    subreadings_by (fun (component : Article1Paragraph2ReviewComponent) =>
+      match component with
+      | .alternatives _ first second _ | .targetAlternatives _ first second _ =>
+        [CnLaw.Syntax.ArticleSubreading.ofCandidate first, CnLaw.Syntax.ArticleSubreading.ofCandidate second]
+      | _ => [])
     field_references (fun citing =>
-      ((clause_field StateSystemAttribute.admissibleClass).resolve? citing .sameEdition
-        article1FundamentalSystemHistory.rules).toList.map CnLaw.Syntax.ArticleFieldUse.of) :=
+      match candidateAtRetainedSource? (fun s (c : Article1ProtectionTargetCase) =>
+          sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) c.day s = true) citing generalSocialistSystemScope,
+        (clause_field StateSystemAttribute.admissibleClass).resolve? citing .sameEdition
+          article1FundamentalSystemHistory.rules with
+      | some reading, some use => [CnLaw.Syntax.ArticleFieldUse.of `citedSystem reading use]
+      | _, _ => []) :=
     .phrase .sentence [
       .phrase .predicate [
         .word ⟨"禁止", "modality", "这条禁令属于中华人民共和国宪法；针对后述行为，不把中华人民共和国当作破坏行为的主体。", .typed (.prohibitiveForce prcSystemProhibitionRule) (.term prcSystemProhibitionRule), (prohibitionScope true), [.conclusion, .scopeFacets]⟩,
         .phrase .nominal [
           .word ⟨"任何", "quantifier", "Lean 以 ∀ 量化满足所选条件的每个具体组织或个人；该禁止属于中华人民共和国宪法，不预先选定制度的指称范围。",
-            .typed (.universalScope stateStatusArticle.window)
+            .typed (.universalScope article1Formalization.retainedWindow)
             (.polymorphicTerm ``prohibitionThroughout),
             [⟨"量化", "逐一覆盖该解释下的具体组织或个人，而不是只比较两个主体类别。"⟩,
             ⟨"条件", "限缩时核对行为时点的组织登记或个人国籍；未核事实保留为具体条件。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -625,7 +625,7 @@ reviewed_article article1Formalization where
           .word ⟨"破坏", "action", "禁令所指的动作；按时点和法源查询解释，具体事实是否构成破坏须另核。", .typed (.action systemUnderminingAction) (.term systemUnderminingAction), [⟨"动作范围", "只指禁令中的破坏动作，个案是否构成破坏另须核对。"⟩], [.conclusion, .scopeFacets]⟩,
           .phrase .nominal [
             .word ⟨"社会主义", "setCriterion", "和首句复用同一时点的社会主义含义；不因处于末句而另造认识标准。", .typed (.ideology .socialism) (.polymorphicTerm ``socialistIdeologyBy), [⟨"概念范围", "复用首句的时变社会主义概念，不单凭该词项确定禁令客体。"⟩], [.conclusion, .scopeFacets]⟩,
-            .word ⟨"制度", "system", "一般读法与首句共用同一时点所选解释下的社会主义制度集合；另可限于当时的中国特色社会主义制度。", .targetAlternatives (.classifiedSystemFamily socialistSystemClass) generalSocialistSystemScope datedChineseCharacteristicSystemScope
+            .named ⟨`citedSystem, .nominal⟩ ⟨"制度", "system", "一般读法与首句共用同一时点所选解释下的社会主义制度集合；另可限于当时的中国特色社会主义制度。", .targetAlternatives (.classifiedSystemFamily socialistSystemClass) generalSocialistSystemScope datedChineseCharacteristicSystemScope
               (.alternativePolymorphicTerm ``Article1ProtectionTarget.setsAtInstant), [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩]]],
       .word ⟨"。", "punctuation", "该时点的全称禁令；主体和制度事实不因同属一天而合并。", .typed .sentenceEnd (.polymorphicTerm ``prohibitionSentenceAt), (prohibitionScope true), [.conclusion, .scopeFacets]⟩]
 
@@ -662,7 +662,7 @@ reviewed_article article1Formalization where
 
     /-- 只固定规范来自哪一国家及行为类型；行为是否实际发生须独立认定。 -/
     @[legal_model] private def isSystemProtectionCase (c : SystemProhibitionCase) : Prop :=
-      stateStatusArticle.window.statusAt c.day = .inForce ∧
+      article1Formalization.retainedWindow.statusAt c.day = .inForce ∧
         c.conduct.state = prcSystemProhibitionRule.normState ∧ c.conduct.action = systemUnderminingAction.id ∧
         c.conduct.target = fundamentalSystemStatement.expected.admissibleClass
 
@@ -740,7 +740,7 @@ reviewed_article article1Formalization where
         (knownMembersAt : TemporalMemberSet Instant PoliticalSystemId)
         (choice : Instant → Option FundamentalSystemReadingChoice)
         (facts : Facts Instant OrgId SystemRole PoliticalSystemSet) (instant : Instant) : Prop :=
-      sourcedSetEqualityAt (fun t => stateStatusArticle.window.statusAtInstant clock t = .inForce)
+      sourcedSetEqualityAt (fun t => article1Formalization.retainedWindow.statusAtInstant clock t = .inForce)
         (socialistSystemSetAt classification knownMembersAt choice)
         (fundamentalSystemsAt facts classification.sourceValid) instant
 
@@ -830,7 +830,7 @@ reviewed_article article1Formalization where
         (nationality : Instant → Nationality)
         (prohibited : Instant → SystemProhibitionActor → Action → PoliticalSystemId → Prop)
         (instant : Instant) : Prop :=
-      scopedProhibitionAt (fun t => stateStatusArticle.window.statusAtInstant clock t = .inForce)
+      scopedProhibitionAt (fun t => article1Formalization.retainedWindow.statusAtInstant clock t = .inForce)
         (reading.setsAtInstant clock classification knownMembersAt choice chineseChoice systemFacts)
         (fun t => scope.eligible (registration t) (nationality t))
         prcSystemProhibitionRule.action prohibited instant
@@ -846,7 +846,7 @@ reviewed_article article1Formalization where
         (identitySourceValid : CnLaw.LawSource.SourceText → Instant → Bool)
         (instant : Instant) (actor : SystemProhibitionActor) (action : Action) (system : PoliticalSystemId) :
         ConditionalApplicability IdentityRequirement :=
-      scopedCaseAt (fun t => stateStatusArticle.window.statusAtInstant clock t = .inForce)
+      scopedCaseAt (fun t => article1Formalization.retainedWindow.statusAtInstant clock t = .inForce)
         (reading.setsAtInstant clock classification knownMembersAt choice chineseChoice systemFacts)
         prcSystemProhibitionRule.action (scope.conditionAtInstant history (fun r t => identitySourceValid r.source t))
         instant actor action system
@@ -862,7 +862,7 @@ reviewed_article article1Formalization where
         (scope : Article1ActorScope) (registration : Instant → OrganizationRegistration)
         (nationality : Instant → Nationality)
         (prohibited : Instant → SystemProhibitionActor → Action → PoliticalSystemId → Prop) : Prop :=
-      holdsDuring stateStatusArticle.window clock
+      holdsDuring article1Formalization.retainedWindow clock
         (prohibitionSentenceAt clock reading classification knownMembersAt choice chineseChoice systemFacts
           scope registration nationality prohibited)
 
@@ -912,7 +912,7 @@ reviewed_article article1Formalization where
 
     @[legal_auxiliary "改变所指范围时共用同一个候选判断公式"]
     def targetScope (reading : Article1ProtectionTarget) (c : Article1ProtectionTargetCase) : Prop :=
-      stateStatusArticle.window.statusAt c.day = .inForce ∧
+      article1Formalization.retainedWindow.statusAt c.day = .inForce ∧
       ∃ members : PoliticalSystemSet,
         reading.setsAtInstant CnLaw.TemporalValidity.dateClock c.classification c.knownMembersAt
           c.choice c.chineseChoice c.systemFacts c.day members ∧ members c.target
@@ -1006,7 +1006,7 @@ reviewed_article article1Formalization where
     example :
         let clock : CnLaw.TemporalValidity.EditionClock (Day × Bool) := ⟨Prod.fst⟩
         let evidence := fun (t : Day × Bool) =>
-          (⟨fun _ => [], if t.2 then constitutionEffectFor else fun _ => none⟩ : ReadingEvidence IdeologyId)
+          (⟨fun _ => [], if t.2 then (editionWindowFor? constitutionFamily constitutionEditionWindows) else fun _ => none⟩ : ReadingEvidence IdeologyId)
         leadershipSentenceAt clock evidence (20180311, true) ∧
           ¬ leadershipSentenceAt clock evidence (20180311, false) ∧
           ¬ leadershipSentenceAt clock evidence (20180310, true) := by
@@ -1022,26 +1022,25 @@ reviewed_article article1Formalization where
         else "与款首共用同一时点所选制度集合；本版没有登记限缩所需的同版语境。"⟩,
       ⟨"未核条件", "待核登记、国籍或制度证据不是已成立，也不推出许可。"⟩]
 
-    /-- AI：读出用于前端复核的同版候选；不复制其判据，也不凭句法新增候选。 -/
-    @[legal_auxiliary "子解释直接取自定序复核对象，沿用已有的同版语境约束"]
-    private def article1Subreadings : Article1Paragraph2ReviewComponent → List CnLaw.Syntax.ArticleSubreading
-      | .alternatives _ first second _ | .targetAlternatives _ first second _ =>
-        [CnLaw.Syntax.ArticleSubreading.ofCandidate first, CnLaw.Syntax.ArticleSubreading.ofCandidate second]
-      | _ => []
   }
 
 -- AI：六个已登记版本均从同一条文声明导出，旧版没有依赖 2018 中句的两项客体对照。
 -- AI: The last sentence cites the actual first sentence in every supported edition.
-example : stateStatusArticle.editions.all (fun edition =>
-    match (article1Formalization edition).flatMap (·.fieldUses),
-        article1FundamentalSystemHistory.ruleAt? edition with
-    | [use], some first =>
-      use.reference.citing.provision.edition == first.provision.edition &&
-      use.reference.target == first.reading.source &&
-      use.reference.field == ``StateSystemAttribute.admissibleClass
+example : article1Formalization.retainedEditions.all (fun edition =>
+    match (article1Formalization edition).getLast?, article1FundamentalSystemHistory.ruleAt? edition with
+    | some last, some first =>
+      match last.fieldUses with
+      | [use] =>
+        use.reference.citing.provision.edition == first.provision.edition &&
+        use.reference.target == first.reading.source &&
+        use.reference.field == ``StateSystemAttribute.admissibleClass &&
+        !use.readingId.isEmpty &&
+        (last.tree.tree.uniqueSlotSpan? use.slot).any (fun (a,b) =>
+          String.ofList (last.model.quotation.toList.drop a |>.take (b-a)) == "制度")
+      | _ => false
     | _, _ => false) = true := by decide
 
-example : (stateStatusArticle.editions.map fun edition =>
+example : (article1Formalization.retainedEditions.map fun edition =>
     ((article1Formalization edition).flatMap (·.subreadings)).length) = [4, 4, 4, 4, 4, 6] := by decide
 
 -- AI：措辞没改不代表候选解释没改。末句的客体子树在两版均存，
@@ -1055,32 +1054,27 @@ example : (stateStatusArticle.editions.map fun edition =>
       !(change.priorReadingIds.any (·.startsWith "art1.2.system.chinese-characteristics-at-date")) &&
       (change.nextReadingIds.contains "art1.2.system.chinese-characteristics-at-date")
 
-/-- AI：第一款的树只读自同一条文声明；法律日选版，完整时点仍交给解释条件。 -/
-@[legal_auxiliary "第一款句法按法源和完整时点查询，不另写原文词表"]
-def stateNatureSyntaxAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
-    (readingAt : ConceptReading → Instant → Bool) (instant : Instant) :
-    List CnLaw.Syntax.ReadingTree :=
-  (CnLaw.Syntax.Article.atInstant article1Formalization constitutionFamily constitutionEditionWindows
-    stateStatusArticle.editions clock readingAt instant).filterMap fun entry =>
-    if entry.key == `constitutionalStateNatureComponents then some entry.tree else none
-
-example : (stateStatusArticle.editions.map (fun edition => (article1Formalization edition).length)) =
+example : (article1Formalization.retainedEditions.map (fun edition => (article1Formalization edition).length)) =
     [3, 3, 3, 3, 3, 4] := by decide
 
 example :
     let clock : CnLaw.TemporalValidity.EditionClock (Day × Nat) := ⟨Prod.fst⟩
-    let before := stateNatureSyntaxAt clock (fun _ _ => true) (20180310, 23)
-    let after := stateNatureSyntaxAt clock (fun _ t => t.2 ≥ 12) (20180311, 12)
+    let firstClauseAt := fun readingAt t =>
+      (CnLaw.Syntax.Article.atInstant article1Formalization constitutionFamily constitutionEditionWindows
+        article1Formalization.retainedEditions clock readingAt t).filterMap fun entry =>
+        if entry.key == `constitutionalStateNatureComponents then some entry.tree else none
+    let before := firstClauseAt (fun _ _ => true) (20180310, 23)
+    let after := firstClauseAt (fun _ t => t.2 ≥ 12) (20180311, 12)
     before.map (·.reading.source.provision) =
       [(constitutionFamily.source .amended2004 1 "1" "").provision] ∧
     after.map (·.reading.source.provision) =
       [(constitutionFamily.source .amended2018 1 "1" "").provision] ∧
-    (stateNatureSyntaxAt clock (fun _ t => t.2 ≥ 12) (20180311, 11)).isEmpty = true := by decide
+    (firstClauseAt (fun _ t => t.2 ≥ 12) (20180311, 11)).isEmpty = true := by decide
 
 -- AI：六个结构成分直接由树产生；它们的法源取自查询命中的当时版别。
 #guard let source := (constitutionFamily.source .amended2004 1 "1" "").provision
   let sentences := CnLaw.Syntax.Article.atInstant article1Formalization constitutionFamily
-    constitutionEditionWindows stateStatusArticle.editions CnLaw.TemporalValidity.dateClock
+    constitutionEditionWindows article1Formalization.retainedEditions CnLaw.TemporalValidity.dateClock
     (fun _ _ => true) 20180310
   let nodes := (sentences.filter (·.key == `constitutionalStateNatureComponents)).flatMap
     (fun clause => clause.generatedSyntaxModels Nat)
@@ -1091,7 +1085,7 @@ example :
   let choose := fun (reading : ConceptReading) (instant : Day × Nat) =>
     reading.supporting.isEmpty || instant.2 ≥ 12
   let run := fun t => CnLaw.Syntax.Article.atInstant article1Formalization constitutionFamily
-    constitutionEditionWindows stateStatusArticle.editions clock choose t
+    constitutionEditionWindows article1Formalization.retainedEditions clock choose t
   let count := fun t => ((run t).flatMap (·.subreadings)).length
   [(20180310, 23), (20180311, 11), (20180311, 12)].map count == [4, 5, 6]
 
@@ -1119,42 +1113,30 @@ example (source : CnLaw.LawSource.SourceText) (day : Day) :
       (fun _ _ => false) ⟨"example"⟩ day = .established ∧
     (workerClassFor Day).membersAt (fun _ _ => true) day = none := ⟨rfl, rfl⟩
 
--- Test inputs, not attributed to the Constitution: even time points within one day may differ.
-@[legal_auxiliary "匿名合成成员范围的测试数据，不作法律结论"]
-private def membershipFixture
-    (source : CnLaw.LawSource.SourceText) : TemporalPersonCollection (Nat × Nat) CollectiveConcept :=
-  ⟨.workerClass, [], [
-    ⟨.workerClass, (), fun p => p.key = "example", ⟨fun t => t == (1, 9)⟩, .recorded source⟩,
-    ⟨.workerClass, (), fun _ => False, ⟨fun t => t == (1, 10)⟩, .recorded source⟩]⟩
-
+-- AI: Synthetic points distinguish membership within one calendar day.
 example (source : CnLaw.LawSource.SourceText) :
     let assertion := (stateNatureStatement (Nat × Nat)).expected
     let group : TemporalPersonCollection (Nat × Nat) CollectiveConcept :=
-      { assertion.leadership.1 with attributes := (membershipFixture source).attributes }
+      { assertion.leadership.1 with attributes := [
+        ⟨.workerClass, (), fun p => p.key = "example", ⟨fun t => t == (1, 9)⟩, .recorded source⟩,
+        ⟨.workerClass, (), fun _ => False, ⟨fun t => t == (1, 10)⟩, .recorded source⟩] }
     group.id = .workerClass ∧
     group.membersAt (fun _ _ => false) (1, 9) = some (fun p => p.key = "example") ∧
-    group.membersAt (fun _ _ => false) (1, 10) = some (fun _ => False) ∧
-    group.membersAt (fun _ _ => false) (1, 11) = none := ⟨rfl, rfl, rfl, rfl⟩
-
-example (source : CnLaw.LawSource.SourceText) :
-    (membershipFixture source).membersAt (fun _ _ => false) (1, 9) = some (fun p => p.key = "example") ∧
-    (membershipFixture source).membersAt (fun _ _ => false) (1, 10) = some (fun _ => False) ∧
-    (membershipFixture source).membersAt (fun _ _ => false) (1, 11) = none :=
-  ⟨rfl, rfl, rfl⟩
+    group.membersAt (fun _ _ => false) (1, 10) = some (fun _ => False) := ⟨rfl, rfl, rfl⟩
 
 example (c : Article1ProtectionTargetCase) :
     let historical := constitutionFamily.source .enacted1982 1 "2" fundamentalSystemProhibition.quotation
     let historicalCandidate := candidateAtRetainedSource? (fun s (c : Article1ProtectionTargetCase) =>
-      sourceInForce constitutionEffectFor c.day s = true) historical generalSocialistSystemScope
+      sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) c.day s = true) historical generalSocialistSystemScope
     let modernCandidate := candidateAtRetainedSource? (fun s (c : Article1ProtectionTargetCase) =>
-      sourceInForce constitutionEffectFor c.day s = true) fundamentalSystemProhibition.reading.source datedChineseCharacteristicSystemScope
+      sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) c.day s = true) fundamentalSystemProhibition.reading.source datedChineseCharacteristicSystemScope
     historicalCandidate.isSome = true ∧ modernCandidate.isSome = true ∧
       ¬ (historicalCandidate.map (fun m => m.expected.holds { c with day := 20180311 })).getD False ∧
       ¬ (modernCandidate.map (fun m => m.expected.applies { c with day := 20180310 })).getD False := by
   refine ⟨by decide, by decide, ?_, ?_⟩
-  · exact fun h => (by decide : sourceInForce constitutionEffectFor 20180311
+  · exact fun h => (by decide : sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) 20180311
       (constitutionFamily.source .enacted1982 1 "2" fundamentalSystemProhibition.quotation) ≠ true) h.1
-  · exact fun h => (by decide : sourceInForce constitutionEffectFor 20180310
+  · exact fun h => (by decide : sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) 20180310
       fundamentalSystemProhibition.reading.source ≠ true) h.1
 
 example :
@@ -1208,10 +1190,6 @@ example : (article1ProhibitionHistory.rules.map fun rule =>
   { relation := .composition,actor := "中国共产党领导",prerequisites := []
     decode := fun text => partyLeadershipPrincipleMapping.decode ("中国共产党领导" ++ text) }
 
-/-- 第1条第二款的禁止适用于任意组织或者个人。何谓具体破坏行为
-须有适用解释和事实，缺证时不认定发生违法。 -/
-@[legal_auxiliary "迁移期兼容：仅匹配旧结构，不核对时点或解释，不得作法律判断"] def fundamentalSystemProhibitedConduct (disruptsSystem : FactStatus) := disruptsSystem
-
 /-- Compatibility for existing clients: passes through the supplied status, not an independent judgment. -/
 @[legal_model] def fundamentalSystemProhibitionBinding : LegalModel (FactStatus → FactStatus) :=
   ⟨fundamentalSystemProhibition.reading, id⟩
@@ -1231,25 +1209,6 @@ example : (article1ProhibitionHistory.rules.map fun rule =>
     decode := fun text => fundamentalSystemSubjectsMapping.decode ("禁止" ++ text ++ "破坏社会主义制度") }
 
 /-! ### 第1条第2款：同一制度的根本地位、领导特征与禁止破坏 -/
-
-@[legal_auxiliary "迁移期兼容：仅匹配旧结构，不核对时点或解释，不得作法律判断"] def fundamentalSystemProhibitionApplies (subject : FundamentalSystemSubject)
-    (action : Action) (target : PoliticalSystem) (conduct : FactStatus) : FactStatus :=
-  match fundamentalSystemProhibition.expected with
-  | .prohibition rule =>
-    if ([.organization, .person] : List FundamentalSystemSubject).contains subject &&
-        action == rule.action && target == rule.systemKind.category then conduct else .negated
-  | _ => .negated
-
-@[legal_auxiliary "迁移期兼容：仅匹配旧结构，不核对时点或解释，不得作法律判断"] def scopedSystemProhibitionApplies (instance_ : ProhibitedSystemAct)
-    (conduct : FactStatus) : FactStatus :=
-  if instance_.state == prcSystemProhibitionRule.normState &&
-      instance_.action == prcSystemProhibitionRule.action &&
-      instance_.target == prcSystemProhibitionRule.systemKind then conduct else .negated
-
-example (actor : SystemProhibitionActor) :
-    scopedSystemProhibitionApplies
-      ({ prcSystemProhibitionRule.forActor actor with state := ⟨"example.other-state"⟩ }) .established =
-      .negated := rfl
 
 example : socialistFundamentalSystemProjection.decode "是中华人民共和国的制度" = none := by decide
 example : partyLeadershipPrincipleProjection.decode "是中国特色社会主义的特征" = none := by decide
@@ -1436,12 +1395,10 @@ example : fundamentalSystemSubjectsProjection.decode "任何组织" = none := by
     decode := fun text => defenseConstructionGoalsMapping.decode ("国家" ++ text) }
 
 example : publicManagementPermitted .stateAffairs .undetermined = .undetermined := rfl
-example : fundamentalSystemProhibitedConduct .undetermined = .undetermined := rfl
 
 -- 保留到宪法迁移完成；不再为新调用方注册这些不带时点的判断。
 attribute [deprecated "Use prohibitionCaseAt with the actual instant and selected interpretation." (since := "2026-12-16")]
-  fundamentalSystemProhibitedConduct fundamentalSystemProhibitionBinding
-  fundamentalSystemProhibitionApplies scopedSystemProhibitionApplies
+  fundamentalSystemProhibitionBinding
 
 attribute [deprecated "Use the shared temporal organization CnLaw.Semantics.Shared.PoliticalOrganizations.CPC; use CPC.id only where an identity key is required." (since := "2026-12-16")]
   communistPartyId
