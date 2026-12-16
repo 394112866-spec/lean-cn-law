@@ -93,6 +93,20 @@ class CodeownersPolicyTests(unittest.TestCase):
         }
         self.assertEqual(actual, expected)
 
+    def test_alexfanzong_opted_out_of_taxation_override(self) -> None:
+        patterns = [pattern for pattern, _ in self.rules]
+        rule_map = dict(self.rules)
+        self.assertEqual(
+            {pattern for pattern, owners in self.rules if "@alexfanzong" in owners},
+            {"/CnLaw/Semantics/Economic/", "/docs/"},
+        )
+        self.assertGreater(
+            patterns.index("/CnLaw/Semantics/Economic/Taxation/"),
+            patterns.index("/CnLaw/Semantics/Economic/"),
+            "Taxation route must follow Economic so opt-out overrides parent rule",
+        )
+        self.assertNotIn("@alexfanzong", rule_map["/CnLaw/Semantics/Economic/Taxation/"])
+
     def test_constitutional_docs_override_general_docs_rule(self) -> None:
         patterns = [pattern for pattern, _ in self.rules]
         docs_idx = patterns.index("/docs/")
