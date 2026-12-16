@@ -1616,9 +1616,9 @@ def verify_deferral_requests(registrations: dict, base: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="check generated files without writing")
-    parser.add_argument("--deferrals-base", help="enforce explicit deferral approval on transition PRs")
-    parser.add_argument("--required-base", help="require resolved typed projections of changed Semantics modules only")
-    parser.add_argument("--require-complete-base", help="require complete article coverage when source and readable Norm are available")
+    parser.add_argument("--deferrals-base", help="deprecated: reproduce the old transition deferral gate")
+    parser.add_argument("--required-base", help="deprecated: reproduce the old mandatory projection gate")
+    parser.add_argument("--require-complete-base", help="deprecated: reproduce the old Norm-based completeness gate (not formalization completeness)")
     parser.add_argument("--coverage-base", help="with --report, list actual extracted-record coverage for changed primary articles")
     parser.add_argument("--conclusions-fresh", help="check existing full conclusion artifact input fingerprint without compiling Lean")
     parser.add_argument("--conclusions-output", help="with --report, write machine-derived conservative article conclusions")

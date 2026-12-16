@@ -287,32 +287,11 @@ jobs:
             echo 'See this step log for each module and declaration.'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Report deprecated Norm–Semantics comparison (advisory only)
-        if: always() && github.event_name == 'pull_request'
+      # AI: Legacy Norm completeness reports are manual and deprecated. Only
+      # build the condition/exclusion comparison interface in ordinary PR CI.
+      - name: Build targeted Norm relation advisory
         continue-on-error: true
-        shell: bash
-        run: |
-          set +e
-          report="$RUNNER_TEMP/law-binding-report.txt"
-          python3 scripts/build_norm_verify.py --report --coverage-base "$(git rev-parse HEAD^1)" | tee "$report"
-          report_status=${PIPESTATUS[0]}
-          python3 scripts/build_norm_verify.py --check
-          generation_status=$?
-          lake build CnLaw.Generated.NormVerify CnLawNormVerify
-          build_status=$?
-          {
-            echo '### Norm–Semantics 旧抽取比对（deprecated，仅供参考）'
-            echo "Discovery: $report_status; generated freshness: $generation_status; independent Lean build: $build_status"
-            echo 'Legacy extraction checks are deprecated and do not gate this PR; discrepancies require human review.'
-            grep -E '^(NormVerify discovery:|PENDING |  CANDIDATE |  No exact |MATCHED |REVIEW |COVERAGE|TEXT COVERAGE)' "$report" || true
-            if (( report_status || generation_status || build_status )); then
-              echo '⚠️ 旧抽取比对未通过；请查看日志，不阻塞合并，也不判为已一致。'
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
-          if (( report_status || generation_status || build_status )); then
-            echo "::warning::Norm–Semantics verification failed; independent review required."
-            exit 1
-          fi
+        run: lake build CnLawNormVerify.Comparison
 
       # AI: Each check is advisory; a parser difference is not a legal judgment.
       - name: Compare composed syntax with the bound text, Linglib and spaCy

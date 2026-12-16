@@ -194,6 +194,51 @@ def Lookup.agreesWith [DecidableEq α] (result : Lookup) (review : List Norm →
     (modeled : α) : Option Bool :=
   (result.decode review).map (fun extracted => decide (extracted = modeled))
 
+/-- AI: This advisory compares only a trigger condition or an exclusion.
+It does not classify all legal relationships in a paragraph. -/
+inductive ConditionRelation where
+  | condition
+  | exclusion
+  deriving DecidableEq, Repr
+
+def ConditionRelation.extractedText (role : ConditionRelation) (rule : Norm) : List String :=
+  match role with
+  | .condition => rule.cond
+  | .exclusion => rule.exc
+
+/-- AI: A missing field, an unread source or ambiguous matching stays unavailable,
+not a finding that the model is complete or the field is empty. -/
+inductive RelationComparison (α : Type) where
+  | unavailable
+  | agrees
+  | differs (expected observed : α)
+  deriving DecidableEq, Repr
+
+def compareConditionRelation [DecidableEq α] (source : SourceText) (result : Lookup)
+    (role : ConditionRelation) (decode : List String → Option α)
+    (expected : α) : RelationComparison α := Id.run do
+  if source.quotation.trimAscii.isEmpty then return .unavailable
+  let some observed := result.decode (fun rules => do
+    let [rule] := rules.filter (·.quote == source.quotation) | none
+    let fragments := role.extractedText rule
+    guard (!fragments.isEmpty && fragments.all (fun text => !text.trimAscii.isEmpty))
+    decode fragments)
+    | return .unavailable
+  return if observed = expected then .agrees else .differs expected observed
+
+/-- AI: Use the same-edition lookup, including its refusal of unknown source
+positions. The expected value comes from the separately declared semantics. -/
+def Snapshot.compareConditionRelation [DecidableEq α] (snapshot : Snapshot) (source : SourceText)
+    (role : ConditionRelation) (decode : List String → Option α)
+    (expected : α) : RelationComparison α :=
+  NormSemanticsPilot.compareConditionRelation source (lookup source.provision snapshot)
+    role decode expected
+
+-- AI: No matching Norm is not positive evidence of an omitted or absent exception.
+example (source : SourceText) (decode : List String → Option (List String)) :
+    compareConditionRelation source (.found []) .exclusion decode [] = .unavailable := by
+  simp [compareConditionRelation, Lookup.decode]
+
 theorem unavailableEdition_agreesWith [DecidableEq α] (review : List Norm → Option α)
     (modeled : α) : Lookup.unavailableEdition.agreesWith review modeled = none := rfl
 
