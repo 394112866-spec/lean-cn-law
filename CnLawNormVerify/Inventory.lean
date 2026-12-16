@@ -114,7 +114,7 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
         (category == `command && ["edition_keys", "editions"].contains keyword))) then return #[]
   if kind == ``Parser.Command.syntaxCat &&
       ((articleGrammar && [`articleSentenceSpec, `articleStaticModelSpec].contains cmd[2].getId) ||
-       (editionGrammar && #[`editionIdentityRow, `editionHistoryAlias, `editionCalendarDate, `editionVersionKey, `editionDatePair, `editionDateGroup].contains cmd[2].getId)) then return #[]
+       (editionGrammar && #[`editionIdentityRow, `editionHistoryAlias, `editionDatePair, `editionDateGroup].contains cmd[2].getId)) then return #[]
   if kind == `Lean.Parser.Command.macro_rules then
     let alternatives := cmd[5][0].getArgs
     if !alternatives.isEmpty && alternatives.all (fun alt =>
@@ -144,7 +144,7 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
       cmd.getArgs.size == 23 && cmd[0].getAtomVal == "reviewed_clause") ||
      (kind == `CnLaw.Edition.commandEdition_keys_For_Deprecated_aliases_Where_ &&
       cmd.getArgs.size == 7 && cmd[0].getAtomVal == "edition_keys") ||
-     (kind == `CnLaw.Edition.editionsCmd && cmd[0].getAtomVal == "editions") ||
+     (kind == `CnLaw.Edition.editionsCmd && cmd[0].getId == `editionFamily) ||
      kind == ``Parser.Command.guardCmd then return #[]
   -- Lean's built-in module deprecation records metadata only; unlike an
   -- arbitrary command elaborator it cannot introduce a theorem.

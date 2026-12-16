@@ -40,43 +40,25 @@ macro_rules
     commands := commands.push (← `(set_option linter.deprecated false in def $legacy : List ($kind × String) := [$suffixes,*]))
     return mkNullNode commands
 
-declare_syntax_cat editionCalendarDate
-declare_syntax_cat editionVersionKey
 declare_syntax_cat editionDatePair
 declare_syntax_cat editionDateGroup
-syntax num "-" num "-" num : editionCalendarDate
-syntax editionCalendarDate : editionVersionKey
-syntax str : editionVersionKey
-syntax ident : editionVersionKey
-syntax "(" editionVersionKey ", " "_" ")" : editionDatePair
-syntax "(" editionVersionKey ", " num ")" : editionDatePair
+syntax "(" str ", " "_" ")" : editionDatePair
+syntax "(" str ", " num ")" : editionDatePair
 syntax ident editionDatePair+ : editionDateGroup
-syntax (name := editionsCmd) "editions " ident " : " ident " for " ident str
+syntax (name := editionsCmd) ident "for " ident str
   &" titled " str " where " editionDateGroup+ : command
 
-private def editionDateKey (date : TSyntax `editionCalendarDate) : MacroM String := do
-  match date with
-  | `(editionCalendarDate| $y:num - $m:num - $d:num) =>
-    let year := y.getNat
-    let month := m.getNat
-    let day := d.getNat
-    let monthLengths := #[31, if year % 400 == 0 || (year % 4 == 0 && year % 100 != 0) then 29 else 28,
-      31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-    unless year >= 1000 && year <= 9999 && month >= 1 && month <= 12 &&
-        day >= 1 && day <= monthLengths[month - 1]! do
-      Macro.throwErrorAt date "expected a valid YYYY-MM-DD version date"
-    let pad := fun n : Nat => if n < 10 then "0" ++ toString n else toString n
-    let year := toString year
-    pure (year ++ "-" ++ pad month ++ "-" ++ pad day)
-  | _ => Macro.throwErrorAt date "expected YYYY-MM-DD"
-
-/-- AI: Declare version dates in groups; an underscore keeps commencement unknown. -/
+/-- AI: Declare quoted version keys in groups; an underscore keeps commencement unknown. -/
 macro_rules
-  | `(editions $family:ident : $kind:ident for $identity:ident $instrument:str
+  | `($command:ident for $identity:ident $instrument:str
       titled $title:str where $groups:editionDateGroup*) => do
+    unless command.getId == `editionFamily do
+      Macro.throwErrorAt command "expected editionFamily"
     unless identity.getId == `registered || identity.getId == `pending do
       Macro.throwErrorAt identity "expected registered or pending"
     let pending := identity.getId == `pending
+    let family := mkIdentFrom identity (Name.mkSimple "editionFamily")
+    let kind := mkIdentFrom identity (Name.mkSimple "Edition")
     if instrument.getString.trimAscii.isEmpty then
       Macro.throwErrorAt instrument "a catalog needs a nonempty law key"
     let mut keyRows : Array (TSyntax `editionIdentityRow) := #[]
@@ -95,14 +77,10 @@ macro_rules
         let label := verb.getId.getString!
         for pair in pairs do
           let (version, startDay) ← match pair with
-            | `(editionDatePair| ($key:editionVersionKey, _)) => pure (key, none)
-            | `(editionDatePair| ($key:editionVersionKey, $day:num)) => pure (key, some day)
-            | _ => Macro.throwErrorAt pair "expected a pair (version key, commencement or _)"
-          let key ← match version with
-            | `(editionVersionKey| $date:editionCalendarDate) => editionDateKey date
-            | `(editionVersionKey| $id:str) => pure id.getString
-            | `(editionVersionKey| $id:ident) => pure id.getId.toString
-            | _ => Macro.throwErrorAt version "expected a version date or stable key"
+            | `(editionDatePair| ($key:str, _)) => pure (key, none)
+            | `(editionDatePair| ($key:str, $day:num)) => pure (key, some day)
+            | _ => Macro.throwErrorAt pair "expected a pair (quoted version key, commencement or _)"
+          let key := version.getString
           if key.trimAscii.isEmpty then
             Macro.throwErrorAt version "a version key cannot be empty"
           let keyLit : TSyntax `str := ⟨Syntax.mkStrLit key⟩

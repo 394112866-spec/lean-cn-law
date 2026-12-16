@@ -138,13 +138,13 @@ formalized_article article1Formalization
 
     private def stateNatureReading : ConceptReading :=
       { aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
-        source := constitutionFamily.source .amended2018 1 "1" "中华人民共和国是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义国家。"
+        source := editionFamily.source .amended2018 1 "1" "中华人民共和国是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义国家。"
         methods := [.literal]
         conclusion := "中华人民共和国是国家；工人阶级领导、工农联盟为基础、人民民主专政制度、社会主义性质共同标记同一国家。"
         scopeNote := "工人阶级和工农联盟是人的集合，不作机构识别；本款不直接授予任何机关具体职权。" }
 
     @[legal_auxiliary "第一款的同文法源定位，供同款各词项复用"]
-    private def stateNatureReadings := Versioned.readingsForRetainedSource constitutionFamily
+    private def stateNatureReadings := Versioned.readingsForRetainedSource editionFamily
       article1Formalization.retainedEditions stateNatureReading
 
     @[legal_auxiliary "工人作为人的身份属性；本款没有给出完整认定标准"]
@@ -216,7 +216,7 @@ formalized_article article1Formalization
       let value := (sentence.model Instant).expected
       let period := fun assertion => (⟨fun t => assertion.validity.statusAtInstant clock t = .inForce⟩ :
         PropertyPeriod Instant)
-      let current := fun source t => sourceInForce (editionWindowFor? constitutionFamily articleEditionDefaults.windows)
+      let current := fun source t => sourceInForce (editionWindowFor? editionFamily articleEditionDefaults.windows)
         (clock.legalDay t) source
       organization.id = value.organization.id ∧
         (Facts.recordedClausePropertyAt organization.id (clause_field Article1StateNatureAssertion.category) instant
@@ -298,7 +298,7 @@ formalized_article article1Formalization
     compose_model fundamentalSystemStatement returns StateSystemAttribute
       source_reading {
     aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
-    source := constitutionFamily.source .amended2018 1 "2" "社会主义制度是中华人民共和国的根本制度。"
+    source := editionFamily.source .amended2018 1 "2" "社会主义制度是中华人民共和国的根本制度。"
     methods := [.literal],conclusion := "社会主义制度为国家根本制度。"
     scopeNote := "制度性质为宪法规范表述，不定义任何具体组织或制裁。" }
       from_nodes classification owner role
@@ -330,7 +330,7 @@ formalized_article article1Formalization
               (.possessive ⟨PRC.id, fundamentalSystemStatement.expected⟩)
               (.term (⟨PRC.id, fundamentalSystemStatement.expected⟩ : PropertyAttribution OrgId StateSystemAttribute)), [⟨"归属", "只把根本制度属性归给中华人民共和国，不在此处确定属性值。"⟩], [.conclusion, .scopeFacets]⟩],
           (model_word role : SystemRole := SystemRole.fundamental as_value name =>
-            ⟨"根本", "qualifier", "限定中华人民共和国的制度属性为根本地位；按时点读取首句解释。", .typed (.fundamentalRole name) (.term (⟨.fundamental, (Versioned.EditionCase.fromModel (family := constitutionFamily)
+            ⟨"根本", "qualifier", "限定中华人民共和国的制度属性为根本地位；按时点读取首句解释。", .typed (.fundamentalRole name) (.term (⟨.fundamental, (Versioned.EditionCase.fromModel (family := editionFamily)
             article1Formalization.retainedEditions fundamentalSystemStatement).readings⟩ : TemporalQualifier)), [⟨"限定范围", "只限定中华人民共和国的制度属性具有根本地位，不给一般社会主义制度划分类别。"⟩], [.conclusion, .scopeFacets]⟩),
           .word ⟨"制度", "systemAttribute", "这里是制度属性，不是单一制度。具体集合由包含主体和限定词的短语读取。", .typed
             (.systemAttribute fundamentalSystemStatement.expected) (.term fundamentalSystemStatement.expected),
@@ -426,7 +426,7 @@ formalized_article article1Formalization
       source_reading (source_named partyLeadershipReading :=
       {
         aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
-        source := constitutionFamily.source .amended2018 1 "2" "中国共产党领导是中国特色社会主义最本质的特征。"
+        source := editionFamily.source .amended2018 1 "2" "中国共产党领导是中国特色社会主义最本质的特征。"
         methods := [.literal],conclusion := "中国共产党领导是中国特色社会主义最本质的特征。"
         scopeNote := "使用既有具名政治组织身份；不产生本条未具体列明的国家职权。" })
       from_nodes leader leading degree essence
@@ -438,8 +438,8 @@ formalized_article article1Formalization
           let period := registeredEditionWindow articleEditionDefaults partyLeadershipReading.source.provision
           PropertyPeriod.ofDays period.begins (period.ending.map Prod.fst)
         basis := .interpreted partyLeadershipReading }
-  at .retained (Versioned.editionsAtCitation constitutionFamily partyLeadershipReading.source)
-    in constitutionFamily history_as article1LeadershipHistory :=
+  at .retained (Versioned.editionsAtCitation editionFamily partyLeadershipReading.source)
+    in editionFamily history_as article1LeadershipHistory :=
     let qualification : DegreeQualification :=
       ⟨⟨partyLeadershipStatement.expected.key.1, [partyLeadershipStatement.reading]⟩,
         ⟨partyLeadershipStatement.expected.key.2, [partyLeadershipStatement.reading]⟩⟩
@@ -502,7 +502,7 @@ formalized_article article1Formalization
       source_reading (source_named systemProhibitionReading :=
       {
         aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
-        source := constitutionFamily.source .amended2018 1 "2" "禁止任何组织或者个人破坏社会主义制度。"
+        source := editionFamily.source .amended2018 1 "2" "禁止任何组织或者个人破坏社会主义制度。"
         methods := [.literal],conclusion := "任何组织或者个人均不得破坏社会主义制度。"
         scopeNote := "是否构成具体破坏及法律责任须另依法源认定。"
         externalFacts := ["具体行为及适用法律的破坏行为认定。"] })
@@ -512,7 +512,7 @@ formalized_article article1Formalization
  :=
     let context := protectionReadingContext.admittedBy article1LeadershipHistory.rules
     let sourceValid (source : CnLaw.LawSource.SourceText) (day : Day) :=
-      sourceInForce (editionWindowFor? constitutionFamily articleEditionDefaults.windows) day source = true
+      sourceInForce (editionWindowFor? editionFamily articleEditionDefaults.windows) day source = true
     -- AI：每个词项声明自己的主体类别与身份条件；时点查验由共享模型负责。
     let subjectMatches (kind : FundamentalSystemSubject) (identity : ActorIdentityScope)
         (facts : SystemProhibitionCase Int) : Prop :=
@@ -574,7 +574,7 @@ formalized_article article1Formalization
                 "按行为时点核对中国国籍。没有该时点的依据时保留条件，不按无国籍处理；候选未采纳。")
               [⟨"主体类别", "指禁令中的个人主体；是否要求中国国籍由所选候选解释决定。"⟩]]],
         .phrase .predicate "「破坏」及其宾语构成被禁止的行为；不在这一层判定什么实际行为构成破坏。" [
-          (model_word action : TemporalAction := ⟨.undermine, Versioned.readingsForRetainedSource constitutionFamily
+          (model_word action : TemporalAction := ⟨.undermine, Versioned.readingsForRetainedSource editionFamily
                 article1Formalization.retainedEditions systemProhibitionReading⟩ as_value act =>
             ⟨"破坏", "action", "禁令所指的动作；按时点和法源查询解释，具体事实是否构成破坏须另核。",
               .typed (.action act) (.term act), [⟨"动作范围", "只指禁令中的破坏动作，个案是否构成破坏另须核对。"⟩],
@@ -626,7 +626,7 @@ formalized_article article1Formalization
                   attach general restricted, [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩
                 (fun citing =>
                       match candidateAtRetainedSource? (fun s (c : Article1ProtectionTargetCase Int) =>
-                          sourceInForce (editionWindowFor? constitutionFamily articleEditionDefaults.windows) (c.clock.legalDay c.instant) s = true) citing general,
+                          sourceInForce (editionWindowFor? editionFamily articleEditionDefaults.windows) (c.clock.legalDay c.instant) s = true) citing general,
                         fundamentalSystemComponents.syntax.resolveFieldAt? `fundamentalClass
                           (clause_field StateSystemAttribute.admissibleClass) citing .sameEdition article1FundamentalSystemHistory.rules with
                       | some reading, some use => [CnLaw.Syntax.ArticleFieldUse.of `citedSystem reading use]
@@ -856,7 +856,7 @@ formalized_article article1Formalization
     example :
         let clock : CnLaw.TemporalValidity.EditionClock (Day × Bool) := ⟨Prod.fst⟩
         let evidence := fun (t : Day × Bool) =>
-          (⟨fun _ => [], if t.2 then (editionWindowFor? constitutionFamily articleEditionDefaults.windows) else fun _ => none⟩ : ReadingEvidence IdeologyId)
+          (⟨fun _ => [], if t.2 then (editionWindowFor? editionFamily articleEditionDefaults.windows) else fun _ => none⟩ : ReadingEvidence IdeologyId)
         leadershipSentenceAt clock evidence (20180311, true) ∧
           ¬ leadershipSentenceAt clock evidence (20180311, false) ∧
           ¬ leadershipSentenceAt clock evidence (20180310, true) := by
@@ -910,20 +910,20 @@ example : (article1Formalization.retainedEditions.map (fun edition => (article1F
 example :
     let clock : CnLaw.TemporalValidity.EditionClock (Day × Nat) := ⟨Prod.fst⟩
     let firstClauseAt := fun readingAt t =>
-      (CnLaw.Syntax.Article.atInstant article1Formalization constitutionFamily articleEditionDefaults.windows
+      (CnLaw.Syntax.Article.atInstant article1Formalization editionFamily articleEditionDefaults.windows
         article1Formalization.retainedEditions clock readingAt t).filterMap fun entry =>
         if entry.key == `constitutionalStateNatureComponents then some entry.tree else none
     let before := firstClauseAt (fun _ _ => true) (20180310, 23)
     let after := firstClauseAt (fun _ t => t.2 ≥ 12) (20180311, 12)
     before.map (·.reading.source.provision) =
-      [(constitutionFamily.source .amended2004 1 "1" "").provision] ∧
+      [(editionFamily.source .amended2004 1 "1" "").provision] ∧
     after.map (·.reading.source.provision) =
-      [(constitutionFamily.source .amended2018 1 "1" "").provision] ∧
+      [(editionFamily.source .amended2018 1 "1" "").provision] ∧
     (firstClauseAt (fun _ t => t.2 ≥ 12) (20180311, 11)).isEmpty = true := by decide
 
 -- AI：六个结构成分直接由树产生；它们的法源取自查询命中的当时版别。
-#guard let source := (constitutionFamily.source .amended2004 1 "1" "").provision
-  let sentences := CnLaw.Syntax.Article.atInstant article1Formalization constitutionFamily
+#guard let source := (editionFamily.source .amended2004 1 "1" "").provision
+  let sentences := CnLaw.Syntax.Article.atInstant article1Formalization editionFamily
     articleEditionDefaults.windows article1Formalization.retainedEditions CnLaw.TemporalValidity.dateClock
     (fun _ _ => true) 20180310
   let nodes := (sentences.filter (·.key == `constitutionalStateNatureComponents)).flatMap
@@ -934,7 +934,7 @@ example :
 #guard let clock : CnLaw.TemporalValidity.EditionClock (Day × Nat) := ⟨Prod.fst⟩
   let choose := fun (reading : ConceptReading) (instant : Day × Nat) =>
     reading.supporting.isEmpty || instant.2 ≥ 12
-  let run := fun t => CnLaw.Syntax.Article.atInstant article1Formalization constitutionFamily
+  let run := fun t => CnLaw.Syntax.Article.atInstant article1Formalization editionFamily
     articleEditionDefaults.windows article1Formalization.retainedEditions clock choose t
   let count := fun t => ((run t).flatMap (·.subreadings)).length
   [(20180310, 23), (20180311, 11), (20180311, 12)].map count == [4, 5, 6]
