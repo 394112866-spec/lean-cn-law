@@ -481,7 +481,7 @@ formalized_article article1Formalization
         scopeNote := "是否构成具体破坏及法律责任须另依法源认定。"
         externalFacts := ["具体行为及适用法律的破坏行为认定。"] })
       from_nodes action
-      with_value ⟨PRC.id, action.id, fundamentalSystemComponents.classification⟩
+      with_value ⟨fundamentalSystemStatement.expected.state, action.id, fundamentalSystemComponents.classification⟩
   history_as article1ProhibitionHistory
  :=
     let context := protectionReadingContext.admittedBy article1LeadershipHistory.rules
@@ -666,7 +666,8 @@ formalized_article article1Formalization
         (systemFacts : Facts Instant OrgId SystemRole PoliticalSystemId)
         (instant : Instant) (members : PoliticalSystemSet) : Prop :=
       ∃ (system : PoliticalSystemId) (socialist chinese : PoliticalSystemSet),
-        Facts.uniqueVerifiedValueAt systemFacts classification.sourceValid PRC.id .inUse instant = some system ∧
+        Facts.uniqueVerifiedValueAt systemFacts classification.sourceValid
+          fundamentalSystemProhibition.expected.normState .inUse instant = some system ∧
         socialistSystemSetAt classification knownMembersAt choice instant socialist ∧
         classification.membersAt knownMembersAt .socialismWithChineseCharacteristics chineseChoice
           (fun _ selected => selected.criterion) instant chinese ∧
@@ -700,7 +701,8 @@ formalized_article article1Formalization
         (chineseChoice : Instant → Option FundamentalSystemReadingChoice)
         (systemFacts : Facts Instant OrgId SystemRole PoliticalSystemId)
         (verified : chineseSystemMembersAt classification knownMembersAt choice chineseChoice systemFacts instant members)
-        (identity : Facts.uniqueVerifiedValueAt systemFacts classification.sourceValid PRC.id .inUse instant = some system) :
+        (identity : Facts.uniqueVerifiedValueAt systemFacts classification.sourceValid
+          fundamentalSystemProhibition.expected.normState .inUse instant = some system) :
         fundamentalSystemsAt facts classification.sourceValid instant = some (· = system) := by
       obtain ⟨actualSystem, socialist, chinese, recordedSystem, _, _, _, _, singleton⟩ := verified
       cases Option.some.inj (recordedSystem.symm.trans identity)
