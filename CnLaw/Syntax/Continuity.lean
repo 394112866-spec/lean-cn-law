@@ -114,4 +114,64 @@ def Article.compareFragmentAcross? (article : Article Edition) (key : Lean.Name)
   let change ← prior.tree.compareFragment? next.tree fromPath toPath
   return ⟨change, prior.subreadings.map (·.2.id), next.subreadings.map (·.2.id)⟩
 
+/-- AI: Guard each replacement by the old subtree's full shape, not just its position.
+Several edits from one legal event use paths into the same preceding tree. -/
+structure SubtreeEdit where
+  path : ChildPath
+  expected : List ShapeMark
+  replacement : Tree
+
+private def pathPrefix : ChildPath → ChildPath → Bool
+  | [], _ => true
+  | _ :: _, [] => false
+  | a :: aa, b :: bb => a == b && pathPrefix aa bb
+
+private def disjointEdits : List SubtreeEdit → Bool
+  | [] => true
+  | first :: later =>
+    later.all (fun edit =>
+      !pathPrefix first.path edit.path && !pathPrefix edit.path first.path) &&
+      disjointEdits later
+
+/-- AI: Rebuild only branches with edits. Stale or overlapping paths fail, and the
+final tree must reproduce the exact quotation of the target edition. -/
+def ReadingTree.applyEdits? (before : ReadingTree) (edits : List SubtreeEdit)
+    (nextReading : CnLaw.LegalModel.ConceptReading) : Option ReadingTree := do
+  unless sameLocation before.reading.source.provision nextReading.source.provision &&
+      before.reading.source.provision.edition != nextReading.source.provision.edition &&
+      disjointEdits edits do none
+  let nextTree ← edits.foldlM (fun tree edit => do
+    let old ← tree.locate? edit.path
+    unless old.fragment.shape == edit.expected do none
+    tree.replaceAt? edit.replacement edit.path) before.tree
+  ReadingTree.bind? nextTree nextReading
+
+/-- AI: One effective event for an affected sentence, with the expected predecessor
+and the new source reading. Unaffected sentences need not store a row. -/
+structure SentenceAmendment (Instant : Type) where
+  id : String
+  authority : CnLaw.LawSource.SourceText
+  effective : Instant
+  predecessor : CnLaw.LawSource.SourceText
+  edits : List SubtreeEdit
+  result : CnLaw.LegalModel.ConceptReading
+
+/-- AI: Replay a single sentence's effective changes in recorded order. Equal instants
+preserve that explicit order; a missing predecessor is an error, not a fallback.
+The caller supplies the legally relevant time type and a complete scoped history. -/
+def ReadingTree.replayThrough? [LE Instant] [DecidableLE Instant]
+    (initial : ReadingTree) (events : List (SentenceAmendment Instant)) (when_ : Instant) :
+    Option ReadingTree := do
+  let mut prior : Option Instant := none
+  let mut current := initial
+  for event in events do
+    if let some t := prior then
+      unless t ≤ event.effective do none
+    prior := some event.effective
+    if event.effective ≤ when_ then
+      unless event.id != "" && event.authority.quotation != "" &&
+          current.reading.source == event.predecessor do none
+      current ← current.applyEdits? event.edits event.result
+  return current
+
 end CnLaw.Syntax

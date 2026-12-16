@@ -60,6 +60,12 @@ structure Family (α : Type) where
   /-- 固定正文与整法窗口独立于版别身份；未固定的版别不填写。 -/
   pinnedVersions : List (α × PinnedVersion) := []
 
+/-- AI: Reuse the instrument and title of one registered family without treating
+the edition key as its commencement date. -/
+def Family.namedRows (instrument title : String) (rows : List (α × String)) :
+    List (α × NamedReference) :=
+  rows.map fun (edition, key) => (edition, ⟨⟨instrument, key⟩, title⟩)
+
 /-- 已登记的版别键集合，用于核对专题的明确法源声明。 -/
 def Family.keys (family : Family α) : List String :=
   family.registered.map (fun item => item.2.reference.key)
@@ -154,18 +160,13 @@ def Family.retainedWindow [DecidableEq α] (family : Family α)
     TemporalValidity.ProvisionWindow :=
   (family.retainedWindow? evidence editions).get verified
 
-/-- 只取专题明确列出的已固定正文，仍不决定个案适用。 -/
-def Family.scopedVersions [DecidableEq α] (family : Family α) (editions : List α) : List Version :=
-  editions.eraseDups.filterMap family.pinnedText
-
 /-- 选定的任一版缺固定窗口时报告证据不足；不能把缺失解释为未生效。 -/
 def Family.textAt [DecidableEq α] (family : Family α)
     (editions : List α) (day : Day) : Lookup :=
-  if editions.any (fun e => (family.pinnedText e).isNone) then .incompleteEvidence
-  else
-    let windows := family.scopedVersions editions
-    if windows.isEmpty then .outsideRecordedPeriods
-    else lookup windows family.instrument day
+  match editions.eraseDups.mapM family.pinnedText with
+  | none => .incompleteEvidence
+  | some [] => .outsideRecordedPeriods
+  | some versions => lookup versions family.instrument day
 
 /-- 唯一有效正文再映回专题的同一版别身份；冲突或未知不选版。 -/
 def Family.identityAt [DecidableEq α] (family : Family α)

@@ -54,21 +54,17 @@ def constitutionEditionWindows : List (CnLaw.Edition.WindowEvidence Edition) :=
 完整正文与效力窗口的联合见证仍由下方独立证据决定。 -/
 @[legal_edition_family]
 def constitutionFamily : CnLaw.Edition.Family Edition :=
-  let title := "中华人民共和国宪法"
-  let oldRef : CnLaw.Edition.Reference := ⟨"cn_01_001", "2004-03-14"⟩
-  let newRef : CnLaw.Edition.Reference := ⟨"cn_01_001", "2018-03-11"⟩
-  { instrument := "cn_01_001"
-    registered := [(.enacted1954, ⟨⟨"cn_01_001", "1954-09-20"⟩, title⟩),
-      (.enacted1975, ⟨⟨"cn_01_001", "1975-01-17"⟩, title⟩),
-      (.enacted1978, ⟨⟨"cn_01_001", "1978-03-05"⟩, title⟩),
-      (.amended1979, ⟨⟨"cn_01_001", "1979-07-01"⟩, title⟩),
-      (.amended1980, ⟨⟨"cn_01_001", "1980-09-10"⟩, title⟩),
-      (.enacted1982, ⟨⟨"cn_01_001", "1982-12-04"⟩, title⟩),
-      (.amended1988, ⟨⟨"cn_01_001", "1988-04-12"⟩, title⟩),
-      (.amended1993, ⟨⟨"cn_01_001", "1993-03-29"⟩, title⟩),
-      (.amended1999, ⟨⟨"cn_01_001", "1999-03-15"⟩, title⟩),
-      (.amended2004, ⟨oldRef, title⟩),
-      (.amended2018, ⟨newRef, title⟩)]
+  let law := "cn_01_001"
+  let oldRef : CnLaw.Edition.Reference := ⟨law, "2004-03-14"⟩
+  let newRef : CnLaw.Edition.Reference := ⟨law, "2018-03-11"⟩
+  { instrument := law
+    registered := CnLaw.Edition.Family.namedRows law "中华人民共和国宪法"
+      [(.enacted1954, "1954-09-20"), (.enacted1975, "1975-01-17"),
+       (.enacted1978, "1978-03-05"), (.amended1979, "1979-07-01"),
+       (.amended1980, "1980-09-10"), (.enacted1982, "1982-12-04"),
+       (.amended1988, "1988-04-12"), (.amended1993, "1993-03-29"),
+       (.amended1999, "1999-03-15"), (.amended2004, oldRef.key),
+       (.amended2018, newRef.key)]
     nonempty := by decide
     sameInstrument := by decide
     uniqueKeys := by decide
