@@ -629,16 +629,22 @@ def TemporalObject.uniqueAttributeAt [DecidableEq Subject] [DecidableEq Key] [De
     (key : Key) (instant : Instant) : Option Value :=
   TemporalProperty.uniqueValueAt obj.attributes readingApplies obj.id key instant
 
-/-- 法源型属性只能从有效出处取得；直接记载也不能跳过法源核对。
-一般事实记录的原接口仍在，不把事实记录的日期等同于规范的效力。 -/
+/-- Verify a property source at the same instant as the recorded fact. -/
+def TemporalObject.sourceVerifiedAttributesAtUsing [DecidableEq Subject] [DecidableEq Key]
+    (obj : TemporalObject Instant Subject Key Value SourceText)
+    (sourceValid : SourceText → Instant → Bool) (key : Key)
+    (instant : Instant) : List (TemporalProperty Instant Subject Key Value SourceText) :=
+  (obj.attributesAt (fun reading t => sourceValid reading.source t) key instant).filter
+    (fun entry => match entry.basis with
+      | .recorded source => sourceValid source instant
+      | .interpreted _ => true)
+
+/-- The existing day-precision API is a specialization, not another evidence rule. -/
 def TemporalObject.sourceVerifiedAttributesAt [DecidableEq Subject] [DecidableEq Key]
     (obj : TemporalObject TemporalValidity.Day Subject Key Value SourceText)
     (validity : Provision → Option TemporalValidity.ProvisionWindow)
     (key : Key) (day : TemporalValidity.Day) : List (TemporalProperty TemporalValidity.Day Subject Key Value SourceText) :=
-  (obj.attributesAt (fun interpretation onDay => sourceInForce validity onDay interpretation.source) key day).filter
-    (fun entry => match entry.basis with
-      | .recorded source => sourceInForce validity day source
-      | .interpreted _ => true)
+  obj.sourceVerifiedAttributesAtUsing (fun source t => sourceInForce validity t source) key day
 
 def TemporalObject.uniqueSourceVerifiedAttributeAt [DecidableEq Subject] [DecidableEq Key] [DecidableEq Value]
     (obj : TemporalObject TemporalValidity.Day Subject Key Value SourceText)

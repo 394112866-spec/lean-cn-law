@@ -212,10 +212,11 @@ def Article1SystemFacts.chineseSystemAt (facts : Article1SystemFacts) (day : Day
     (system : PoliticalSystemId) : Prop :=
   ∃ members : PoliticalSystemSet, facts.chineseSystemSetAt day = some members ∧ members system
 
-/-! ### 第1条第1款：同一国家主体的四项性质 -/
+/-! ### 第1条第1款：同一主体的五项属性 -/
 
 /-- 只用于兼容整款 Norm 投影；逐项记录不使用这个联合类型。 -/
 @[legal_model, legal_non_action] inductive StateNatureProperty where
+  | organizationCategory (category : OrgType)
   | leadership (group : CollectiveConcept) (act : Action)
   | basedOn (relation : FoundationRelation OrgId CollectiveConcept) (qualifier : BasisQualifier)
   | politicalSystem (system : PoliticalSystem)
@@ -238,6 +239,12 @@ private def stateNatureReading : ConceptReading :=
     methods := [.literal]
     conclusion := "中华人民共和国是国家；工人阶级领导、工农联盟为基础、人民民主专政制度、社会主义性质共同标记同一国家。"
     scopeNote := "工人阶级和工农联盟是人的集合，不作机构识别；本款不直接授予任何机关具体职权。" }
+
+@[legal_auxiliary "从统一版别取得该法源的效力窗口"]
+private def constitutionEffectFor (provision : CnLaw.LawSource.Provision) : Option ProvisionWindow :=
+  (constitutionEditionWindows.find? fun row =>
+    (constitutionFamily.reference? row.1).any fun ref =>
+      provision.law == .registered ref.instrument && provision.edition == ref.key).map (·.2.1)
 
 @[legal_auxiliary "第一款的同文法源定位，供同款各词项复用"]
 private def stateNatureReadings := readingsOfRetainedArticle1 "1" stateNatureReading
@@ -314,8 +321,29 @@ private def recordStateNature (value : Value) : StateNatureRecord Value :=
   ⟨PRC.id, (), value, prcStateNaturePeriod,
     .recorded (constitutionFamily.source .enacted1982 1 "1" stateNatureReading.source.quotation)⟩
 
-@[legal_auxiliary "国家类别记录，独立于四项性质"]
+@[legal_auxiliary "国家归类是同一组织的五项属性之一；不与其余四项混同"]
 def prcStateCategory := recordStateNature stateOrgType
+@[legal_auxiliary "「国家」的类别身份稳定；这里只登记第一条如何使用这一类别，不给出普遍认定标准"]
+def article1StateCategoryConcept : OrganizationCategory :=
+  ⟨stateOrgType, stateNatureReadings.map fun reading => { reading with
+    conclusion := "本款把中华人民共和国表述为国家。"
+    scopeNote := "只解释本款的国家类别及其指向，不给出其他组织成为国家的判据，也不判断国际承认。" }⟩
+
+@[legal_auxiliary "采用同版法源确认中华人民共和国的国家类别，不使用抽象名称自行推定"]
+def article1StateCategoryAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
+    (organization : TemporalOrganization) (instant : Instant) : FactStatus :=
+  let records : List (OrganizationCategoryRecord Instant) :=
+    article1StateCategoryConcept.readings.map fun reading =>
+      ⟨prcStateCategory.subject, article1StateCategoryConcept.id, true,
+        ⟨fun t => prcStateNaturePeriod.contains (clock.legalDay t)⟩, .recorded reading.source⟩
+  organization.categoryStatusAt records
+    (fun source t => sourceInForce constitutionEffectFor (clock.legalDay t) source)
+    article1StateCategoryConcept.id instant
+
+example : article1StateCategoryAt CnLaw.TemporalValidity.dateClock PRC 19821203 = .undetermined ∧
+    article1StateCategoryAt CnLaw.TemporalValidity.dateClock PRC 19821204 = .established ∧
+    article1StateCategoryAt CnLaw.TemporalValidity.dateClock PRC 20180311 = .established := by decide
+
 @[legal_auxiliary "工人阶级语境中的领导动作；与其他领导用法共享动作标识"]
 def workerLeadershipAction : TemporalAction := ⟨.lead, stateNatureReadings⟩
 
@@ -354,7 +382,8 @@ def article1StateNatureAssertion : Article1StateNatureAssertion Day :=
 def article1StateNatureAtInstant (clock : CnLaw.TemporalValidity.EditionClock Instant)
     (instant : Instant) : Option (Article1StateNatureAssertion Instant) :=
   let assertion := article1StateNatureAssertionFor Instant
-  if assertion.validity.statusAtInstant clock instant = .inForce then some assertion else none
+  if assertion.validity.statusAtInstant clock instant = .inForce ∧
+      article1StateCategoryAt clock assertion.organization instant = .established then some assertion else none
 
 example : (article1StateNatureAtInstant (⟨Prod.fst⟩ :
     CnLaw.TemporalValidity.EditionClock (Day × Nat)) (19821203, 23)).isNone = true := by decide
@@ -363,6 +392,7 @@ example : (article1StateNatureAtInstant (⟨Prod.fst⟩ :
 
 @[legal_model] def constitutionalStateNature : LegalModel (List StatePrinciple) :=
   ⟨stateNatureReading, [
+    .stateNatureProperty (.organizationCategory article1StateNatureAssertion.category),
     .stateNatureProperty (.leadership article1StateNatureAssertion.leadership.1.id
       article1StateNatureAssertion.leadership.2.id),
     .stateNatureProperty (.basedOn ⟨article1StateNatureAssertion.foundation.subject,
@@ -399,7 +429,7 @@ def stateNaturePropertyAt (organization : TemporalOrganization)
 
 @[legal_auxiliary "国家类别和四项性质都在该时点归于同一个组织"]
 def hasRecordedStateNature (organization : TemporalOrganization) (day : Day) : Prop :=
-  (stateNaturePropertyAt organization prcStateCategory day).isSome = true ∧
+  article1StateCategoryAt CnLaw.TemporalValidity.dateClock organization day = .established ∧
   (stateNaturePropertyAt organization prcLeadership day).isSome = true ∧
   (stateNaturePropertyAt organization prcFoundation day).isSome = true ∧
   (stateNaturePropertyAt organization prcPoliticalSystem day).isSome = true ∧
@@ -429,10 +459,10 @@ example : ¬ hasRecordedStateNature PRC 19821203 := by unfold hasRecordedStateNa
 example (other : TemporalOrganization) (different : other.id ≠ PRC.id) (day : Day) :
     ¬ hasRecordedStateNature other day := by
   intro has
-  have missing : stateNaturePropertyAt other prcStateCategory day = none := by
+  have missing : stateNaturePropertyAt other prcLeadership day = none := by
     simp [stateNaturePropertyAt, TemporalOrganization.withEvidence, TemporalObject.attributesAt,
-      TemporalProperty.entriesAt, prcStateCategory, recordStateNature, Ne.symm different]
-  simpa [missing] using has.1
+      TemporalProperty.entriesAt, prcLeadership, recordStateNature, Ne.symm different]
+  simpa [missing] using has.2.1
 
 example : stateNaturePropertyAt PRC prcIdeology 19821204 = some .socialism := by decide
 example : stateNaturePropertyAt PRC prcIdeology 19821203 = none := by decide
@@ -467,7 +497,7 @@ def leadershipBasisCoordination :
     OrderedSourceMapping constitutionalStateNature StateNatureComponent :=
   { components := [
       ⟨"中华人民共和国", "organization", "引用共享国家对象。类别和四项性质由本款绑定；本款不认定国家成立日期。", ⟨.term PRC⟩, [⟨"主体", "仅指共享的中华人民共和国组织身份，不据本款认定成立日期。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"是", "relation", "将国家类别和四项性质赋予同一个可按时点查询的国家对象。", ⟨.term hasRecordedStateNature⟩, [⟨"述谓", "给同一国家标记类别和性质，不表示两个机构相同，也不授予职权。"⟩], [.conclusion, .scopeFacets]⟩,
+      ⟨"是", "relation", "将国家类别和四项性质赋予同一个可按时点查询的国家对象。", ⟨.term hasRecordedStateNature⟩, [⟨"述谓", "给同一组织标记类别和性质，不表示两个机构相同，也不授予职权。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"工人", "qualifier", "以工人身份限定此处所指的阶级。第一款不把工人身份直接等同于阶级成员资格。", ⟨.term workerClassQualifier⟩, [⟨"身份限定", "工人身份限定所涉阶级，不直接推出阶级成员资格。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"阶级", "collective", "这里指工人阶级，是时变的人的集合，不是组织。本款不登记具体成员。", ⟨.term workerClass⟩, [⟨"集合范围", "指工人阶级这一时变人的集合，不指组织，也不列举成员。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"领导", "action", "工人阶级的领导动作；保留同一动作标识并绑定本款解释。", ⟨.term workerLeadershipAction⟩, [⟨"动作范围", "限于工人阶级的领导，不直接认定某机关或个人有具体权限。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -485,9 +515,9 @@ def leadershipBasisCoordination :
       ⟨"人民民主专政", "system", "对象类别是政治制度。", ⟨.term peoplesDemocraticDictatorshipConcept⟩, [⟨"概念范围", "指人民民主专政这一政治制度，不从词项推出具体机关权限。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"的", "modification", "把人民民主专政制度标记为同一国家的性质。", ⟨.term peoplesDemocraticSystemAttribution⟩, [⟨"修饰范围", "只把人民民主专政这一制度归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"社会主义", "ideology", "第四项国家性质引用同一时变社会主义概念；具体含义按日期及法源取得。", ⟨.termInContext (fun (context : Article1SystemFacts) => context.ideology .socialism)⟩, [⟨"概念范围", "指国家性质中的时变社会主义概念，具体含义按时点和法源核对，不指制度集合。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"国家", "organizationType", "组织类别标签，不是另一组织，也不是第五项性质。", ⟨.term stateOrgType⟩, [⟨"类别范围", "只给该组织标记国家类别，不另定义一个组织，也不是第五项性质。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"。", "punctuation", "以同一国家为主体的整款声明：一个组织类别和四项性质。", ⟨.term article1StateNatureAssertion⟩,
-        [⟨"主体与类别", "声明只归于共享中华人民共和国对象；国家是它的组织类别，不是另一组织或第五项性质。"⟩,
+      ⟨"国家", "organizationType", "「国家」是本款赋予该组织的类别属性，不是另一个组织。", ⟨.term article1StateCategoryConcept⟩, [⟨"类别范围", "本款只给该组织作明文归类；国家类别的含义可依法源和时点区分，本款不是其他组织的认定标准。"⟩], [.conclusion, .scopeFacets]⟩,
+      ⟨"。", "punctuation", "以同一国家为主体的整款声明：五项属性：一个组织类别，另有四项性质。", ⟨.term article1StateNatureAssertion⟩,
+        [⟨"主体与类别", "声明只归于共享中华人民共和国对象；国家是五项属性中的组织类别，不是另一个组织。"⟩,
          ⟨"领导与基础", "工人阶级的领导与以工农联盟为基础并列，均指向同一国家；两者是人的集合，不据本款认定具体成员。"⟩,
          ⟨"政治制度与主义", "人民民主专政是政治制度性质；社会主义是主义性质。概念身份与按时点所采的具体解释分开。"⟩,
          ⟨"时间与边界", "法律日历只用于选用留存的规范文本，不据日期补造具体时刻、国家成立日、成员名单或机关职权。"⟩], [.conclusion, .scopeFacets]⟩] }
@@ -508,7 +538,10 @@ def leadershipBasisCoordination :
   { relation := .composition, actor := "中华人民共和国", prerequisites := [], auditModelOmissions := true
     decode := decodeStateNatureStatement }
 
-example : constitutionalStateNature.expected.length = 4 := by decide
+example : constitutionalStateNature.expected.length = 5 ∧
+    .stateNatureProperty (.organizationCategory stateOrgType) ∈ constitutionalStateNature.expected := by decide
+example : decodeStateNatureStatement
+    "是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义" = none := by decide
 example : workerPeasantFoundation.subject = PRC.id ∧
     workerPeasantFoundation.basis.id = workerPeasantAlliance.id := by decide
 example : workerPeasantFoundation.basis.id ≠ workerClass.id := by decide
@@ -950,12 +983,6 @@ example : workerLeadershipAction.id = partyLeadershipAction.id := rfl
 example : prcSystemProhibitionRule.normState = PRC.id := rfl
 example : prcSystemProhibitionRule.action = systemUnderminingAction.id := rfl
 example : (systemUnderminingAction.meaningAt (fun _ => none) 20180311).isEmpty = true := rfl
-@[legal_auxiliary "从统一版别取得该法源的效力窗口"]
-private def constitutionEffectFor (provision : CnLaw.LawSource.Provision) : Option ProvisionWindow :=
-  (constitutionEditionWindows.find? fun row =>
-    (constitutionFamily.reference? row.1).any fun ref =>
-      provision.law == .registered ref.instrument && provision.edition == ref.key).map (·.2.1)
-
 example : (systemUnderminingAction.meaningAt constitutionEffectFor 19821203).isEmpty = true := by decide
 example : (systemUnderminingAction.meaningAt constitutionEffectFor 19821204).length = 1 := by decide
 example : (systemUnderminingAction.meaningAt constitutionEffectFor 20180311).length = 1 := by decide

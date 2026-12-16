@@ -16,4 +16,74 @@ def TemporalOrganization.withEvidence (organization : TemporalOrganization)
     TemporalObject Instant OrgId Key Value Source :=
   ⟨organization.id, readings, attributes⟩
 
+/-- Stable category key, with source-bound meanings that can vary over time. -/
+abbrev OrganizationCategory := TemporalConcept OrgType
+
+/-- Positive or negative classification of the same organization at a time. -/
+abbrev OrganizationCategoryRecord (Instant : Type) :=
+  TemporalProperty Instant OrgId OrgType Bool CnLaw.LawSource.SourceText
+
+/-- A criterion is not a category label. Its source must explicitly use the selected meaning. -/
+structure OrganizationCategoryCriterion (Instant : Type) (category : OrgType) (meaning : ConceptReading) where
+  model : LegalModel (Instant → OrgId → Prop)
+  basis : model.reading.source = meaning.source ∨
+    ∃ support ∈ model.reading.supporting, support.source = meaning.source
+
+/-- The facts and criterion are evaluated at the actual instant; the legal calendar
+    is used only to check the sources. This does not adjudicate which reading to adopt. -/
+def TemporalOrganization.satisfiesCategoryAt (organization : TemporalOrganization)
+    (category : OrganizationCategory)
+    (choice : SelectedReading (OrganizationCategoryCriterion Instant category.id))
+    (clock : CnLaw.TemporalValidity.EditionClock Instant)
+    (validity : CnLaw.LawSource.Provision → Option CnLaw.TemporalValidity.ProvisionWindow)
+    (instant : Instant) : Prop :=
+  let day := clock.legalDay instant
+  choice.reading ∈ category.meaningAt validity day ∧
+    sourceInForce validity day choice.classification.model.reading.source = true ∧
+    choice.classification.model.expected instant organization.id
+
+/-- Directly recorded and interpretive classifications both require an active source.
+     A missing record or unresolved contradictory values does not mean non-membership. -/
+def TemporalOrganization.categoryStatusAt (organization : TemporalOrganization)
+    (records : List (OrganizationCategoryRecord Instant))
+    (sourceValid : CnLaw.LawSource.SourceText → Instant → Bool)
+    (category : OrgType) (instant : Instant) : FactStatus :=
+  let found := (organization.withEvidence [] records).sourceVerifiedAttributesAtUsing sourceValid category instant
+  match found.any (·.value), found.any (fun entry => !entry.value) with
+  | true, false => .established
+  | false, true => .negated
+  | _, _ => .undetermined
+
+example (org : TemporalOrganization) (category : OrgType) (source : CnLaw.LawSource.SourceText) :
+    let clock := fun (_ : CnLaw.LawSource.SourceText) (_ : Nat × Nat) => true
+    let morning : OrganizationCategoryRecord (Nat × Nat) :=
+      ⟨org.id, category, true, ⟨fun t => t.2 == 9⟩, .recorded source⟩
+    let noon : OrganizationCategoryRecord (Nat × Nat) :=
+      ⟨org.id, category, false, ⟨fun t => t.2 == 12⟩, .recorded source⟩
+    org.categoryStatusAt [morning, noon] clock category (1, 9) = .established ∧
+    org.categoryStatusAt [morning, noon] clock category (1, 12) = .negated ∧
+    org.categoryStatusAt [morning, noon] clock category (1, 13) = .undetermined ∧
+    org.categoryStatusAt [morning] (fun _ _ => false) category (1, 9) = .undetermined ∧
+    org.categoryStatusAt [morning, {morning with value := false}] clock category (1, 9) = .undetermined :=
+  by
+    simp [TemporalOrganization.categoryStatusAt, TemporalOrganization.withEvidence,
+      TemporalObject.sourceVerifiedAttributesAtUsing, TemporalObject.attributesAt,
+      TemporalProperty.entriesAt, PropertyBasis.isApplicable]
+
+example (org : TemporalOrganization) (category : OrganizationCategory)
+    (choice : SelectedReading (OrganizationCategoryCriterion Instant category.id))
+    (clock : CnLaw.TemporalValidity.EditionClock Instant)
+    (instant : Instant) :
+    ¬ org.satisfiesCategoryAt category choice clock (fun _ => none) instant := by
+  simp [TemporalOrganization.satisfiesCategoryAt, sourceInForce]
+
+example (org : TemporalOrganization) (category : OrganizationCategory)
+    (choice : SelectedReading (OrganizationCategoryCriterion Instant category.id))
+    (clock : CnLaw.TemporalValidity.EditionClock Instant)
+    (validity : CnLaw.LawSource.Provision → Option CnLaw.TemporalValidity.ProvisionWindow)
+    (instant : Instant)
+    (inactive : sourceInForce validity (clock.legalDay instant) choice.classification.model.reading.source = false) :
+    ¬ org.satisfiesCategoryAt category choice clock validity instant := by
+  simp [TemporalOrganization.satisfiesCategoryAt, inactive]
+
 end CnLaw.Organization
