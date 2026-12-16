@@ -13,6 +13,12 @@ def TemporalPersonCollection.concept
     (collection : TemporalPersonCollection Instant CollectionId) : TemporalConcept CollectionId :=
   ⟨collection.id, collection.readings⟩
 
+/-- AI: Describe the constituencies associated with a collection without asserting
+that their union, or any other candidate set, equals its actual members. -/
+structure TemporalPersonCollection.Constituencies (Instant CollectionId Criterion : Type) where
+  collection : TemporalPersonCollection Instant CollectionId
+  criteria : List Criterion
+
 /-- 只有唯一适用的记录给出成员范围。缺项或多项未决都不是空集合。 -/
 def TemporalPersonCollection.membersAt [DecidableEq CollectionId]
     (collection : TemporalPersonCollection Instant CollectionId)

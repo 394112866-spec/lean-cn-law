@@ -163,16 +163,6 @@ formalized_article article1Formalization
     @[legal_auxiliary "农民是人的时变身份；本款没有给出完整认定标准"]
     def peasantStatus : TemporalPersonStatus := ⟨.peasant, stateNatureReadings⟩
 
-    @[legal_auxiliary "工、农是两类参与方；联盟的成员集合独立，不定义为两类的并集"]
-    structure WorkerPeasantAllianceModel (Instant : Type) where
-      workers : TemporalPersonStatus
-      peasants : TemporalPersonStatus
-      alliance : TemporalPersonCollection Instant CollectiveConcept
-
-    @[legal_auxiliary "同一条文下两个身份概念与联盟的绑定"]
-    def workerPeasantAllianceModelFor (Instant : Type) : WorkerPeasantAllianceModel Instant :=
-      ⟨workerStatus, peasantStatus, workerPeasantAllianceFor Instant⟩
-
     @[legal_auxiliary "只计算已知的同一时点工农候选范围，不填充联盟成员"]
     def workerPeasantCandidatesAt
         (range : TemporalPersonStatus → TemporalMemberSet Instant PersonId) (instant : Instant) :
@@ -271,6 +261,10 @@ formalized_article article1Formalization
           .phrase .modifier "「以……为基础」以工农联盟为宾语，整个短语修饰同一国家。" [
             .projected foundation.leaf
               ⟨"以", "relation", "引出「以……为基础」的关系，后接作为基础的对象。", .fromSyntax, [⟨"关系起点", "仅在「以……为基础」结构中引出作为基础的工农联盟。"⟩], [.conclusion, .scopeFacets]⟩,
+            (model_phrase constituencies : ((Time : Type) →
+                TemporalPersonCollection.Constituencies Time CollectiveConcept TemporalPersonStatus) :=
+              (fun Time => ⟨constitutionalStateNatureComponents.alliance Time, [workerStatus, peasantStatus]⟩)
+              using_name model =>
             .phrase .nominal "「工农联盟」是一个整体；展开内部构词不等于把它认定为两个集合的并集。" [
               .phrase .coordination "「工」和「农」并列，分别指工人和农民。" [
                 .word (CnLaw.Syntax.classifiedComponent "工" "指工人，复用「工人阶级」中的同一个时变身份。" workerStatus
@@ -280,9 +274,9 @@ formalized_article article1Formalization
               (model_word alliance : ((Time : Type) → TemporalPersonCollection Time CollectiveConcept) := workerPeasantAllianceFor as_value collection =>
                 ⟨"联盟", "collective", "标示工、农构成联盟；联盟实际成员不由这个词确定。", .term (collection _root_.Unit).concept,
                   [⟨"概念范围", "联盟的参与方与成员范围在「工农联盟」短语层核查。"⟩], [.conclusion, .scopeFacets]⟩)]
-              (some ``workerPeasantAllianceModelFor)
+              (some model)
               [("若同一时点两类人的范围都有依据，可以算出候选人的并集；这不是联盟成员结论。",
-                ``workerPeasantCandidatesAt_of_known)],
+                ``workerPeasantCandidatesAt_of_known)]),
             .projected (foundation.atSlot `foundationLink).leaf
               ⟨"为", "relation", "与「以」配对，连接工农联盟和基础限定。", .fromSyntax, [⟨"关系连接", "与「以」配对，把工农联盟接到基础限定，不是独立的等同判断。"⟩], [.conclusion, .scopeFacets]⟩,
             .word ⟨"基础", "qualifier", "限定工农联盟与国家的基础关系；按时点读取本款解释。", .term (⟨.foundation, stateNatureReadings⟩ : TemporalQualifier), [⟨"限定范围", "只限定工农联盟相对于国家的基础关系，不是第二款的根本制度。"⟩], [.conclusion, .scopeFacets]⟩,

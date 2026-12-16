@@ -355,6 +355,34 @@ private partial def bindModelWord (slot : Name) (bound : TSyntax `ident) (tree :
     return (.node info kind children, declarations)
   | other => return (other, [])
 
+syntax (name := articleModelPhrase) "model_phrase " ident " : " term:max " := " term:max
+  " using_name " ident " => " term : term
+
+/-- AI: Generate a phrase's display declaration from the typed payload written
+at that phrase. The authored syntax keeps the heading and its review together. -/
+private partial def bindModelPhrases (mapping : Name) (tree : Syntax) :
+    MacroM (Syntax × Array (TSyntax `command)) := do
+  if tree.isOfKind `CnLaw.Syntax.articleModelPhrase then
+    let `(model_phrase $name:ident : $ty:term := $value:term using_name $arg:ident => $body:term) :=
+      (⟨tree⟩ : TSyntax `term) | Macro.throwErrorAt tree "invalid typed phrase"
+    let bound := mkIdentFrom name (mapping ++ name.getId)
+    let declaration ← `(@[legal_auxiliary "AI: type-checked payload of a syntax phrase"]
+      def $bound : $ty := $value)
+    let (body, nested) ← bindModelPhrases mapping body.raw
+    let body : TSyntax `term := ⟨body⟩
+    let rendered ← `(let $arg := ``$bound; $body)
+    return (rendered.raw, #[declaration] ++ nested)
+  match tree with
+  | .node info kind args =>
+    let mut children := #[]
+    let mut commands := #[]
+    for child in args do
+      let (lowered, nested) ← bindModelPhrases mapping child
+      children := children.push lowered
+      commands := commands ++ nested
+    return (.node info kind children, commands)
+  | other => return (other, #[])
+
 syntax "syntax_clause " term (" subreadings_by " term)? (" syntax_bindings " term)? " => " command : articleSentenceSpec
 syntax (name := articleTreeSpec) "syntax_tree " ident " : " term
   (" deriving_model " ident " (" ident " : " term ")" &" returns " term
@@ -491,6 +519,9 @@ macro_rules
             pure (some adapter)
           | none, named => pure named
           | _, _ => Macro.throwErrorAt item "choose one review adapter"
+        let (loweredTree, phraseCommands) ← bindModelPhrases mapping.getId authoredTree.raw
+        authoredTree := ⟨loweredTree⟩
+        clauseCommands := clauseCommands ++ phraseCommands
         let authored := mkIdentFrom mapping (mapping.getId.str "syntax")
         clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "定稿句法树的机器生成引用"]
           def $authored : ClauseTree $component := $authoredTree))
