@@ -1,4 +1,5 @@
 import CnLaw.Kernel.LegalModel.EditionBindings
+import CnLaw.Kernel.LegalModel.StructuredProjection
 import CnLaw.Kernel.LegalModel.TemporalQuery
 import CnLaw.Kernel.TemporalPersonCollection
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
@@ -135,17 +136,9 @@ abbrev FundamentalSystemReadingChoice := SelectedReading SystemClassification
 
 /-! ### 第1条第1款：同一主体的五项属性 -/
 
-/-- 只用于兼容整款 Norm 投影；逐项记录不使用这个联合类型。 -/
-@[legal_model, legal_non_action] inductive StateNatureProperty where
-  | organizationCategory (category : OrgType)
-  | leadership (group : CollectiveConcept) (act : Action)
-  | basedOn (relation : FoundationRelation OrgId CollectiveConcept) (qualifier : BasisQualifier)
-  | politicalSystem (system : PoliticalSystem)
-  | ideology (ideology : IdeologyId)
-  deriving DecidableEq
-
 @[legal_model, legal_non_action] inductive StatePrinciple where
-  | stateNatureProperty (property : StateNatureProperty)
+  -- AI: Existing Norm inventory uses this wire type. Structured fields supply the values.
+  | normField (name : Lean.Name)
   | socialistFundamentalSystem | partyLeadershipCharacteristic (party : OrgId)
   | allPowerToPeople | democraticCentralism
   | centralUnifiedLeadership | localInitiative | localEnthusiasm
@@ -289,27 +282,28 @@ example : (article1StateNatureAtInstant (⟨Prod.fst⟩ :
 example : (article1StateNatureAtInstant (⟨Prod.fst⟩ :
     CnLaw.TemporalValidity.EditionClock (Day × Nat)) (19821204, 0)).isSome = true := by decide
 
+@[legal_auxiliary "Norm 从同一声明读取不同类型的五项属性，不重填任何法律值"]
+private def stateNatureNormFields : StructuredFields (Article1StateNatureAssertion (TemporalConcept CollectiveConcept)) :=
+  ⟨[.on ``Article1StateNatureAssertion.category (·.category),
+    .on ``Article1StateNatureAssertion.leadership (fun a => (a.leadership.1.id, a.leadership.2.id)),
+    .on ``Article1StateNatureAssertion.foundation (fun a => (a.foundation.subject, a.foundation.basis.id)),
+    .on ``Article1StateNatureAssertion.politicalSystem (·.politicalSystem),
+    .on ``Article1StateNatureAssertion.ideology (·.ideology)], by decide⟩
+
 @[legal_model] def constitutionalStateNature : LegalModel (List StatePrinciple) :=
-  let assertion := stateNatureStatement.expected
-  ⟨stateNatureStatement.reading, [
-    .stateNatureProperty (.organizationCategory assertion.category),
-    .stateNatureProperty (.leadership assertion.leadership.1.id
-      assertion.leadership.2.id),
-    .stateNatureProperty (.basedOn ⟨assertion.foundation.subject,
-      assertion.foundation.basis.id⟩ .foundation),
-    .stateNatureProperty (.politicalSystem assertion.politicalSystem),
-    .stateNatureProperty (.ideology assertion.ideology)]⟩
+  let comparison := stateNatureNormFields.normShape stateNatureStatement
+  ⟨comparison.reading, comparison.expected.map .normField⟩
 
 /-- 现有组织名称接口的两个只读视图，沿用整款的同一个 Reading，
 不新增独立引文、解释或生效日期。 -/
 @[legal_model] def prcIdentityView : LegalModel OrgId :=
-  ⟨constitutionalStateNature.reading, CnLaw.Semantics.Shared.StateOrganizations.prcOrgId⟩
+  ⟨stateNatureStatement.reading, CnLaw.Semantics.Shared.StateOrganizations.prcOrgId⟩
 
 @[legal_model, legal_organization] def prcIdentityNames : IdentityNames prcIdentityView :=
   ⟨["中华人民共和国"], by decide, by decide, by decide, true, []⟩
 
 @[legal_model] def stateOrgTypeView : LegalModel OrgType :=
-  ⟨constitutionalStateNature.reading, stateOrgType⟩
+  ⟨stateNatureStatement.reading, stateOrgType⟩
 
 @[legal_model, legal_organization] def stateOrgTypeNames : IdentityNames stateOrgTypeView :=
   ⟨["国家"], by decide, by decide, by decide, false, []⟩
@@ -326,7 +320,7 @@ example (clock : CnLaw.TemporalValidity.EditionClock Instant)
   exact different h.1
 
 @[legal_model] def constitutionalStateNatureInForce : LegalModel Prop :=
-  ⟨constitutionalStateNature.reading, ∀ (Instant : Type)
+  ⟨stateNatureStatement.reading, ∀ (Instant : Type)
     (clock : CnLaw.TemporalValidity.EditionClock Instant),
     holdsDuring stateStatusArticle.window clock (hasRecordedStateNatureAt clock PRC)⟩
 
@@ -361,7 +355,7 @@ def socialistIdeologyBy (readingsAt : Instant → IdeologyId → List ConceptRea
   ⟨.socialism, readingsAt instant .socialism⟩
 
 @[legal_auxiliary "Template for retained edition mappings; not an independent review registration"] def constitutionalStateNatureComponents :
-    OrderedSourceMapping constitutionalStateNature StateNatureComponent :=
+    OrderedSourceMapping stateNatureStatement StateNatureComponent :=
   { components := [
       ⟨"中华人民共和国", "organization", "引用共享国家对象。五项属性（含国家类别）由本款绑定；本款不认定国家成立日期。", ⟨.term PRC⟩, [⟨"主体", "仅指共享的中华人民共和国组织身份，不据本款认定成立日期。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"是", "relation", "把五项属性（含国家类别）归于同一个可按时点查询的组织。", ⟨.polymorphicTerm ``hasRecordedStateNatureAt⟩, [⟨"述谓", "给同一组织标记类别和性质，不表示两个机构相同，也不授予职权。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -396,17 +390,25 @@ def socialistIdeologyBy (readingsAt : Instant → IdeologyId → List ConceptRea
       constitutionalStateNature.expected)] }
 
 /-- 对照从 Norm 取得的完整谓语；必须与定序映射逐字一致才产生模型值。 -/
-@[legal_auxiliary "比较器的逐字解码，不另作法律判断"] def decodeStateNatureStatement (text : String) : Option (List StatePrinciple) :=
+@[legal_auxiliary "匹配完整谓语后，从同一结构化声明核对实际属性字段"]
+def decodeStateNatureStatement (text : String) : Option (List StatePrinciple) :=
   let statement := String.join
     ((constitutionalStateNatureComponents.components.drop 1).dropLast.map SourceComponent.text)
-  if text == statement then some constitutionalStateNature.expected else none
+  (stateNatureNormFields.decode stateNatureStatement
+    (fun t => if t == statement then some stateNatureStatement.expected else none) text).map
+      (List.map .normField)
 
 @[norm_projection] def constitutionalStateNatureProjection : EnumerationProjection constitutionalStateNature :=
   { relation := .composition, actor := "中华人民共和国", prerequisites := [], auditModelOmissions := true
     decode := decodeStateNatureStatement }
 
 example : constitutionalStateNature.expected.length = 5 ∧
-    .stateNatureProperty (.organizationCategory stateOrgType) ∈ constitutionalStateNature.expected := by decide
+    .normField ``Article1StateNatureAssertion.category ∈ constitutionalStateNature.expected := by decide
+
+-- AI: A changed typed value cannot match under the same field name.
+example :
+    ``Article1StateNatureAssertion.leadership ∉ stateNatureNormFields.matching stateNatureStatement.expected
+      { stateNatureStatement.expected with leadership := (workerPeasantAllianceConcept, workerLeadershipAction) } := by decide
 example : decodeStateNatureStatement
     "是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义" = none := by decide
 example (Instant : Type) : (workerPeasantFoundationFor Instant).subject = PRC.id ∧
