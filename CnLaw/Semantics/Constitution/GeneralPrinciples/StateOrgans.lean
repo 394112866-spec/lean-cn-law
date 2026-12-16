@@ -1013,18 +1013,6 @@ def chineseIdeologyFor (readingsAt : Instant → IdeologyId → List ConceptRead
   ⟨.socialismWithChineseCharacteristics, readingsAt instant .socialismWithChineseCharacteristics,
     [partyLeadershipFeatureFor clock]⟩
 
-@[legal_auxiliary "首句复核卡显示的范围注释"]
-private def fundamentalSentenceScope : List ReviewScopeFacet := [
-  ⟨"主体", "中华人民共和国；只讨论该国的根本制度属性。"⟩,
-  ⟨"制度范围", "按行为或查询日明示选定社会主义的解释和归类判据，比较该集合与根本制度集合。"⟩,
-  ⟨"必要依据", "该日的概念解释、归类判据与根本制度记录均须有有效法源；缺一不作确定判断。"⟩]
-
-@[legal_auxiliary "中句复核卡显示的范围注释"]
-private def leadershipSentenceScope : List ReviewScopeFacet := [
-  ⟨"对象", "同一时变的中国特色社会主义概念，不要求输入某一具体制度。"⟩,
-  ⟨"性质", "中国共产党领导这一属性值，受「最本质」限定；不推定具体职权。"⟩,
-  ⟨"必要依据", "同款新增中句须在该时点有效；无有效属性记录不视为否定。"⟩]
-
 @[legal_auxiliary "末句复核卡显示的范围注释"]
 private def prohibitionScope (hasRestrictiveContext : Bool) : List ReviewScopeFacet := [
   ⟨"主体", "按所选主体解释核对行为时点的组织登记或个人国籍；一般读法不要求这两项。"⟩,
@@ -1054,7 +1042,10 @@ reviewed_clause fundamentalSystemComponents : Article1Paragraph2ReviewComponent 
     ⟨"根本", "qualifier", "限定中华人民共和国的制度属性为根本地位；按时点读取首句解释。", .typed (.fundamentalRole fundamentalSystemStatement.expected.role) (.term (⟨.fundamental, (Versioned.EditionCase.fromModel (family := constitutionFamily)
         stateStatusArticle.editions fundamentalSystemStatement).readings⟩ : TemporalQualifier)), [⟨"限定范围", "只限定中华人民共和国的制度属性具有根本地位，不给一般社会主义制度划分类别。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"制度", "systemAttribute", "根本制度是中华人民共和国的制度属性；其值是该时点的制度集合，不是单一制度。", .typed (.systemAttribute fundamentalSystemStatement.expected) (.polymorphicTerm ``fundamentalSystemsAt), [⟨"属性值", "指中华人民共和国在相应时点的根本制度集合，不预设只有一个成员。"⟩], [.conclusion, .scopeFacets]⟩,
-    ⟨"。", "punctuation", "在真实时点比较制度集合；版本效力仍由法律日历和 Editions 判定。", .typed .sentenceEnd (.polymorphicTerm ``fundamentalSentenceAt), fundamentalSentenceScope, [.conclusion, .scopeFacets]⟩] }
+    ⟨"。", "punctuation", "在真实时点比较制度集合；版本效力仍由法律日历和 Editions 判定。", .typed .sentenceEnd (.polymorphicTerm ``fundamentalSentenceAt), [
+       ⟨"主体", "中华人民共和国；只讨论该国的根本制度属性。"⟩,
+       ⟨"制度范围", "按行为或查询日明示选定社会主义的解释和归类判据，比较该集合与根本制度集合。"⟩,
+       ⟨"必要依据", "该日的概念解释、归类判据与根本制度记录均须有有效法源；缺一不作确定判断。"⟩], [.conclusion, .scopeFacets]⟩] }
 
 reviewed_clause partyLeadershipComponents : Article1Paragraph2ReviewComponent of partyLeadershipStatement
   at .retained [.amended2018] in constitutionFamily as article1LeadershipHistory
@@ -1069,7 +1060,10 @@ reviewed_clause partyLeadershipComponents : Article1Paragraph2ReviewComponent of
     ⟨"本质", "qualifier", "本质性是对特征的定性限定；本句另由程度副词修饰它。", .typed (.essentialQualifier essentialFeatureQualification.qualifier) (.term essentialFeatureQualification.qualifier), [⟨"限定范围", "限定特征是否本质；程度由「最」另行限定。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"的", "modification", "把由最和本质组合成的限定接到特征上。", .typed (.featureQualification ⟨partyLeadershipFeature, essentialFeatureQualification⟩) (.polymorphicTerm ``essentialFeatureAttributionFor), [⟨"修饰范围", "把「最本质」这一限定接到特征上，不改变主义对象的身份。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"特征", "property", "中国特色社会主义的时变属性；限定为最本质，属性值为中国共产党领导。", .typed (.ideologyFeature partyLeadershipFeature) (.polymorphicTerm ``partyLeadershipFeatureFor), [⟨"属性范围", "只指中国特色社会主义在相应时点的最本质特征，不将党的领导等同于该主义。"⟩], [.conclusion, .scopeFacets]⟩,
-    ⟨"。", "punctuation", "在真实时点查询领导特征；第二句的法源仅提供日精度的效力。", .typed .sentenceEnd (.polymorphicTerm ``leadershipSentenceAt), leadershipSentenceScope, [.conclusion, .scopeFacets]⟩] }
+    ⟨"。", "punctuation", "在真实时点查询领导特征；第二句的法源仅提供日精度的效力。", .typed .sentenceEnd (.polymorphicTerm ``leadershipSentenceAt), [
+       ⟨"对象", "同一时变的中国特色社会主义概念，不要求输入某一具体制度。"⟩,
+       ⟨"性质", "中国共产党领导这一属性值，受「最本质」限定；不推定具体职权。"⟩,
+       ⟨"必要依据", "同款新增中句须在该时点有效；无有效属性记录不视为否定。"⟩], [.conclusion, .scopeFacets]⟩] }
 
 /-- 竞争读法复用同一公式，但每张候选卡只在所引版别的效力窗口内判断。 -/
 @[legal_auxiliary "重绑候选的引文和版别窗口；复用原判断，不建立新读法"]
