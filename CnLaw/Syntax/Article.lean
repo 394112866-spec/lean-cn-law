@@ -1,5 +1,5 @@
 import CnLaw.Syntax.Temporal
-import CnLaw.Kernel.LegalModel.Attributes
+import CnLaw.Syntax.Sentence
 
 /-! AI: A clause layout consumes its ordered review components; it never reparses or copies the quotation. -/
 namespace CnLaw.Syntax
@@ -149,7 +149,8 @@ def ClauseTree.review (tree : ClauseTree Component)
     (put : ReviewTypeBinding → Component → Component)
     (base : LegalModel Value)
     (nonempty : tree.components.all (fun leaf => !leaf.text.isEmpty) = true := by decide)
-    (exactText : String.join (tree.components.map SourceComponent.text) = base.quotation := by decide) :
+    (exactText : String.join (tree.components.map SourceComponent.text) = base.quotation := by decide)
+    (_validTree : (tree.layout.tree? (tree.components.map SourceComponent.text)).isSome = true := by decide) :
     OrderedSourceMapping base Component :=
   tree.layout.bindReview put ⟨tree.components, nonempty, exactText⟩
 
@@ -228,7 +229,11 @@ open Lean
 
 declare_syntax_cat articleSentenceSpec
 syntax "syntax_clause " term (" subreadings_by " ident)? (" syntax_bindings " term)? " => " command : articleSentenceSpec
-syntax "syntax_tree " ident " : " term " of " term:max " at " "." "retained "
+syntax "syntax_tree " ident " : " term
+  (" deriving_model " ident " (" ident " : " term ")" " returns " term
+    " source_reading " term " assembled_value " term " review_at " term:max
+    " compatibility " "{" command* "}")?
+  (" of " term:max)? " at " "." "retained "
   term " in " ident " as " ident " aliases_by_edition " term
   (" with_review_adapter " ident)? (" subreadings_by " ident)? (" syntax_bindings " term)?
   " := " term : articleSentenceSpec
@@ -245,10 +250,24 @@ macro_rules
       match item with
       | `(articleSentenceSpec| syntax_setup $cmd:command) =>
         commands := commands.push cmd
-      | `(articleSentenceSpec| syntax_tree $mapping:ident : $component:term of $base:term at .retained
-          $editions:term in $family:ident as $history:ident aliases_by_edition $names:term
+      | `(articleSentenceSpec| syntax_tree $mapping:ident : $component:term
+          $[deriving_model $model:ident ($instant:ident : $index:term) returns $valueType:term
+            source_reading $reading:term assembled_value $value:term review_at $reviewIndex:term
+            compatibility { $viewsBefore:command* }]?
+          $[of $existingBase:term]? at .retained $editions:term in $family:ident as $history:ident aliases_by_edition $names:term
           $[with_review_adapter $adapter:ident]? $[subreadings_by $extract:ident]?
           $[syntax_bindings $put:term]? := $tree:term) =>
+        let base ← match model, instant, index, valueType, reading, value, reviewIndex, viewsBefore,
+            existingBase with
+          | some model, some instant, some index, some valueType, some reading, some value,
+              some reviewIndex, some viewsBefore, none =>
+            commands := commands.push (← `(@[legal_model] def $model ($instant : $index) :
+              LegalModel $valueType := ⟨$reading, $value⟩))
+            commands := commands ++ viewsBefore
+            `(($model $reviewIndex))
+          | none, _, _, _, _, _, _, _, some chosen => pure chosen
+          | _, _, _, _, _, _, _, _, _ =>
+            Macro.throwErrorAt item "use exactly one inline or existing clause model"
         let authored := mkIdentFrom mapping (mapping.getId.str "syntax")
         commands := commands.push (← `(@[legal_auxiliary "定稿句法树的机器生成引用"]
           def $authored : ClauseTree $component := $tree))

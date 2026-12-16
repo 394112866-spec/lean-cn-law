@@ -1253,6 +1253,7 @@ import CnLaw.Findings.NationalZ3Discoveries
 import CnLaw.Syntax.Article
 import CnLaw.Syntax.Continuity
 import CnLaw.Syntax.Projection
+import CnLaw.Syntax.Sentence
 import CnLaw.Syntax.Temporal
 
 /-!
