@@ -8,6 +8,7 @@ open CnLaw.LegalModel
 
 inductive Layout where
   | token (slot : Option Lean.Name := none)
+  | anchored (expected : Anchor)
   | span (count : Nat)
   | phrase (kind : PhraseKind) (children : List Layout)
   deriving Inhabited
@@ -17,6 +18,8 @@ mutual
     match layout, tokens with
     | .token slot, text :: rest => some ([.word text slot], rest)
     | .token _, [] => none
+    | .anchored expected, text :: rest => some ([.word text (some expected.slot)], rest)
+    | .anchored _, [] => none
     | .span count, xs =>
       if count ≤ xs.length then some ((xs.take count).map (fun text => .word text), xs.drop count)
       else none
@@ -34,9 +37,21 @@ mutual
       return (left ++ right, remaining)
 end
 
+mutual
+  def Layout.requiredAnchors : Layout → List Anchor
+    | .anchored expected => [expected]
+    | .phrase _ children => Layout.requiredAnchorsList children
+    | _ => []
+  def Layout.requiredAnchorsList : List Layout → List Anchor
+    | [] => []
+    | first :: rest => first.requiredAnchors ++ Layout.requiredAnchorsList rest
+end
+
 def Layout.tree? (layout : Layout) (tokens : List String) : Option Tree := do
   let ([tree], []) ← layout.fill tokens | none
-  return tree
+  if layout.requiredAnchors.all (fun expected =>
+      tree.anchors.filter (fun anchor => anchor.slot == expected.slot) == [expected]) then
+    some tree else none
 
 /-- AI: A typed subreading retained from a named candidate, not a synthetic parser interpretation. -/
 structure ArticleSubreading where

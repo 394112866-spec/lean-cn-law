@@ -1,0 +1,48 @@
+import CnLaw.Syntax.Article
+
+/-! AI: One typed projection supplies the grammatical anchor, the edition-bound model and
+the review binding. No token spelling is used to choose a semantic projection. -/
+namespace CnLaw.Syntax
+
+open CnLaw.LegalModel
+
+structure NodeProjection (Sentence : Type → Type) (Subject : Type) (Value : Type → Type) where
+  anchor : Anchor
+  sentence : BoundSentenceSyntax Sentence Subject
+  project : ∀ Instant : Type, Value Instant
+
+def NodeProjection.layout (node : NodeProjection Sentence Subject Value) : Layout :=
+  .anchored node.anchor
+
+def NodeProjection.review (node : NodeProjection Sentence Subject Value) : ReviewTypeBinding :=
+  .reducedTermAtType node.project
+
+def NodeProjection.modelAt? (node : NodeProjection Sentence Subject Value)
+    (selected : ReadingTree) (Instant : Type) : Option (LegalModel (Value Instant)) :=
+  let original := (node.sentence.model Instant).reading.source
+  let target := selected.reading.source
+  if original.provision.law == target.provision.law &&
+      original.provision.article == target.provision.article &&
+      original.provision.paragraph == target.provision.paragraph &&
+      original.quotation == target.quotation then
+    selected.project? node.anchor.slot node.anchor.role (node.project Instant)
+  else none
+
+def NodeProjection.modification {Sentence Value : Type → Type} {Subject : Type} (sentence : BoundSentenceSyntax Sentence Subject)
+    (slot : Lean.Name) (field : ∀ {Instant : Type}, Sentence Instant → Value Instant) :
+    NodeProjection Sentence Subject (fun Instant => CnLaw.Objects.PropertyAttribution Subject (Value Instant)) :=
+  ⟨⟨slot, .modifier⟩, sentence, fun Instant => sentence.syntax.modifies field Instant⟩
+
+def NodeProjection.coordination {Sentence Left Right : Type → Type} {Subject : Type} (sentence : BoundSentenceSyntax Sentence Subject)
+    (slot : Lean.Name) (left : ∀ {Instant : Type}, Sentence Instant → Left Instant)
+    (right : ∀ {Instant : Type}, Sentence Instant → Right Instant) :
+    NodeProjection Sentence Subject
+      (fun Instant => CnLaw.Objects.PropertyCoordination Subject (Left Instant) (Right Instant)) :=
+  ⟨⟨slot, .coordination⟩, sentence, fun Instant => sentence.syntax.coordinates left right Instant⟩
+
+/-- AI: Some values have a static type even though the provenance and applicable reading vary. -/
+def NodeProjection.fixedReview (node : NodeProjection Sentence Subject (fun _ => Value)) :
+    ReviewTypeBinding :=
+  .reducedTerm (node.project CnLaw.TemporalValidity.Day)
+
+end CnLaw.Syntax

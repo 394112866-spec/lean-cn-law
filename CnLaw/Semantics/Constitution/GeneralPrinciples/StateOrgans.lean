@@ -2,7 +2,7 @@ import CnLaw.Kernel.LegalModel.EditionBindings
 import CnLaw.Kernel.LegalModel.StructuredProjection
 import CnLaw.Kernel.LegalModel.TemporalQuery
 import CnLaw.Kernel.TemporalPersonCollection
-import CnLaw.Syntax.Article
+import CnLaw.Syntax.Projection
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
 import CnLaw.Semantics.Shared.ActionVocabulary
@@ -862,11 +862,32 @@ private def article1Subreadings : Article1Paragraph2ReviewComponent → List CnL
     [CnLaw.Syntax.ArticleSubreading.ofCandidate first, CnLaw.Syntax.ArticleSubreading.ofCandidate second]
   | _ => []
 
+-- AI：同一个节点投影同时用于树、法律模型查询和前端；选择器只指向整款已定义的对象。
+@[legal_auxiliary "工人阶级领导的修饰节点，共用类型化字段"]
+private def leadershipModifier :=
+  CnLaw.Syntax.NodeProjection.modification (BoundSentenceSyntax.mk stateNatureStatement (·.organization.id))
+    `leadership (·.leadership)
+
+@[legal_auxiliary "以工农联盟为基础的修饰节点，共用类型化字段"]
+private def foundationModifier :=
+  CnLaw.Syntax.NodeProjection.modification (BoundSentenceSyntax.mk stateNatureStatement (·.organization.id))
+    `foundation (·.foundation)
+
+@[legal_auxiliary "人民民主专政修饰节点，共用类型化字段"]
+private def systemModifier :=
+  CnLaw.Syntax.NodeProjection.modification (BoundSentenceSyntax.mk stateNatureStatement (·.organization.id))
+    `politicalSystem (Value := fun _ => PoliticalSystem) (·.politicalSystem)
+
+@[legal_auxiliary "将领导与基础按原文顺序并列，复用同一句对象"]
+private def leadershipFoundationCoordination :=
+  CnLaw.Syntax.NodeProjection.coordination (BoundSentenceSyntax.mk stateNatureStatement (·.organization.id))
+    `coordination (·.leadership) (·.foundation)
+
 reviewed_article article1Formalization where
   syntax_clause (.phrase .sentence [.span 2, .phrase .nominal [.phrase .coordination [
-      .phrase .modifier [.span 3, .token (some `leadership)], .token (some `coordination),
-      .phrase .modifier [.span 6, .token (some `foundation)]],
-    .phrase .modifier [.token, .token (some `politicalSystem)], .span 2], .token]) =>
+      .phrase .modifier [.span 3, leadershipModifier.layout], leadershipFoundationCoordination.layout,
+      .phrase .modifier [.span 6, foundationModifier.layout]],
+    .phrase .modifier [.token, systemModifier.layout], .span 2], .token]) =>
     reviewed_clause constitutionalStateNatureComponents : StateNatureComponent of_temporal stateNatureStatement
       at .retained stateStatusArticle.editions in constitutionFamily as article1StateNatureHistory
       aliases_by_edition [(.enacted1982, "article1StateNatureHistory1982"), (.amended1988, "article1StateNatureHistory1988"), (.amended1993, "article1StateNatureHistory1993"), (.amended1999, "article1StateNatureHistory1999"), (.amended2004, "article1StateNatureHistory2004"), (.amended2018, "article1StateNatureHistory2018")]
@@ -878,8 +899,8 @@ reviewed_article article1Formalization where
             PropertyAttribution CollectiveConcept TemporalPersonStatus)⟩, [⟨"身份限定", "工人身份限定所涉阶级，不直接推出阶级成员资格。"⟩], [.conclusion, .scopeFacets]⟩,
           ⟨"阶级", "collective", "这里指工人阶级，是时变的人的集合，不是组织。本款不登记具体成员。", ⟨.polymorphicTerm ``workerClassFor⟩, [⟨"集合范围", "指工人阶级这一时变人的集合，不指组织，也不列举成员。"⟩], [.conclusion, .scopeFacets]⟩,
           ⟨"领导", "action", "工人阶级的领导动作；保留同一动作标识并绑定本款解释。", ⟨.term workerLeadershipAction⟩, [⟨"动作范围", "限于工人阶级的领导，不直接认定某机关或个人有具体权限。"⟩], [.conclusion, .scopeFacets]⟩,
-          ⟨"的", "modification", "把工人阶级领导标记为同一国家的性质。", ⟨.sentenceModification sentence (·.leadership)⟩, [⟨"修饰范围", "只把工人阶级领导归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
-          ⟨"、", "coordination", "构成并列关系：连接领导性质和基础性质，两项指向同一主体。", ⟨.sentenceCoordination sentence (·.leadership) (·.foundation)⟩, [⟨"并列范围", "只连接领导性质和基础性质，不表示二者互为条件。"⟩], [.conclusion, .scopeFacets]⟩,
+          ⟨"的", "modification", "把工人阶级领导标记为同一国家的性质。", ⟨leadershipModifier.review⟩, [⟨"修饰范围", "只把工人阶级领导归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
+          ⟨"、", "coordination", "构成并列关系：连接领导性质和基础性质，两项指向同一主体。", ⟨leadershipFoundationCoordination.review⟩, [⟨"并列范围", "只连接领导性质和基础性质，不表示二者互为条件。"⟩], [.conclusion, .scopeFacets]⟩,
           ⟨"以", "relation", "引出「以……为基础」的关系，后接作为基础的对象。", ⟨.sentenceField sentence (·.foundation)⟩, [⟨"关系起点", "仅在「以……为基础」结构中引出作为基础的工农联盟。"⟩], [.conclusion, .scopeFacets]⟩,
           ⟨"工", "qualifier", "指工人，复用「工人阶级」中的同一个时变身份。", ⟨.term workerStatus⟩, [⟨"身份范围", "用于识别同一时点的工人候选，不直接认定联盟成员。"⟩], [.conclusion, .scopeFacets]⟩,
           ⟨"农", "qualifier", "指农民，复用时变个人身份；本款不规定具体认定标准。", ⟨.term peasantStatus⟩, [⟨"身份范围", "用于识别同一时点的农民候选，不直接认定联盟成员。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -888,9 +909,9 @@ reviewed_article article1Formalization where
               _, (fun {Instant : Type} => workerPeasantCandidatesAt_of_known (Instant := Instant))⟩]⟩, [⟨"集合范围", "工农联盟是独立的时变人的集合；工、农的并集只是候选范围。"⟩], [.conclusion, .scopeFacets]⟩,
           ⟨"为", "relation", "与「以」配对，连接工农联盟和基础限定。", ⟨.sentenceField sentence (·.foundation)⟩, [⟨"关系连接", "与「以」配对，把工农联盟接到基础限定，不是独立的等同判断。"⟩], [.conclusion, .scopeFacets]⟩,
           ⟨"基础", "qualifier", "限定工农联盟与国家的基础关系；按时点读取本款解释。", ⟨.term (⟨.foundation, stateNatureReadings⟩ : TemporalQualifier)⟩, [⟨"限定范围", "只限定工农联盟相对于国家的基础关系，不是第二款的根本制度。"⟩], [.conclusion, .scopeFacets]⟩,
-          ⟨"的", "modification", "把工农联盟为基础标记为同一国家的性质。", ⟨.sentenceModification sentence (·.foundation)⟩, [⟨"修饰范围", "只把以工农联盟为基础归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
+          ⟨"的", "modification", "把工农联盟为基础标记为同一国家的性质。", ⟨foundationModifier.review⟩, [⟨"修饰范围", "只把以工农联盟为基础归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
           ⟨"人民民主专政", "system", "对象类别是政治制度。", ⟨.term peoplesDemocraticDictatorshipConcept⟩, [⟨"概念范围", "指人民民主专政这一政治制度，不从词项推出具体机关权限。"⟩], [.conclusion, .scopeFacets]⟩,
-          ⟨"的", "modification", "把人民民主专政制度标记为同一国家的性质。", ⟨.property (stateNatureStatement Day).expected (·.organization.id) (·.politicalSystem)⟩, [⟨"修饰范围", "只把人民民主专政这一制度归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
+          ⟨"的", "modification", "把人民民主专政制度标记为同一国家的性质。", ⟨systemModifier.fixedReview⟩, [⟨"修饰范围", "只把人民民主专政这一制度归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
           ⟨"社会主义", "ideology", "此词项引用同一时变社会主义概念；具体含义按查询时点和法源取得。", ⟨.polymorphicTerm ``socialistIdeologyBy⟩, [⟨"概念范围", "指国家性质中的时变社会主义概念，具体含义按时点和法源核对，不指制度集合。"⟩], [.conclusion, .scopeFacets]⟩,
           ⟨"国家", "organizationType", "「国家」是本款赋予该组织的类别属性，不是另一个组织。", ⟨.term article1StateCategoryConcept⟩, [⟨"类别范围", "本款只给该组织作明文归类；国家类别的含义可依法源和时点区分，本款不是其他组织的认定标准。"⟩], [.conclusion, .scopeFacets]⟩,
           ⟨"。", "punctuation", "同一组织的五项属性：国家类别、工人阶级领导、以工农联盟为基础、人民民主专政、社会主义。", ⟨.termAtType (fun Instant => (stateNatureStatement Instant).expected)⟩,
@@ -1034,17 +1055,14 @@ example :
 def stateNatureLeadershipModelsAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
     (readingAt : ConceptReading → Instant → Bool) (instant : Instant) :=
   (stateNatureSyntaxAt clock readingAt instant).filterMap fun entry =>
-    let sentence := (BoundSentenceSyntax.mk stateNatureStatement (·.organization.id)).syntax
-    entry.project? `leadership .modifier (sentence.modifies (·.leadership) Instant)
+    leadershipModifier.modelAt? entry Instant
 
 /-- AI：顿号投影出并列关系，保持领导与基础的原文顺序。 -/
 @[legal_auxiliary "仅将选定句法的并列结构投影成有据模型"]
 def stateNatureCoordinationModelsAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
     (readingAt : ConceptReading → Instant → Bool) (instant : Instant) :=
   (stateNatureSyntaxAt clock readingAt instant).filterMap fun entry =>
-    let sentence := (BoundSentenceSyntax.mk stateNatureStatement (·.organization.id)).syntax
-    entry.project? `coordination .coordination
-      (sentence.coordinates (·.leadership) (·.foundation) Instant)
+    leadershipFoundationCoordination.modelAt? entry Instant
 
 -- AI：端到端执行检查，不以大规模定义展开冒充法律命题证明。
 #guard ((stateNatureLeadershipModelsAt CnLaw.TemporalValidity.dateClock

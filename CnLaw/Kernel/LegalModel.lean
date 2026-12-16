@@ -801,6 +801,9 @@ inductive ReviewTypeBinding where
   | polymorphicTerm (declaration : Lean.Name)
   /-- AI: An inline typed value at an arbitrary instant type, without a helper declaration. -/
   | termAtType {α : Type → Type} (value : (Instant : Type) → α Instant)
+  /-- AI: Show a computed structural projection, rather than its forwarding declaration. -/
+  | reducedTerm {α : Type} (value : α)
+  | reducedTermAtType {α : Type → Type} (value : (Instant : Type) → α Instant)
   | polymorphicTermWithExamples (declaration : Lean.Name) (examples : List ReviewExample)
   | alternativePolymorphicTerm (declaration : Lean.Name)
   | termWithExamples {α : Type} (value : α) (examples : List ReviewExample)
