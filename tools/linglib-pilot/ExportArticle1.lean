@@ -1,0 +1,5 @@
+import ExportCompiledSyntax
+import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
+
+#eval LinglibPilot.dumpCompiledSyntax
+  CnLaw.Semantics.Constitution.StateInstitutions.article1Formalization.reviewProjection

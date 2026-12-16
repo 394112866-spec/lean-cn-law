@@ -17,3 +17,12 @@ bash tools/linglib-pilot/run.sh /path/to/linglib
 ```
 
 脚本只构建指定的四个 Linglib 模块与其编译依赖。测试使用已有 Mathlib 缓存，未测新环境首次下载安装耗时。源码中的词表是第一条试点输入，通用检查不按条号或词面作特殊判断，也不会写入正式法律模型。
+
+
+## 检查正式声明，而不是重复录入试点词表
+
+```sh
+bash tools/linglib-pilot/run-compiled.sh /path/to/linglib
+```
+
+此入口从 `article1Formalization` 机器生成的 `reviewProjection` 读取实际句法；不维护另一份词表、结构边或版本名单。检查器验证法源标识不重复、图确实是一棵有根树、叶节点按顺序还原引文。发生差异时以法、版别、条款和句子键定位失败，不改选候选。树中的边仅表示短语包含关系，不假装是已经推导出的中心词依存边。它不会决定某个法律解释是否采用，也不会把旧的 CCG 试验候选发到前端。
