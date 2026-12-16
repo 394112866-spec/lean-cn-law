@@ -118,6 +118,27 @@ def Family.pinnedText [DecidableEq α] (family : Family α) (edition : α) : Opt
   let [row] := family.pinnedVersions.filter (fun item => item.1 == edition) | none
   if row.2.reference == reference && row.2.text.instrument == family.instrument then some row.2.text else none
 
+/-- Commencement evidence may exist without a pinned consolidated text. -/
+structure WindowEvidence (α : Type) where
+  edition : α
+  window : TemporalValidity.ProvisionWindow
+  source : String
+
+/-- Look up a unique window for an exact edition reference. A pinned text, when present,
+must agree with any separately supplied window; duplicate or foreign evidence is not guessed. -/
+def Family.windowFor? [DecidableEq α] (family : Family α) (evidence : List (WindowEvidence α))
+    (ref : Reference) : Option TemporalValidity.ProvisionWindow := do
+  let [entry] := family.registered.filter (fun item => item.2.reference == ref) | none
+  let pinned := (family.pinnedText entry.1).map Version.validityWindow
+  match evidence.filter (fun item => item.edition == entry.1) with
+  | [] => pinned
+  | [witness] =>
+      if witness.source == "" then none
+      else match pinned with
+      | none => some witness.window
+      | some w => if w == witness.window then pinned else none
+  | _ => none
+
 /-- 只取专题明确列出的已固定正文，仍不决定个案适用。 -/
 def Family.scopedVersions [DecidableEq α] (family : Family α) (editions : List α) : List Version :=
   editions.eraseDups.filterMap family.pinnedText

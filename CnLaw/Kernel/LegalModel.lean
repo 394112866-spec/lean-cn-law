@@ -38,6 +38,19 @@ structure RequiredEditionContext where
   source : SourceText
   window : CnLaw.TemporalValidity.ProvisionWindow
 
+/-- Cite an already modeled sentence rather than copy its source text. -/
+def RequiredEditionContext.fromModel (model : LegalModel α)
+    (window : CnLaw.TemporalValidity.ProvisionWindow) : RequiredEditionContext :=
+  ⟨model.reading.source, window⟩
+
+/-- Default source window of the exact statute edition, before any clause-specific override. -/
+def editionWindowFor? [DecidableEq β] (family : CnLaw.Edition.Family β)
+    (evidence : List (CnLaw.Edition.WindowEvidence β)) (provision : Provision) :
+    Option CnLaw.TemporalValidity.ProvisionWindow :=
+  match provision.law with
+  | .registered instrument => family.windowFor? evidence ⟨instrument, provision.edition⟩
+  | _ => none
+
 /-- 精确匹配法、版别以及已登记的出处与引文，不接受仅条款号相同。 -/
 def RequiredEditionContext.admittedIn (context : RequiredEditionContext)
     (target : SourceText) (registered : List SourceText) : Bool :=
@@ -317,6 +330,17 @@ def Versioned.EditionCase.retained [DecidableEq β] {family : CnLaw.Edition.Fami
     (registered : editions.all (fun edition => (family.reference? edition).isSome) = true := by decide) :
     Versioned.EditionCase family δ :=
   ⟨editions,article,paragraph,quotation,describe,parameters,nonempty,registered⟩
+
+/-- Reuse a typed sentence in explicitly verified editions, deriving address, text and interpretation
+from the sentence itself. Retention does not extend to unlisted editions. -/
+def Versioned.EditionCase.fromModel [DecidableEq β] {family : CnLaw.Edition.Family β}
+    (editions : List β) (model : LegalModel α)
+    (_sameLaw : model.provision.law = .registered family.instrument := by decide)
+    (nonempty : editions.isEmpty = false := by decide)
+    (registered : editions.all (fun edition => (family.reference? edition).isSome) = true := by decide) :
+    Versioned.EditionCase family α :=
+  .retained editions model.provision.article model.provision.paragraph model.quotation
+    (fun source => { model.reading with source }) model.expected nonempty registered
 
 def Versioned.EditionCase.inputs [DecidableEq β] {family : CnLaw.Edition.Family β}
     (c : Versioned.EditionCase family δ) : List (Interpretation.Reading SourceText × δ) :=
@@ -697,6 +721,12 @@ structure OrderedSourceMapping {α : Type} (model : LegalModel α) (β : Type u)
   components : List (SourceComponent β)
   nonempty : components.all (fun c => !c.text.isEmpty) = true := by decide
   exactQuotation : String.join (components.map SourceComponent.text) = model.quotation := by decide
+
+/-- Carry typed review fields over only when the target has provably identical quotation text. -/
+def OrderedSourceMapping.onSameText {α γ : Type} {β : Type u}
+    {base : LegalModel α} {target : LegalModel γ} (mapping : OrderedSourceMapping base β)
+    (same : target.quotation = base.quotation) : OrderedSourceMapping target β :=
+  ⟨mapping.components, mapping.nonempty, mapping.exactQuotation.trans same.symm⟩
 
 /-- 明列模型的原文术语与类型化值精确对应。映射关联实际模型声明（包括版别），
 正面表内的每个词组非空、互不重复，且它们的值恰好覆盖模型明列集合。

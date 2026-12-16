@@ -245,9 +245,7 @@ private def stateNatureReading : ConceptReading :=
 
 @[legal_auxiliary "从统一版别取得该法源的效力窗口"]
 private def constitutionEffectFor (provision : CnLaw.LawSource.Provision) : Option ProvisionWindow :=
-  (constitutionEditionWindows.find? fun row =>
-    (constitutionFamily.reference? row.1).any fun ref =>
-      provision.law == .registered ref.instrument && provision.edition == ref.key).map (·.2.1)
+  editionWindowFor? constitutionFamily constitutionEditionWindows provision
 
 @[legal_auxiliary "第一款的同文法源定位，供同款各词项复用"]
 private def stateNatureReadings := readingsOfRetainedArticle1 "1" stateNatureReading
@@ -758,6 +756,19 @@ example (inputs : FundamentalSystemStatementInputs) (day : Day)
 def isLeadershipFeature (feature : Option (OrgId × Action)) (leader : OrgId) (act : Action) : Prop :=
   feature = some (leader, act)
 
+@[legal_model, legal_non_action] structure SystemProhibitionRule where
+  normState : OrgId
+  action : Action
+  systemKind : IdeologicalSystemClass
+  deriving DecidableEq
+
+/-- 可逐句对照的结构描述；时间条件另由同一个效力对象保存。 -/
+@[legal_model, legal_non_action] inductive Article1Paragraph2Statement where
+  | fundamentalSystem (designation : StateSystemAttribute)
+  | essentialCharacteristic (leader : OrgId) (act : Action)
+  | prohibition (rule : SystemProhibitionRule)
+  deriving DecidableEq
+
 private def partyLeadershipReading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText :=
   {
     aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
@@ -768,13 +779,16 @@ private def partyLeadershipReading : CnLaw.Interpretation.Reading CnLaw.LawSourc
 @[legal_auxiliary "中国共产党语境中的领导动作；不从动作标识推定具体职权"]
 def partyLeadershipAction : TemporalAction := ⟨.lead, [partyLeadershipReading]⟩
 
+@[legal_model] def partyLeadershipStatement : LegalModel Article1Paragraph2Statement :=
+  ⟨partyLeadershipReading, .essentialCharacteristic CPC.id partyLeadershipAction.id⟩
+
 @[legal_auxiliary "选择已绑定的候选解释，不表示条文列举了两个制度名称"] inductive Article1ProtectionTarget where
   | socialistClass | chineseSystemAtDate
   deriving DecidableEq
 
 @[legal_auxiliary "同款新增中句是该项限缩候选的必要语境；不是把前句结论强加给末句"]
 def protectionReadingContext : RequiredEditionContext :=
-  ⟨partyLeadershipReading.source, article1Paragraph2Window⟩
+  RequiredEditionContext.fromModel partyLeadershipStatement article1Paragraph2Window
 
 @[legal_auxiliary "限缩读法复用所选社会主义判据；只有两项归类均确认才生成单元素集合"]
 def FundamentalSystemStatementInputs.selectsDatedChineseSystemAt
@@ -832,12 +846,6 @@ def Article1ProtectionTarget.includes (reading : Article1ProtectionTarget)
   target : IdeologicalSystemClass
   deriving DecidableEq
 
-@[legal_model, legal_non_action] structure SystemProhibitionRule where
-  normState : OrgId
-  action : Action
-  systemKind : IdeologicalSystemClass
-  deriving DecidableEq
-
 @[legal_auxiliary "从已有规则生成指定主体的行为描述"] def SystemProhibitionRule.forActor (rule : SystemProhibitionRule)
     (actor : SystemProhibitionActor) : ProhibitedSystemAct :=
   ⟨actor, rule.normState, rule.action, rule.systemKind⟩
@@ -851,12 +859,6 @@ def Article1ProtectionTarget.includes (reading : Article1ProtectionTarget)
     (prohibited : ProhibitedSystemAct → Prop) : Prop :=
   ∀ actor : SystemProhibitionActor, prohibited (rule.forActor actor)
 
-/-- 可逐句对照的结构描述；时间条件另由同一个效力对象保存。 -/
-@[legal_model, legal_non_action] inductive Article1Paragraph2Statement where
-  | fundamentalSystem (designation : StateSystemAttribute)
-  | essentialCharacteristic (leader : OrgId) (act : Action)
-  | prohibition (rule : SystemProhibitionRule)
-  deriving DecidableEq
 
 open CnLaw.Semantics.Shared.LegalIdentityRelations
 
@@ -954,9 +956,6 @@ def systemUnderminingAction : TemporalAction :=
 
 @[legal_model] def fundamentalSystemStatement : LegalModel Article1Paragraph2Statement :=
   ⟨socialistFundamentalReading, .fundamentalSystem prcFundamentalSystemAttribute⟩
-
-@[legal_model] def partyLeadershipStatement : LegalModel Article1Paragraph2Statement :=
-  ⟨partyLeadershipReading, .essentialCharacteristic CPC.id partyLeadershipAction.id⟩
 
 @[legal_model] def prcSystemProhibitionRule : SystemProhibitionRule :=
   ⟨PRC.id, systemUnderminingAction.id, prcFundamentalSystemAttribute.admissibleClass⟩
@@ -1554,21 +1553,13 @@ private def prohibitionScope (hasRestrictiveContext : Bool) : List ReviewScopeFa
       (.alternativePolymorphicTerm ``Article1InstantInputs.protectionSetsAt), [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩,
     ⟨"。", "punctuation", "该时点的全称禁令；主体和制度事实不因同属一天而合并。", .typed .sentenceEnd (.polymorphicTerm ``Article1InstantProhibitionFormulaContext.holdsAt), (prohibitionScope true), [.conclusion, .scopeFacets]⟩] }
 
-/-- 跨版定序映射复用同一词项模型；只有逐字相等的独立法源才能绑定。 -/
-@[legal_auxiliary "仅把编译证明一致的定序词项附到另一条法源"]
-private def retainComponents {α γ : Type} {β : Type u} {base : LegalModel α} {target : LegalModel γ}
-    (mapping : OrderedSourceMapping base β) (same : target.quotation = base.quotation) :
-    OrderedSourceMapping target β :=
-  ⟨mapping.components, mapping.nonempty, mapping.exactQuotation.trans same.symm⟩
-
 @[legal_versioned_model] def article1LeadershipHistory :=
   LegalModel.Versioned.fromEditions constitutionFamily id [
-    .retained [.amended2018] 1 "2" partyLeadershipStatement.quotation
-      (fun src => { partyLeadershipStatement.reading with source := src }) partyLeadershipStatement.expected
+    .fromModel [.amended2018] partyLeadershipStatement
   ] (namedProjections := [(.amended2018, "article1LeadershipHistory2018")])
 
 @[legal_model] def article1LeadershipHistory2018Components :
-    OrderedSourceMapping article1LeadershipHistory2018 Article1Paragraph2ReviewComponent := retainComponents (target := article1LeadershipHistory2018) partyLeadershipComponents rfl
+    OrderedSourceMapping article1LeadershipHistory2018 Article1Paragraph2ReviewComponent := OrderedSourceMapping.onSameText (target := article1LeadershipHistory2018) partyLeadershipComponents rfl
 
 @[legal_auxiliary "汇总中句历史法源供核对必要语境"]
 private def protectionContextSources : List CnLaw.LawSource.SourceText :=
@@ -1639,46 +1630,44 @@ example (inputs : FundamentalSystemStatementInputs) (target : PoliticalSystemId)
 
 @[legal_versioned_model] def article1StateNatureHistory :=
   LegalModel.Versioned.fromEditions constitutionFamily id [
-    .retained article1RetainedEditions 1 "1" constitutionalStateNature.quotation
-      (fun src => { constitutionalStateNature.reading with source := src }) article1StateNatureAssertion
+    .fromModel article1RetainedEditions
+      ⟨constitutionalStateNature.reading, article1StateNatureAssertion⟩
   ] (namedProjections := [(.enacted1982, "article1StateNatureHistory1982"), (.amended1988, "article1StateNatureHistory1988"), (.amended1993, "article1StateNatureHistory1993"), (.amended1999, "article1StateNatureHistory1999"), (.amended2004, "article1StateNatureHistory2004"), (.amended2018, "article1StateNatureHistory2018")])
 
 @[legal_model] def article1StateNatureHistory1982Components :
-    OrderedSourceMapping article1StateNatureHistory1982 StateNatureComponent := retainComponents (target := article1StateNatureHistory1982) constitutionalStateNatureComponents rfl
+    OrderedSourceMapping article1StateNatureHistory1982 StateNatureComponent := OrderedSourceMapping.onSameText (target := article1StateNatureHistory1982) constitutionalStateNatureComponents rfl
 @[legal_model] def article1StateNatureHistory1988Components :
-    OrderedSourceMapping article1StateNatureHistory1988 StateNatureComponent := retainComponents (target := article1StateNatureHistory1988) constitutionalStateNatureComponents rfl
+    OrderedSourceMapping article1StateNatureHistory1988 StateNatureComponent := OrderedSourceMapping.onSameText (target := article1StateNatureHistory1988) constitutionalStateNatureComponents rfl
 @[legal_model] def article1StateNatureHistory1993Components :
-    OrderedSourceMapping article1StateNatureHistory1993 StateNatureComponent := retainComponents (target := article1StateNatureHistory1993) constitutionalStateNatureComponents rfl
+    OrderedSourceMapping article1StateNatureHistory1993 StateNatureComponent := OrderedSourceMapping.onSameText (target := article1StateNatureHistory1993) constitutionalStateNatureComponents rfl
 @[legal_model] def article1StateNatureHistory1999Components :
-    OrderedSourceMapping article1StateNatureHistory1999 StateNatureComponent := retainComponents (target := article1StateNatureHistory1999) constitutionalStateNatureComponents rfl
+    OrderedSourceMapping article1StateNatureHistory1999 StateNatureComponent := OrderedSourceMapping.onSameText (target := article1StateNatureHistory1999) constitutionalStateNatureComponents rfl
 @[legal_model] def article1StateNatureHistory2004Components :
-    OrderedSourceMapping article1StateNatureHistory2004 StateNatureComponent := retainComponents (target := article1StateNatureHistory2004) constitutionalStateNatureComponents rfl
+    OrderedSourceMapping article1StateNatureHistory2004 StateNatureComponent := OrderedSourceMapping.onSameText (target := article1StateNatureHistory2004) constitutionalStateNatureComponents rfl
 @[legal_model] def article1StateNatureHistory2018Components :
-    OrderedSourceMapping article1StateNatureHistory2018 StateNatureComponent := retainComponents (target := article1StateNatureHistory2018) constitutionalStateNatureComponents rfl
+    OrderedSourceMapping article1StateNatureHistory2018 StateNatureComponent := OrderedSourceMapping.onSameText (target := article1StateNatureHistory2018) constitutionalStateNatureComponents rfl
 
 @[legal_versioned_model] def article1FundamentalSystemHistory :=
   LegalModel.Versioned.fromEditions constitutionFamily id [
-    .retained article1RetainedEditions 1 "2" fundamentalSystemStatement.quotation
-      (fun src => { fundamentalSystemStatement.reading with source := src }) fundamentalSystemStatement.expected
+    .fromModel article1RetainedEditions fundamentalSystemStatement
   ] (namedProjections := [(.enacted1982, "article1FundamentalSystemHistory1982"), (.amended1988, "article1FundamentalSystemHistory1988"), (.amended1993, "article1FundamentalSystemHistory1993"), (.amended1999, "article1FundamentalSystemHistory1999"), (.amended2004, "article1FundamentalSystemHistory2004"), (.amended2018, "article1FundamentalSystemHistory2018")])
 
 @[legal_model] def article1FundamentalSystemHistory1982Components :
-    OrderedSourceMapping article1FundamentalSystemHistory1982 Article1Paragraph2ReviewComponent := retainComponents (target := article1FundamentalSystemHistory1982) fundamentalSystemComponents rfl
+    OrderedSourceMapping article1FundamentalSystemHistory1982 Article1Paragraph2ReviewComponent := OrderedSourceMapping.onSameText (target := article1FundamentalSystemHistory1982) fundamentalSystemComponents rfl
 @[legal_model] def article1FundamentalSystemHistory1988Components :
-    OrderedSourceMapping article1FundamentalSystemHistory1988 Article1Paragraph2ReviewComponent := retainComponents (target := article1FundamentalSystemHistory1988) fundamentalSystemComponents rfl
+    OrderedSourceMapping article1FundamentalSystemHistory1988 Article1Paragraph2ReviewComponent := OrderedSourceMapping.onSameText (target := article1FundamentalSystemHistory1988) fundamentalSystemComponents rfl
 @[legal_model] def article1FundamentalSystemHistory1993Components :
-    OrderedSourceMapping article1FundamentalSystemHistory1993 Article1Paragraph2ReviewComponent := retainComponents (target := article1FundamentalSystemHistory1993) fundamentalSystemComponents rfl
+    OrderedSourceMapping article1FundamentalSystemHistory1993 Article1Paragraph2ReviewComponent := OrderedSourceMapping.onSameText (target := article1FundamentalSystemHistory1993) fundamentalSystemComponents rfl
 @[legal_model] def article1FundamentalSystemHistory1999Components :
-    OrderedSourceMapping article1FundamentalSystemHistory1999 Article1Paragraph2ReviewComponent := retainComponents (target := article1FundamentalSystemHistory1999) fundamentalSystemComponents rfl
+    OrderedSourceMapping article1FundamentalSystemHistory1999 Article1Paragraph2ReviewComponent := OrderedSourceMapping.onSameText (target := article1FundamentalSystemHistory1999) fundamentalSystemComponents rfl
 @[legal_model] def article1FundamentalSystemHistory2004Components :
-    OrderedSourceMapping article1FundamentalSystemHistory2004 Article1Paragraph2ReviewComponent := retainComponents (target := article1FundamentalSystemHistory2004) fundamentalSystemComponents rfl
+    OrderedSourceMapping article1FundamentalSystemHistory2004 Article1Paragraph2ReviewComponent := OrderedSourceMapping.onSameText (target := article1FundamentalSystemHistory2004) fundamentalSystemComponents rfl
 @[legal_model] def article1FundamentalSystemHistory2018Components :
-    OrderedSourceMapping article1FundamentalSystemHistory2018 Article1Paragraph2ReviewComponent := retainComponents (target := article1FundamentalSystemHistory2018) fundamentalSystemComponents rfl
+    OrderedSourceMapping article1FundamentalSystemHistory2018 Article1Paragraph2ReviewComponent := OrderedSourceMapping.onSameText (target := article1FundamentalSystemHistory2018) fundamentalSystemComponents rfl
 
 @[legal_versioned_model] def article1ProhibitionHistory :=
   LegalModel.Versioned.fromEditions constitutionFamily id [
-    .retained article1RetainedEditions 1 "2" fundamentalSystemProhibition.quotation
-      (fun src => { fundamentalSystemProhibition.reading with source := src }) fundamentalSystemProhibition.expected
+    .fromModel article1RetainedEditions fundamentalSystemProhibition
   ] (namedProjections := [(.enacted1982, "article1ProhibitionHistory1982"), (.amended1988, "article1ProhibitionHistory1988"), (.amended1993, "article1ProhibitionHistory1993"), (.amended1999, "article1ProhibitionHistory1999"), (.amended2004, "article1ProhibitionHistory2004"), (.amended2018, "article1ProhibitionHistory2018")])
 
 @[legal_model] def article1ProhibitionHistory1982Components :

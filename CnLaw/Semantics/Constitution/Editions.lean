@@ -41,19 +41,16 @@ def edition2018 : CnLaw.Edition.Version :=
 def enacted1982Window : CnLaw.TemporalValidity.ProvisionWindow :=
   ⟨.corpus "constitution-history/edition-1982.txt", 19821204, some (19880412, .superseded)⟩
 
-/-- 已核对施行公告的1982宪法及修正文本；不假定重建文本是独立固定正文。 -/
-@[legal_auxiliary "统一版别目录投影；不另行定义宪法版别的生效时间"]
-def constitutionEditionWindows :
-    List (Edition × CnLaw.TemporalValidity.ProvisionWindow × String) :=
-  [(.enacted1982, enacted1982Window, "https://www.gov.cn/gongbao/shuju/1982/gwyb198220.pdf#page=3"),
-   (.amended1988, ⟨.corpus "constitution-history/amendment-1988.txt", 19880412,
-       some (19930329, .superseded)⟩, "https://www.hzrd.gov.cn/wsxflszlclg/xx/zhrmghgxf/lcxfxza/index.html"),
-   (.amended1993, ⟨.corpus "constitution-history/amendment-1993.txt", 19930329,
-       some (19990315, .superseded)⟩, "https://www.hzrd.gov.cn/wsxflszlclg/xx/zhrmghgxf/lcxfxza/index.html"),
-   (.amended1999, ⟨.corpus "constitution-history/amendment-1999.txt", 19990315,
-       some (edition2004.firstDay, .superseded)⟩, "https://wb.flk.npc.gov.cn/xffl/PDF/1e02bf5f3d6f49079a8692e1f1cab72f.pdf#page=1"),
-   (.amended2004, edition2004.validityWindow, "CnLaw/Semantics/Constitution/Editions.lean"),
-   (.amended2018, edition2018.validityWindow, "CnLaw/Semantics/Constitution/Editions.lean")]
+/-- 只有施行证据而无独立固定整合正文的版别。固定正文的版本窗口由内核直接读取。 -/
+@[legal_auxiliary "固定施行公告的出处；不假定重建文本是独立固定正文"]
+def constitutionEditionWindows : List (CnLaw.Edition.WindowEvidence Edition) :=
+  [⟨.enacted1982, enacted1982Window, "https://www.gov.cn/gongbao/shuju/1982/gwyb198220.pdf#page=3"⟩,
+   ⟨.amended1988, ⟨.corpus "constitution-history/amendment-1988.txt", 19880412,
+       some (19930329, .superseded)⟩, "https://www.hzrd.gov.cn/wsxflszlclg/xx/zhrmghgxf/lcxfxza/index.html"⟩,
+   ⟨.amended1993, ⟨.corpus "constitution-history/amendment-1993.txt", 19930329,
+       some (19990315, .superseded)⟩, "https://www.hzrd.gov.cn/wsxflszlclg/xx/zhrmghgxf/lcxfxza/index.html"⟩,
+   ⟨.amended1999, ⟨.corpus "constitution-history/amendment-1999.txt", 19990315,
+       some (edition2004.firstDay, .superseded)⟩, "https://wb.flk.npc.gov.cn/xffl/PDF/1e02bf5f3d6f49079a8692e1f1cab72f.pdf#page=1"⟩]
 
 /-- 本法唯一版别身份关联。四次独立制宪及七次修正的日期键
 取自 corpus/constitution-history 中已固定正文或修正案的通过日期。
