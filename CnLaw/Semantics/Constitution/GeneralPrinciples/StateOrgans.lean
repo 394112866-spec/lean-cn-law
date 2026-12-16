@@ -518,18 +518,19 @@ formalized_article article1Formalization
     let context := protectionReadingContext.admittedBy article1LeadershipHistory.rules
     let sourceValid (source : CnLaw.LawSource.SourceText) (day : Day) :=
       sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) day source = true
-    let scope (kind : FundamentalSystemSubject) (restricted : Bool) (facts : SystemProhibitionCase Int) : Prop :=
-      let valid := fun (r : ConceptReading) t => facts.sourceValid r.source t
-      match kind, facts.conduct.actor with
-      | .organization, .inl organization =>
-        (({ registrationIn := if restricted then some PRC.id else none } : ActorIdentityScope).conditionAtInstant
-          facts.history valid facts.instant (.inl organization)).establishedP
-      | .person, .inr person =>
-        (({ nationalityOf := if restricted then some PRC.id else none } : ActorIdentityScope).conditionAtInstant
-          facts.history valid facts.instant (.inr person)).establishedP
+    -- AI：每个词项声明自己的主体类别与身份条件；时点查验由共享模型负责。
+    let subjectMatches (kind : FundamentalSystemSubject) (identity : ActorIdentityScope)
+        (facts : SystemProhibitionCase Int) : Prop :=
+      let actor := facts.conduct.actor
+      match kind, actor with
+      | .organization, .inl _ | .person, .inr _ =>
+        (identity.conditionAtInstant facts.history
+          (fun reading instant => facts.sourceValid reading.source instant) facts.instant actor).establishedP
       | _, _ => False
-    let candidate (kind : FundamentalSystemSubject) (restricted : Bool) (id conclusion note : String) :=
+    let subjectReading (kind : FundamentalSystemSubject) (identity : ActorIdentityScope)
+        (id conclusion note : String) :=
       let base := fundamentalSystemProhibition
+      let restricted := identity.registrationIn.isSome || identity.nationalityOf.isSome
       unverifiedScopeReading
         { base.reading with
           conclusion := conclusion
@@ -543,7 +544,7 @@ formalized_article article1Formalization
           kind := .statutoryText
           sourceTitle := "中华人民共和国宪法第1条第2款"
           scopeNote := "此处仅据条文提出竞争读法，不作为有权解释。" }
-        (scope kind restricted)
+        (subjectMatches kind identity)
         (fun facts =>
           article1Formalization.retainedWindow.statusAtInstant facts.clock facts.instant = .inForce ∧
           facts.conduct.state = base.expected.normState ∧ facts.conduct.action = base.expected.action ∧
@@ -567,14 +568,14 @@ formalized_article article1Formalization
             ⟨"条件", "限缩时核对行为时点的组织登记或个人国籍；未核事实保留为具体条件。"⟩], [.conclusion, .scopeFacets]⟩,
           .phrase .coordination "「或者」把组织与个人连接为可分别满足的主体分支。" [
             actorWord "组织" "一种主体类别，不是某个具名组织。" .organization
-              (candidate .organization false "art1.2.organization.all" "所有组织" "不以在中国注册为主体条件。")
-              (candidate .organization true "art1.2.organization.china-registered" "在中国注册的组织"
+              (subjectReading .organization {} "art1.2.organization.all" "所有组织" "不以在中国注册为主体条件。")
+              (subjectReading .organization { registrationIn := some PRC.id } "art1.2.organization.china-registered" "在中国注册的组织"
                 "按行为时点核对在中国的登记。找不到该时点的依据不等于未注册；登记不直接决定管辖权。")
               [⟨"主体类别", "指禁令中的组织主体；是否要求中国登记由所选候选解释决定。"⟩],
             .word ⟨"或者", "coordination", "任一主体类别即落入范围，不要求同时属于两类。", .ordinary (.disjunction .organization .person), [⟨"并列范围", "组织或个人满足其一即可进入对应主体范围，不要求兼具两类身份。"⟩], [.conclusion, .scopeFacets]⟩,
             actorWord "个人" "与组织并列的主体类别。" .person
-              (candidate .person false "art1.2.person.all" "所有个人" "不要求中国国籍；也不单凭本款判断个案管辖。")
-              (candidate .person true "art1.2.person.chinese-nationality" "具有中国国籍的个人"
+              (subjectReading .person {} "art1.2.person.all" "所有个人" "不要求中国国籍；也不单凭本款判断个案管辖。")
+              (subjectReading .person { nationalityOf := some PRC.id } "art1.2.person.chinese-nationality" "具有中国国籍的个人"
                 "按行为时点核对中国国籍。没有该时点的依据时保留条件，不按无国籍处理；候选未采纳。")
               [⟨"主体类别", "指禁令中的个人主体；是否要求中国国籍由所选候选解释决定。"⟩]]],
         .phrase .predicate "「破坏」及其宾语构成被禁止的行为；不在这一层判定什么实际行为构成破坏。" [
