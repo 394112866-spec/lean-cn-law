@@ -147,10 +147,6 @@ formalized_article article1Formalization
       ideology : IdeologyId
       validity : ProvisionWindow
 
-    @[legal_auxiliary "按实际时点输入社会主义的解释，复用同一共享的思想身份"]
-    def socialistIdeologyBy (readingsAt : Instant → IdeologyId → List ConceptReading) (instant : Instant) : Ideology :=
-      ⟨.socialism, readingsAt instant .socialism⟩
-
     @[legal_model, legal_non_action] inductive FundamentalSystemSubject where
       | organization | person deriving DecidableEq
 
@@ -259,8 +255,8 @@ formalized_article article1Formalization
           (CnLaw.Syntax.NodeProjection.modification sentence `politicalSystem
               (Value := fun _ => PoliticalSystem) (·.politicalSystem)).classifiedFixedLeaf
               "的" "把人民民主专政制度标记为同一国家的性质。" .fromSyntax [⟨"修饰范围", "只把人民民主专政这一制度归为同一国家的性质。"⟩] [.conclusion, .scopeFacets]],
-        (model_word ideology : IdeologyId := IdeologyId.socialism as_value _ideology =>
-          ⟨"社会主义", "ideology", "此词项引用同一时变社会主义概念；具体含义按查询时点和法源取得。", .polymorphicTerm ``socialistIdeologyBy, [⟨"概念范围", "指国家性质中的时变社会主义概念，具体含义按时点和法源核对，不指制度集合。"⟩], [.conclusion, .scopeFacets]⟩),
+        (model_word ideology : IdeologyId := IdeologyId.socialism as_value ideology =>
+          ⟨"社会主义", "ideology", "此词项引用同一时变社会主义概念；具体含义按查询时点和法源取得。", .temporalConcept ideology, [⟨"概念范围", "指国家性质中的时变社会主义概念，具体含义按时点和法源核对，不指制度集合。"⟩], [.conclusion, .scopeFacets]⟩),
         (model_word category : OrganizationCategory := ⟨stateOrgType, stateNatureReading.retained.map fun reading => { reading with
           conclusion := "本款把中华人民共和国表述为国家。"
           scopeNote := "只解释本款的国家类别及其指向，不给出其他组织成为国家的判据，也不判断国际承认。" }⟩ as_value concept =>
@@ -283,7 +279,8 @@ formalized_article article1Formalization
   history_as article1FundamentalSystemHistory :=
     .phrase .sentence "用「是」把社会主义制度与中华人民共和国的根本制度联系起来。" [
       .phrase .nominal "「社会主义」在左侧限定所指的制度范围。" [
-        .word ⟨"社会主义", "setCriterion", "词项表示时变概念对象；按实际时点另查既有通用解释，不把查询结果当作词项的类型。", .typed (.ideology .socialism) (.polymorphicTerm ``socialistIdeologyBy), [⟨"概念范围", "指首句用于制度归类的时变社会主义概念，不是制度集合本身。"⟩], [.conclusion, .scopeFacets]⟩,
+        .word ⟨"社会主义", "setCriterion", "词项表示时变概念对象；按实际时点另查既有通用解释，不把查询结果当作词项的类型。", .typed (.ideology constitutionalStateNatureComponents.ideology)
+          (.temporalConcept constitutionalStateNatureComponents.ideology), [⟨"概念范围", "指首句用于制度归类的时变社会主义概念，不是制度集合本身。"⟩], [.conclusion, .scopeFacets]⟩,
         (model_word classification : IdeologicalSystemClass := socialistSystemClass
           at_slot (⟨`fundamentalClass, .nominal⟩ : CnLaw.Syntax.Anchor) as_value classified =>
           ⟨"制度", "system", "指延续于该短语中的制度分类；整组制度的判定在「社会主义制度」短语核查。", .typed
@@ -557,7 +554,8 @@ formalized_article article1Formalization
               .typed (.action act) (.term act), [⟨"动作范围", "只指禁令中的破坏动作，个案是否构成破坏另须核对。"⟩],
               [.conclusion, .scopeFacets]⟩),
           .phrase .nominal "「社会主义制度」整体是「破坏」的宾语；这一句法关系本身不决定它指哪些制度。" [
-            .word ⟨"社会主义", "setCriterion", "和首句复用同一时点的社会主义含义；不因处于末句而另造认识标准。", .typed (.ideology .socialism) (.polymorphicTerm ``socialistIdeologyBy), [⟨"概念范围", "复用首句的时变社会主义概念，不单凭该词项确定禁令客体。"⟩], [.conclusion, .scopeFacets]⟩,
+            .word ⟨"社会主义", "setCriterion", "和首句复用同一时点的社会主义含义；不因处于末句而另造认识标准。", .typed (.ideology constitutionalStateNatureComponents.ideology)
+          (.temporalConcept constitutionalStateNatureComponents.ideology), [⟨"概念范围", "复用首句的时变社会主义概念，不单凭该词项确定禁令客体。"⟩], [.conclusion, .scopeFacets]⟩,
             (
               let targetScope (reading : Article1ProtectionTarget) (c : Article1ProtectionTargetCase Int) : Prop :=
                 article1Formalization.retainedWindow.statusAtInstant c.clock c.instant = .inForce ∧

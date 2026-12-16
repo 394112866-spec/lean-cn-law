@@ -74,6 +74,13 @@ def BoundSentenceSyntax.coordination {Left Right : Type → Type}
     LegalModel (CnLaw.Objects.PropertyCoordination Subject (Left Instant) (Right Instant)) :=
   sentence.derive (fun syntaxModel => syntaxModel.coordinates left right) Instant
 
+/-- AI: Display a concept with its existing identity and the readings supplied
+at the caller's actual instant. This does not select an authoritative meaning. -/
+def ReviewTypeBinding.temporalConcept (key : Key) : ReviewTypeBinding :=
+  .termAtType (α := fun Instant => (Instant → Key → List ConceptReading) → Instant → TemporalConcept Key)
+    (fun (Instant : Type) (readingsAt : Instant → Key → List ConceptReading) (instant : Instant) =>
+      ⟨key, readingsAt instant key⟩)
+
 /-- AI: Review consumes the derived legal model, not a second, hand-built relation. -/
 def ReviewTypeBinding.sentenceField {Field : Type → Type} (sentence : BoundSentenceSyntax Sentence Subject)
     (select : ∀ {Instant : Type}, Sentence Instant → Field Instant) : ReviewTypeBinding :=
