@@ -8,9 +8,21 @@ open CnLaw.LegalModel
 
 /-- AI: The semantic domain is registered with the type, not restated at each source node.
 This is distinct from both the phrase's syntactic role and the shape of the projected model. -/
+inductive ReviewForm where
+  | set | qualifier | relation | propertyCategory
+  deriving DecidableEq
+
+def ReviewForm.labels : ReviewForm → String × String
+  | .set => ("集合", "Set")
+  | .qualifier => ("限定条件", "Qualifier")
+  | .relation => ("关系", "Relation")
+  | .propertyCategory => ("属性类别", "Property category")
+
 class ReviewDomain (Object : Type) where
   key : String
   label : String
+  labelEn : String
+  form : Option ReviewForm := none
 
 /-- AI: Bind the noun's actual object and derive its display domain. -/
 def classifiedComponent [domain : ReviewDomain Object] (text explanation : String)
@@ -81,5 +93,21 @@ def NodeProjection.fixedLeaf (node : NodeProjection Sentence Subject (fun _ => V
     match node.modelAt? selected Instant with
     | some model => some ⟨Value, model⟩
     | none => none⟩
+
+/-- AI: The projected term supplies the domain; the syntax anchor stays available
+separately and is never chosen by the display label. -/
+def NodeProjection.classifiedLeaf {Sentence Value : Type → Type} {Subject : Type}
+    (node : NodeProjection Sentence Subject Value)
+    [domain : ReviewDomain (Value CnLaw.TemporalValidity.Day)]
+    (text explanation : String) (component : Component) (facets : List ReviewScopeFacet := [])
+    (ai : List CnLaw.Interpretation.ReviewAuthoredField := []) : ClauseTree Component :=
+  .projected node.leaf ⟨text, domain.key, explanation, component, facets, ai⟩
+
+def NodeProjection.classifiedFixedLeaf {Sentence : Type → Type} {Subject Value : Type}
+    (node : NodeProjection Sentence Subject (fun _ => Value))
+    [domain : ReviewDomain Value]
+    (text explanation : String) (component : Component) (facets : List ReviewScopeFacet := [])
+    (ai : List CnLaw.Interpretation.ReviewAuthoredField := []) : ClauseTree Component :=
+  .projected node.fixedLeaf ⟨text, domain.key, explanation, component, facets, ai⟩
 
 end CnLaw.Syntax

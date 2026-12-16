@@ -11,6 +11,15 @@ inductive PhraseKind where
   | sentence | predicate | modifier | coordination | nominal
   deriving DecidableEq, Repr
 
+/-- AI: One name mapping for syntactic kinds; roles are derived from the tree,
+not picked by the review exporter or by matching the word. -/
+def PhraseKind.reviewLabel : PhraseKind → String × String
+  | .sentence => ("句子", "Sentence")
+  | .predicate => ("述谓", "Predicate")
+  | .modifier => ("修饰结构", "Modifier phrase")
+  | .coordination => ("并列结构", "Coordination phrase")
+  | .nominal => ("名词短语", "Noun phrase")
+
 /-- AI: The child order is the order in the source, including function words and punctuation. -/
 inductive Tree where
   | word (text : String) (slot : Option Lean.Name := none)
@@ -25,6 +34,37 @@ mutual
     | [] => []
     | first :: rest => first.tokens ++ Tree.tokensList rest
 end
+
+/-- AI: A terminal's exact position and enclosing phrases, from the outermost
+phrase to the immediate parent. This is not a claim that the token is the head. -/
+structure TokenSyntax where
+  span : Nat × Nat
+  path : List PhraseKind
+
+mutual
+  private def Tree.tokenSyntaxFrom (tree : Tree) (offset : Nat) (parents : List PhraseKind) :
+      Nat × List TokenSyntax :=
+    match tree with
+    | .word text _ =>
+      let next := offset + text.length
+      (next, [⟨(offset, next), parents.reverse⟩])
+    | .phrase kind first rest =>
+      let (next, terminals) := first.tokenSyntaxFrom offset (kind :: parents)
+      let (stop, later) := Tree.tokenSyntaxListFrom rest next (kind :: parents)
+      (stop, terminals ++ later)
+
+  private def Tree.tokenSyntaxListFrom (trees : List Tree) (offset : Nat) (parents : List PhraseKind) :
+      Nat × List TokenSyntax :=
+    match trees with
+    | [] => (offset, [])
+    | first :: rest =>
+      let (next, terminals) := first.tokenSyntaxFrom offset parents
+      let (stop, other) := Tree.tokenSyntaxListFrom rest next parents
+      (stop, terminals ++ other)
+end
+
+def Tree.tokenSyntax (tree : Tree) : List TokenSyntax :=
+  (tree.tokenSyntaxFrom 0 []).2
 
 mutual
   private def Tree.slotSpans (tree : Tree) (slot : Lean.Name) (offset : Nat) :
