@@ -1,5 +1,5 @@
 import CnLaw.Kernel.LegalModel.Attributes
-import CnLaw.Semantics.Constitution.Editions
+import CnLaw.Semantics.Constitution.LegacyEditionText
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 import CnLaw.Semantics.Shared.ActionVocabulary
 import CnLaw.Semantics.Shared.NumericBounds
@@ -55,7 +55,7 @@ open CnLaw CnLaw.TemporalValidity CnLaw.Semantics.OrganizationAuthority
 
 /-- 本专题只选择经核对的2004、2018版，不扩展到未纳入本模型的其他历史正文。 -/
 @[legal_model] def supervisionVersionAt (day : Day) : CnLaw.Edition.Lookup :=
-  constitutionFamily.textAt [.amended2004, .amended2018] day
+  CnLaw.Edition.lookup [edition2004, edition2018] constitutionFamily.instrument day
 
 @[legal_model] def supervisionVersionBinding :=
   CnLaw.LegalModel.mk

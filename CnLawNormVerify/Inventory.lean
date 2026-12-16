@@ -111,19 +111,19 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
       (clauseGrammar && category == `command && keyword == "reviewed_clause") ||
       (editionGrammar && ((category == `editionIdentityRow && keyword == "|") ||
         (category == `editionCatalogRow && keyword == "|") ||
-        (category == `editionCommencementSpec && keyword == "commences") ||
-        (category == `editionHistoryAlias && ["legacy_year", "legacy_suffix"].contains keyword) ||
-        (category == `command && ["edition_keys", "edition_catalog"].contains keyword))) then return #[]
+        (category == `editionCatalogIdentity && ["", "pending"].contains keyword) ||
+        (category == `editionHistoryAlias && keyword == "legacy_suffix") ||
+        (category == `command && ["edition_keys", "editions"].contains keyword))) then return #[]
   if kind == ``Parser.Command.syntaxCat &&
       ((articleGrammar && [`articleSentenceSpec, `articleStaticModelSpec].contains cmd[2].getId) ||
-       (editionGrammar && #[`editionIdentityRow, `editionHistoryAlias, `editionCatalogRow, `editionCommencementSpec].contains cmd[2].getId)) then return #[]
+       (editionGrammar && #[`editionIdentityRow, `editionHistoryAlias, `editionCatalogRow, `editionCatalogIdentity].contains cmd[2].getId)) then return #[]
   if kind == `Lean.Parser.Command.macro_rules then
     let alternatives := cmd[5][0].getArgs
     if !alternatives.isEmpty && alternatives.all (fun alt =>
       let pattern := alt[1][0]
       let keyword := (Syntax.getQuotContent pattern)[0].getAtomVal
       (articleGrammar && keyword == "formalized_article") ||
-        (clauseGrammar && keyword == "reviewed_clause") || (editionGrammar && ["edition_keys", "edition_catalog"].contains keyword)) then
+        (clauseGrammar && keyword == "reviewed_clause") || (editionGrammar && ["edition_keys", "editions"].contains keyword)) then
       return #[]
   -- AI: The one inline term macro spells and projects the same ClauseField.
   if syntaxModule == `CnLaw.Kernel.LegalModel.EditionBindings &&
@@ -146,7 +146,7 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
       cmd.getArgs.size == 23 && cmd[0].getAtomVal == "reviewed_clause") ||
      (kind == `CnLaw.Edition.commandEdition_keys_For_Deprecated_aliases_Where_ &&
       cmd.getArgs.size == 7 && cmd[0].getAtomVal == "edition_keys") ||
-     (kind == `CnLaw.Edition.editionCatalogCmd && cmd[0].getAtomVal == "edition_catalog") ||
+     (kind == `CnLaw.Edition.editionsCmd && cmd[0].getAtomVal == "editions") ||
      kind == ``Parser.Command.guardCmd then return #[]
   -- Lean's built-in module deprecation records metadata only; unlike an
   -- arbitrary command elaborator it cannot introduce a theorem.

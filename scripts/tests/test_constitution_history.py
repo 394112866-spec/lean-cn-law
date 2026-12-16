@@ -29,15 +29,13 @@ class ConstitutionHistoryTests(unittest.TestCase):
 
     def test_lean_version_pins_match_independent_source_files(self):
         root = HISTORY.parents[1]
-        subprocess.run(["lake", "build", "CnLaw.Semantics.Constitution.Editions"],
+        subprocess.run(["lake", "build", "CnLaw.Semantics.Constitution.LegacyEditionText"],
                        cwd=root, check=True, capture_output=True, text=True)
-        code = """import CnLaw.Semantics.Constitution.Editions
+        code = """import CnLaw.Semantics.Constitution.LegacyEditionText
 open CnLaw.Semantics.Constitution
-#eval do
-  for key in ["2004-03-14", "2018-03-11"] do
-    let some text := constitutionFamily.pinnedText ⟨key⟩
-      | throw (IO.userError ("missing pinned text: " ++ key))
-    IO.println (text.corpusId ++ " " ++ text.sha256)
+set_option linter.deprecated false
+#eval IO.println (edition2004.corpusId ++ " " ++ edition2004.sha256)
+#eval IO.println (edition2018.corpusId ++ " " ++ edition2018.sha256)
 """
         result = subprocess.run(["lake", "env", "lean", "--stdin"], cwd=root, input=code,
                                 check=True, capture_output=True, text=True)

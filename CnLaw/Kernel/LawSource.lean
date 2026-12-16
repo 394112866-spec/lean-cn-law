@@ -29,6 +29,18 @@ def SourceText.inEdition (edition : CnLaw.Edition.Reference) (article : ArticleI
     (paragraph : String) (quotation : String) : SourceText :=
   ⟨⟨.registered edition.instrument, edition.key, article, paragraph⟩, quotation⟩
 
+/-- AI: A pending catalog cannot construct a registered law identity. -/
+structure PendingEditionCatalog (key : String) where
+  title : String
+  rows : List (CnLaw.Edition.CatalogRow key)
+  uniqueVersions : (rows.map (·.key)).Nodup
+  windows : List (CnLaw.Edition.WindowEvidence (CnLaw.Edition.Key key))
+
+def PendingEditionCatalog.source {key : String} (table : PendingEditionCatalog key)
+    (version : CnLaw.Edition.Key key) (article : ArticleId) (paragraph quotation : String)
+    (_member : table.rows.any (fun row => row.key == version) = true := by decide) : SourceText :=
+  ⟨⟨.pending key table.title, version.value, article, paragraph⟩, quotation⟩
+
 /-- 同一法源版别中的另一条、款或项。只复用法律及版别身份，不证明
 新的位置、引文或解释正确；由独立法源核验检查这些字段。 -/
 def SourceText.atPosition (source : SourceText) (article : ArticleId)

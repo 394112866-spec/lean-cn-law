@@ -154,48 +154,24 @@ structure ArticleDefaults (α : Type) where
   windows : List (WindowEvidence α)
   historySuffixes : List (α × String) := []
 
-/-- AI: The exact text can be identified independently of the date it took effect.
-The locator may be a corpus path or a stable external location. -/
-structure LocatedText where
-  locator : String
-  sha256 : String
-
-/-- AI: An announcement and an operative pinned consolidated text are distinct. -/
-inductive CatalogCommencement where
-  | announced (day : Day) (source : String)
-  | pinned (day : Day)
-
-def CatalogCommencement.day : CatalogCommencement → Day
-  | .announced day _ | .pinned day => day
-
 structure CatalogRow (instrument : String) where
   key : Key instrument
-  text : LocatedText
-  commencement : Option CatalogCommencement := none
+  commencement : Option Day := none
 
-structure CatalogEvidence (instrument : String) where
-  windows : List (WindowEvidence (Key instrument))
-  pinned : List (Key instrument × PinnedVersion)
-  deriving Inhabited
-
-/-- AI: Only an explicitly declared replacement chain may derive end dates from
-successor commencements. Located text alone adds no legal effect. -/
-def CatalogRow.compileSuccessive {instrument : String} (rows : List (CatalogRow instrument)) : Option (CatalogEvidence instrument) := do
-  let active := rows.filterMap fun row => row.commencement.map fun start => (row, start)
-  let rec collect : List (CatalogRow instrument × CatalogCommencement) →
-      Option (CatalogEvidence instrument)
-    | [] => some ⟨[], []⟩
-    | (row, start) :: rest => do
-      let stop := rest.head?.map fun pair => (pair.2.day, TemporalValidity.EndReason.superseded)
-      if !(stop.all fun (day, _) => start.day < day) then none else
-      let tail ← collect rest
-      match start with
-      | .announced day source =>
-        if source.isEmpty then none else
-        pure { tail with windows := ⟨row.key, ⟨.corpus row.text.locator, day, stop⟩, source⟩ :: tail.windows }
-      | .pinned day =>
-        let version : Version := ⟨instrument, row.text.locator, row.text.sha256, day, stop⟩
-        pure { tail with pinned := (row.key, ⟨⟨instrument, row.key.value⟩, version⟩) :: tail.pinned }
+/-- AI: Only an expressly successive catalog derives end dates from the next
+declared commencement. A date declaration is not independent source verification. -/
+def CatalogRow.compileSuccessive {instrument : String} (rows : List (CatalogRow instrument)) :
+    Option (List (WindowEvidence (Key instrument))) := do
+  let active := rows.filterMap fun row => row.commencement.map fun start => (row.key, start)
+  let rec collect : List (Key instrument × Day) → Option (List (WindowEvidence (Key instrument)))
+    | [] => some []
+    | (key, start) :: rest => do
+      let stop := rest.head?.map fun next => (next.2, TemporalValidity.EndReason.superseded)
+      if !(stop.all fun (day, _) => start < day) then none else
+      let remaining ← collect rest
+      let window := (⟨.corpus (instrument ++ "@" ++ key.value), start, stop⟩ :
+        TemporalValidity.ProvisionWindow)
+      pure (⟨key, window, "declared commencement"⟩ :: remaining)
   collect active
 
 /-- Look up a unique window for an exact edition reference. A pinned text, when present,

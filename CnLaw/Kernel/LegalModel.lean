@@ -51,6 +51,14 @@ def editionWindowFor? [DecidableEq β] (family : CnLaw.Edition.Family β)
   | .registered instrument => family.windowFor? evidence ⟨instrument, provision.edition⟩
   | _ => none
 
+/-- AI: The cited provision selects an exact registered edition window.
+A missing witness cannot default to the version date. -/
+def registeredEditionWindow [DecidableEq β] (defaults : Edition.ArticleDefaults β)
+    (provision : Provision)
+    (witnessed : (editionWindowFor? defaults.family defaults.windows provision).isSome = true := by decide) :
+    TemporalValidity.ProvisionWindow :=
+  (editionWindowFor? defaults.family defaults.windows provision).get witnessed
+
 /-- 精确匹配法、版别以及已登记的出处与引文，不接受仅条款号相同。 -/
 def RequiredEditionContext.admittedIn (context : RequiredEditionContext)
     (target : SourceText) (registered : List SourceText) : Bool :=
