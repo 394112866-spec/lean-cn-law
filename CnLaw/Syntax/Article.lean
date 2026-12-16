@@ -422,8 +422,7 @@ private def bindNamedSource (reading : TSyntax `term) (commands : Array (TSyntax
   if source.raw.isOfKind `CnLaw.Syntax.articleNamedSource then
     let `(source_named $name:ident := $evidence:term) := source
       | Macro.throwErrorAt reading "invalid named sentence source"
-    let declaration ← `(@[legal_auxiliary "AI: reading declared at the sentence's source binding"]
-      private def $name : CnLaw.LegalModel.ConceptReading := $evidence)
+    let declaration ← `(private def $name : CnLaw.LegalModel.ConceptReading := $evidence)
     return (⟨name.raw⟩, commands.push declaration)
   pure (reading, commands)
 
