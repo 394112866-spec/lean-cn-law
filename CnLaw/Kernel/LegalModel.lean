@@ -608,6 +608,13 @@ structure TemporalProperty (Instant Subject Key Value Source : Type) where
   period : PropertyPeriod Instant
   basis : PropertyBasis Source
 
+/-- AI: Read a property on another time axis using an explicit projection.
+Only the period is transported; the identity, value and source are unchanged. -/
+def TemporalProperty.reindex (property : TemporalProperty Time Subject Key Value Source)
+    (project : Instant → Time) : TemporalProperty Instant Subject Key Value Source :=
+  ⟨property.subject, property.key, property.value,
+    ⟨fun instant => property.period.contains (project instant)⟩, property.basis⟩
+
 /-- 按对象、属性、日期取全部适用记录，保留记录各自的依据。 -/
 def TemporalProperty.entriesAt [DecidableEq Subject] [DecidableEq Key]
     (entries : List (TemporalProperty Instant Subject Key Value Source))

@@ -925,66 +925,11 @@ def partyLeadershipFeature : IdeologyFeature :=
     period := PropertyPeriod.ofDays edition2018.validityWindow.begins (edition2018.validityWindow.ending.map Prod.fst)
     basis := .interpreted partyLeadershipReading }
 
-/-- 第1条的属性视图：复用既有概念的身份和解释，属性仍用内核的 TemporalProperty。 -/
-@[legal_auxiliary "同一时变主义对象包含解释与有据属性，不替换通用 Ideology 接口"]
-abbrev Article1IdeologyObject :=
-  TemporalObject Day IdeologyId (DegreeAdverbKind × QualifierKind) (OrgId × Action) CnLaw.LawSource.SourceText
-
-@[legal_auxiliary "在同一概念上装载本条给出的属性，不复制概念解释"]
-def article1IdeologyObjectOf (concept : Ideology) : Article1IdeologyObject :=
-  ⟨concept.id, concept.readings, [partyLeadershipFeature].filter (fun p => p.subject == concept.id)⟩
-
-@[legal_auxiliary "从对象取其有据的时变属性；记录型依据也必须在查询日有效"]
-def Article1IdeologyObject.featuresAt (object : Article1IdeologyObject)
-    (validity : CnLaw.LawSource.Provision → Option ProvisionWindow)
-    (key : DegreeAdverbKind × QualifierKind) (day : Day) : List IdeologyFeature :=
-  object.sourceVerifiedAttributesAt validity key day
-
-@[legal_auxiliary "直接从该主义对象查最本质特征；缺少有效记录不推出否定"]
-def Article1IdeologyObject.leadershipStatusAt (object : Article1IdeologyObject)
-    (validity : CnLaw.LawSource.Provision → Option ProvisionWindow) (day : Day) : FactStatus :=
-  if edition2018.validityWindow.statusAt day == .inForce &&
-      object.id == partyLeadershipFeature.subject &&
-      (object.featuresAt validity partyLeadershipFeature.key day).any
-        (fun feature => feature.value == (CPC.id, partyLeadershipAction.id))
-  then .established else .undetermined
-
-@[legal_auxiliary "第二句从同一个中国特色社会主义对象查询，不接收另传的属性清单或具体制度"]
-def leadershipEssentialOn (evidence : ReadingEvidence IdeologyId) (day : Day) : Prop :=
-  (article1IdeologyObjectOf (evidence.concept .socialismWithChineseCharacteristics)).leadershipStatusAt
-    evidence.validity day = .established
-
-/-- 新增中句的属性记录仅有日精度法源，不在日期上擅填具体时刻。 -/
-@[legal_auxiliary "按时点的主义输入核查已绑定的特征"]
-def leadershipSentenceAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
-    (evidenceAt : Instant → ReadingEvidence IdeologyId) (instant : Instant) : Prop :=
-  leadershipEssentialOn (evidenceAt instant) (clock.legalDay instant)
-
-example (evidence : ReadingEvidence IdeologyId) :
-    (article1IdeologyObjectOf (evidence.concept .socialism)).attributes = [] := rfl
-
-@[legal_auxiliary "第二款特征查询测试用的同一有据属性视图"]
-private def featureFixture : Article1IdeologyObject :=
-  ⟨.socialismWithChineseCharacteristics, [], [partyLeadershipFeature]⟩
-
-example : featureFixture.leadershipStatusAt constitutionEffectFor 20180311 = .established := by decide
-example : featureFixture.leadershipStatusAt constitutionEffectFor 20180310 = .undetermined := by decide
-example : featureFixture.leadershipStatusAt (fun _ => none) 20180311 = .undetermined := by decide
-example : Article1IdeologyObject.leadershipStatusAt ({featureFixture with id := .socialism})
-    constitutionEffectFor 20180311 = .undetermined := by decide
-example : Article1IdeologyObject.leadershipStatusAt ({featureFixture with attributes := [{partyLeadershipFeature with subject := .socialism}]})
-    constitutionEffectFor 20180311 = .undetermined := by decide
-example : Article1IdeologyObject.leadershipStatusAt ({featureFixture with attributes := [{partyLeadershipFeature with key := (.superlative, .fundamental)}]})
-    constitutionEffectFor 20180311 = .undetermined := by decide
-
--- 三个词的解释都不能从缺省的法源效力推断。
-
 @[legal_auxiliary "最本质特征依照有明确法律日历的实际时点查询"]
 def partyLeadershipFeatureFor (clock : CnLaw.TemporalValidity.EditionClock Instant) :
     TemporalProperty Instant IdeologyId (DegreeAdverbKind × QualifierKind)
       (OrgId × Action) CnLaw.LawSource.SourceText :=
-  ⟨partyLeadershipFeature.subject, partyLeadershipFeature.key, partyLeadershipFeature.value,
-    ⟨fun t => partyLeadershipFeature.period.contains (clock.legalDay t)⟩, partyLeadershipFeature.basis⟩
+  partyLeadershipFeature.reindex clock.legalDay
 
 @[legal_auxiliary "在所给时间类型中，把程度限定附到同一个特征上"]
 def essentialFeatureAttributionFor (clock : CnLaw.TemporalValidity.EditionClock Instant) :=
@@ -999,6 +944,26 @@ def chineseIdeologyFor (readingsAt : Instant → IdeologyId → List ConceptRead
       CnLaw.LawSource.SourceText :=
   ⟨.socialismWithChineseCharacteristics, readingsAt instant .socialismWithChineseCharacteristics,
     [partyLeadershipFeatureFor clock]⟩
+
+/-- AI：第二句从同一个时点的主义对象读取有法源的特征，不另设按日判断。 -/
+@[legal_model]
+def leadershipSentenceAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
+    (evidenceAt : Instant → ReadingEvidence IdeologyId) (instant : Instant) : Prop :=
+  let evidence := evidenceAt instant
+  let concept := chineseIdeologyFor (fun _ => evidence.readings) clock instant
+  (concept.sourceVerifiedAttributesAtUsing
+    (fun source t => sourceInForce (evidenceAt t).validity (clock.legalDay t) source)
+    partyLeadershipFeature.key instant).any (·.value == partyLeadershipFeature.value) = true
+
+example :
+    let clock : CnLaw.TemporalValidity.EditionClock (Day × Bool) := ⟨Prod.fst⟩
+    let evidence := fun (t : Day × Bool) =>
+      (⟨fun _ => [], if t.2 then constitutionEffectFor else fun _ => none⟩ : ReadingEvidence IdeologyId)
+    leadershipSentenceAt clock evidence (20180311, true) ∧
+      ¬ leadershipSentenceAt clock evidence (20180311, false) ∧
+      ¬ leadershipSentenceAt clock evidence (20180310, true) := by
+  simp only [leadershipSentenceAt]
+  decide
 
 @[legal_auxiliary "末句复核卡显示的范围注释"]
 private def prohibitionScope (hasRestrictiveContext : Bool) : List ReviewScopeFacet := [
