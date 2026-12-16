@@ -144,7 +144,7 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
       cmd.getArgs.size == 23 && cmd[0].getAtomVal == "reviewed_clause") ||
      (kind == `CnLaw.Edition.commandEdition_keys_For_Deprecated_aliases_Where_ &&
       cmd.getArgs.size == 7 && cmd[0].getAtomVal == "edition_keys") ||
-     (kind == `CnLaw.Edition.editionsCmd && cmd[0].getId == `editionFamily) ||
+     (kind == `CnLaw.Edition.editionsCmd && cmd[0].getAtomVal == "edition_family") ||
      kind == ``Parser.Command.guardCmd then return #[]
   -- Lean's built-in module deprecation records metadata only; unlike an
   -- arbitrary command elaborator it cannot introduce a theorem.

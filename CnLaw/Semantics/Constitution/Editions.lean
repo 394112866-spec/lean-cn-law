@@ -3,7 +3,7 @@ import CnLaw.Syntax.EditionRegistry
 
 namespace CnLaw.Semantics.Constitution
 
-editionFamily for registered "cn_01_001" titled "中华人民共和国宪法" where
+edition_family for registered "cn_01_001" titled "中华人民共和国宪法" where
   enacted ("1954-09-20", 19540920) ("1975-01-17", 19750117) ("1978-03-05", 19780305)
   amended ("1979-07-01", 19790701) ("1980-09-10", 19800910)
   enacted ("1982-12-04", 19821204)

@@ -45,15 +45,13 @@ declare_syntax_cat editionDateGroup
 syntax "(" str ", " "_" ")" : editionDatePair
 syntax "(" str ", " num ")" : editionDatePair
 syntax ident editionDatePair+ : editionDateGroup
-syntax (name := editionsCmd) ident "for " ident str
+syntax (name := editionsCmd) "edition_family " "for " ident str
   &" titled " str " where " editionDateGroup+ : command
 
 /-- AI: Declare quoted version keys in groups; an underscore keeps commencement unknown. -/
 macro_rules
-  | `($command:ident for $identity:ident $instrument:str
+  | `(edition_family for $identity:ident $instrument:str
       titled $title:str where $groups:editionDateGroup*) => do
-    unless command.getId == `editionFamily do
-      Macro.throwErrorAt command "expected editionFamily"
     unless identity.getId == `registered || identity.getId == `pending do
       Macro.throwErrorAt identity "expected registered or pending"
     let pending := identity.getId == `pending
