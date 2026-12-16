@@ -583,29 +583,35 @@ formalized_article article1Formalization
       requireChinaRegistration : Bool
       requireChineseNationality : Bool
 
-    @[legal_auxiliary "受限解释只检验该主体分支对应的条件"]
-    def Article1ActorScope.eligible (scope : Article1ActorScope)
-        (registration : OrganizationRegistration) (nationality : Nationality) :
-        SystemProhibitionActor → Prop
-      | .inl organization => scope.requireChinaRegistration = true → registration organization prcOrgId
-      | .inr person => scope.requireChineseNationality = true → nationality person prcOrgId
+    /-- AI：所选主体解释只产生对应身份条件，两种查询共用这个条件。 -/
+    private def Article1ActorScope.requirement (scope : Article1ActorScope) :
+        SystemProhibitionActor → Option IdentityRequirement
+      | .inl org => if scope.requireChinaRegistration then some (.organizationRegistration org PRC.id) else none
+      | .inr person => if scope.requireChineseNationality then some (.nationality person PRC.id) else none
 
-    @[legal_auxiliary "只读取所选主体条件匹配的时变事实；缺记录保持待核"]
+    @[legal_auxiliary "AI：在身份事实已给定时，把共享主体条件解释为命题"]
+    def Article1ActorScope.eligible (scope : Article1ActorScope)
+        (registration : OrganizationRegistration) (nationality : Nationality)
+        (actor : SystemProhibitionActor) : Prop :=
+      match scope.requirement actor with
+      | none => True
+      | some condition => condition.holds registration nationality
+
+    @[legal_auxiliary "AI：用实际时点的记录核对同一主体条件；缺记录保持待核"]
     def Article1ActorScope.conditionAtInstant (scope : Article1ActorScope)
         (history : IdentityHistory Instant CnLaw.LawSource.SourceText)
         (readingApplies : ConceptReading → Instant → Bool)
         (instant : Instant) (actor : SystemProhibitionActor) : ScopeCondition IdentityRequirement :=
-      let status := match actor with
-        | .inl org => if scope.requireChinaRegistration then
-            history.registrationAt readingApplies org PRC.id instant else .established
-        | .inr person => if scope.requireChineseNationality then
-            history.nationalityAt readingApplies person PRC.id instant else .established
-      match status with
-      | .established => .established
-      | .negated => .excluded
-      | .undetermined => .requires (match actor with
-          | .inl org => .organizationRegistration org PRC.id
-          | .inr person => .nationality person PRC.id)
+      match scope.requirement actor with
+      | none => .established
+      | some requirement =>
+        let status := match requirement with
+          | .organizationRegistration org state => history.registrationAt readingApplies org state instant
+          | .nationality person state => history.nationalityAt readingApplies person state instant
+        match status with
+        | .established => .established
+        | .negated => .excluded
+        | .undetermined => .requires requirement
 
     private def systemProhibitionReading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText :=
       {
@@ -1027,16 +1033,15 @@ formalized_article article1Formalization
         period := PropertyPeriod.ofDays edition2018.validityWindow.begins (edition2018.validityWindow.ending.map Prod.fst)
         basis := .interpreted partyLeadershipReading }
 
-    /-- AI：证据在查询时点读取；属性记录和法源窗口仍按该时点对应的法律日核对。 -/
+    /-- AI：事实按查询时点核对；只有按法律日记载的法源及属性生效边界通过时钟换算。 -/
     @[legal_auxiliary "AI：第二句的时点查询复用同一属性记录和已绑定的法源"]
     def leadershipSentenceAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
         (evidenceAt : Instant → ReadingEvidence IdeologyId) (instant : Instant) : Prop :=
       let evidence := evidenceAt instant
-      let day := clock.legalDay instant
-      (Facts.verifiedAt [partyLeadershipFeature]
-        (fun source d => sourceInForce evidence.validity d source)
-          partyLeadershipFeature.subject partyLeadershipFeature.key day).any
-            (·.value == partyLeadershipFeature.value) = true
+      let feature := partyLeadershipFeature.reindex clock.legalDay
+      (Facts.verifiedAt [feature]
+        (fun source t => sourceInForce evidence.validity (clock.legalDay t) source)
+          feature.subject feature.key instant).any (·.value == feature.value) = true
 
     example :
         let clock : CnLaw.TemporalValidity.EditionClock (Day × Bool) := ⟨Prod.fst⟩
