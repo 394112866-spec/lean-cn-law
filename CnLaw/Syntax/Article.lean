@@ -297,21 +297,24 @@ syntax "syntax_tree " ident " : " term
   " := " term : articleSentenceSpec
 syntax "syntax_setup " command : articleSentenceSpec
 syntax "syntax_context " "{" command* "}" : articleSentenceSpec
-syntax "reviewed_article " ident
-  (" retained_editions " term " in " ident " with_windows " term)?
+syntax "formalized_article " ident
+  (" retained_from " term (" through " term)? " in " ident " with_windows " term)?
   " where " articleSentenceSpec+ : command
 
 /-- AI: Keep published clause names while assembling one authored article. Generated ordered
 mappings and the grouped query share the same history, components, and version adapter. -/
 macro_rules
-  | `(reviewed_article $name:ident
-      $[retained_editions $retained:term in $retainedFamily:ident with_windows $windows:term]?
+  | `(formalized_article $name:ident
+      $[retained_from $first:term $[through $last:term]? in $retainedFamily:ident with_windows $windows:term]?
       where $items:articleSentenceSpec*) => do
     let mut commands : Array (TSyntax `command) := #[]
     let declared := mkIdentFrom name (name.getId.str "retainedEditions")
-    if let (some editions, some family, some evidence) := (retained, retainedFamily, windows) then
+    if let (some first, some family, some evidence) := (first, retainedFamily, windows) then
       let window := mkIdentFrom name (name.getId.str "retainedWindow")
-      commands := commands.push (← `(def $declared := CnLaw.Edition.Family.editionList $family $editions))
+      let retained ← match last.join with
+        | some last => `(CnLaw.Edition.Family.between $family $first $last)
+        | none => `(CnLaw.Edition.Family.recordedFrom $family $evidence $first)
+      commands := commands.push (← `(def $declared := $retained))
       commands := commands.push (← `(def $window :=
         CnLaw.Edition.Family.retainedWindow $family $evidence $declared))
     let mut clauseCommands : Array (TSyntax `command) := #[]

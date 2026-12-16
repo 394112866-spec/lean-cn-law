@@ -22,6 +22,12 @@ trap 'rm -f -- "$out/ExportCompiledSyntax.olean" "$out/Dependency.olean" "$out/c
   lake env lean --root="$src" -o "$out/ExportCompiledSyntax.olean" "$src/ExportCompiledSyntax.lean"
   lake env lean --root="$src" "$src/ExportArticle1.lean" > "$out/compiled.json"
 )
+status=0
+python3 "$src/check_composition.py" "$out/compiled.json" || status=1
+if [[ ${CNLAW_SPACY_ADVISORY:-0} == 1 ]]; then
+  python3 "$src/check_composition.py" "$out/compiled.json" --spacy || status=1
+fi
+
 (
   cd "$linglib"
   lake build +Linglib.Syntax.DependencyGrammar.Basic
@@ -32,4 +38,5 @@ trap 'rm -f -- "$out/ExportCompiledSyntax.olean" "$out/Dependency.olean" "$out/c
     lean --root="$src" -o "$out/Dependency.olean" "$src/Dependency.lean"
     lean --root="$src" --run "$src/CompiledSyntax.lean" "$out/compiled.json"
   ' bash "$src" "$out"
-)
+) || status=1
+exit "$status"

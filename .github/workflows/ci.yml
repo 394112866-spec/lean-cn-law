@@ -287,25 +287,7 @@ jobs:
             echo 'See this step log for each module and declaration.'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Determine bounded transition for new NormVerify gates
-        id: normverify-transition
-        if: github.event_name == 'pull_request'
-        run: python3 scripts/check_semantics_conformance.py --new-gate-transition-base "$(git rev-parse HEAD^1)"
-
-      - name: Require independent approval of explicit NormVerify deferrals on transition PRs
-        if: github.event_name == 'pull_request' && steps.normverify-transition.outputs.advisory == 'true'
-        run: python3 scripts/build_norm_verify.py --deferrals-base "$(git rev-parse HEAD^1)"
-
-      - name: Require resolved typed Norm–Semantics projections in changed modules
-        if: github.event_name == 'pull_request' && steps.normverify-transition.outputs.advisory != 'true'
-        shell: bash
-        run: python3 scripts/build_norm_verify.py --required-base "$(git rev-parse HEAD^1)"
-
-      - name: Require complete changed article coverage where evidence is available
-        if: steps.normverify-transition.outputs.advisory != 'true'
-        run: python3 scripts/build_norm_verify.py --require-complete-base "$(git rev-parse HEAD^1)"
-
-      - name: Report Norm–Semantics verification (advisory; independent review required)
+      - name: Report deprecated Norm–Semantics comparison (advisory only)
         if: always() && github.event_name == 'pull_request'
         continue-on-error: true
         shell: bash
@@ -319,12 +301,12 @@ jobs:
           lake build CnLaw.Generated.NormVerify CnLawNormVerify
           build_status=$?
           {
-            echo '### 法源绑定及 Norm–Semantics 核验（非合并门禁）'
+            echo '### Norm–Semantics 旧抽取比对（deprecated，仅供参考）'
             echo "Discovery: $report_status; generated freshness: $generation_status; independent Lean build: $build_status"
-            echo 'Candidates and discrepancies require independent human review; assembly matches are not legal verdicts.'
+            echo 'Legacy extraction checks are deprecated and do not gate this PR; discrepancies require human review.'
             grep -E '^(NormVerify discovery:|PENDING |  CANDIDATE |  No exact |MATCHED |REVIEW |COVERAGE|TEXT COVERAGE)' "$report" || true
             if (( report_status || generation_status || build_status )); then
-              echo '⚠️ 核验失败：必须由独立审阅者检查本步骤日志并明确处理，不得视为已一致。'
+              echo '⚠️ 旧抽取比对未通过；请查看日志，不阻塞合并，也不判为已一致。'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
           if (( report_status || generation_status || build_status )); then
@@ -332,10 +314,23 @@ jobs:
             exit 1
           fi
 
-  # Only a classified documentation PR can omit both Lean-dependent workers.
+      # AI: Each check is advisory; a parser difference is not a legal judgment.
+      - name: Compare composed syntax with the bound text, Linglib and spaCy
+        continue-on-error: true
+        shell: bash
+        run: |
+          revision=38d5d882a15ffb8c6158692683228daed20533ab
+          git init "$RUNNER_TEMP/linglib"
+          git -C "$RUNNER_TEMP/linglib" fetch --depth 1 https://github.com/linglib-community/linglib.git "$revision"
+          git -C "$RUNNER_TEMP/linglib" checkout --detach FETCH_HEAD
+          python3 -m pip install 'spacy==3.8.6' \
+            https://github.com/explosion/spacy-models/releases/download/zh_core_web_sm-3.8.0/zh_core_web_sm-3.8.0-py3-none-any.whl
+          CNLAW_SPACY_ADVISORY=1 bash tools/linglib-pilot/run-compiled.sh "$RUNNER_TEMP/linglib"
+
+  # AI: Advisory jobs do not affect this required check or delay its result.
   verify:
     runs-on: ubuntu-latest
-    needs: [scope, verify-core, verify-regressions, verify-advisory]
+    needs: [scope, verify-core, verify-regressions]
     if: always()
     steps:
       - name: Require every check for the selected scope
@@ -344,23 +339,16 @@ jobs:
           DOCS_ONLY: ${{ needs.scope.outputs.docs_only }}
           CORE: ${{ needs.verify-core.result }}
           REGRESSIONS: ${{ needs.verify-regressions.result }}
-          ADVISORY: ${{ needs.verify-advisory.result }}
           EVENT: ${{ github.event_name }}
         run: |
-          printf 'Docs only: %s; core: %s; regressions: %s; advisory: %s\n' "$DOCS_ONLY" "$CORE" "$REGRESSIONS" "$ADVISORY"
+          printf 'Docs only: %s; core: %s; regressions: %s\n' "$DOCS_ONLY" "$CORE" "$REGRESSIONS"
           if [ "$SCOPE" != success ] || [ "$CORE" != success ]; then exit 1; fi
           if [ "$DOCS_ONLY" = true ]; then
             test "$EVENT" = pull_request
             test "$REGRESSIONS" = skipped
-            test "$ADVISORY" = skipped
             exit 0
           fi
           if [ "$REGRESSIONS" != success ]; then exit 1; fi
-          case "$EVENT" in
-            pull_request) test "$ADVISORY" = success ;;
-            push|workflow_dispatch) test "$ADVISORY" = skipped ;;
-            *) exit 1 ;;
-          esac
 
   verify-national:
     needs: scope

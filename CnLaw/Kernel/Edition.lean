@@ -149,6 +149,25 @@ def Family.windowFor? [DecidableEq α] (family : Family α) (evidence : List (Wi
 Window evidence is validated separately by `Family.retainedWindow`. -/
 def Family.editionList (_family : Family α) (editions : List α) : List α := editions
 
+/-- AI: A bounded slice of registered editions. This selects identities only;
+it is not evidence that any clause text or interpretation was retained. -/
+def Family.between? [DecidableEq α] (family : Family α) (first last : α) : Option (List α) := do
+  let after := (family.registered.map Prod.fst).dropWhile (· != first)
+  let included := after.takeWhile (· != last)
+  if after.length == included.length then none else some (included ++ [last])
+
+def Family.between [DecidableEq α] (family : Family α) (first last : α)
+    (registered : (family.between? first last).isSome = true := by decide) : List α :=
+  (family.between? first last).get registered
+
+/-- AI: Select only the recorded sequence with window evidence, starting at the
+baseline and stopping before any gap in evidence. An absent last end date stays
+open; this does not project the clause into editions not in the register. -/
+def Family.recordedFrom [DecidableEq α] (family : Family α)
+    (evidence : List (WindowEvidence α)) (first : α) : List α :=
+  ((family.registered.dropWhile fun e => e.1 != first).takeWhile fun e =>
+    (family.windowFor? evidence e.2.reference).isSome).map Prod.fst
+
 /-- Derive the window for an explicitly checked list of retaining editions.
 Unknown source windows are not skipped and the given order is not repaired. -/
 def Family.retainedWindow? [DecidableEq α] (family : Family α)
