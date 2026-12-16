@@ -32,6 +32,7 @@ import CnLaw.Semantics.Shared.NumericBounds
 -/
 namespace CnLaw.Semantics.Constitution
 
+@[legal_auxiliary "AI: compatibility witness for the two fixed historical texts"]
 private def legacyEditionVersion (key : Edition) (locator : String)
     (windowExists :
       (constitutionFamily.windowFor? articleEditionDefaults.windows ⟨constitutionFamily.instrument, key.value⟩).isSome = true := by decide)

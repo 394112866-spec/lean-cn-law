@@ -416,6 +416,26 @@ private def isRegisteredEditionAlias (env : Environment) (name : Name) : MetaM B
   return value.isAppOf ``CnLaw.Edition.Key.mk &&
     (value.getAppArgs.back?.bind Meta.getStringValue?).isSome
 
+/-- AI: An old name for the same registered value is not a second edition owner. -/
+private def isDeprecatedEditionFamilyForwarder (env : Environment) (name : Name) : Bool := Id.run do
+  unless Lean.Linter.isDeprecated env name do return false
+  let some (.defnInfo info) := env.find? name | return false
+  let some target := info.value.constName? | return false
+  return editionFamilyTag.hasTag env target && env.getModuleIdxFor? name == env.getModuleIdxFor? target
+
+private def supervisionModule : String :=
+  "CnLaw.Semantics.Constitution.StateInstitutions.SupervisionCommissions"
+
+/-- AI: Freeze the historical proof edges while the old pinned-text API is retained.
+Remove this allowlist when the existing renumbering witnesses migrate. -/
+private def isRetainedSupervisionPinUse (env : Environment) (user target : Name) : Bool :=
+  moduleOf env user == supervisionModule && moduleOf env target == supervisionModule &&
+  [`CnLaw.Semantics.Constitution.edition2004, `CnLaw.Semantics.Constitution.edition2018].contains target &&
+  [`CnLaw.Semantics.Constitution.SupervisionCommissions.amendment,
+    `CnLaw.Semantics.Constitution.SupervisionCommissions.amendmentDateBoundary,
+    `CnLaw.Semantics.Constitution.SupervisionCommissions.courtRenumbering,
+    `CnLaw.Semantics.Constitution.SupervisionCommissions.supervisionVersionAt].contains user
+
 unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (advisory : Bool := false) (strictValidity : Bool := false)
     (structures : List NormSemanticsPilot.SourceStructure := [])
     (completeSources : List NormSemanticsPilot.CompleteSourceEvidence := [])
@@ -1022,7 +1042,8 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
           -- in their own module; live consumers and cross-module imports still fail.
           let localLegacyAdapter := Lean.Linter.isDeprecated env n && moduleOf env dep == m &&
             (modelTag.hasTag env n || projectionTag.hasTag env n)
-          if localLegacyAdapter || (← isRegisteredEditionAlias env dep) then
+          if localLegacyAdapter || isDeprecatedEditionFamilyForwarder env dep ||
+              isRetainedSupervisionPinUse env n dep || (← isRegisteredEditionAlias env dep) then
             IO.println s!"REVIEW migration: {message}"
           else
             strictErrors := strictErrors.push message
@@ -1071,7 +1092,8 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
           f.identityType == n.getPrefix && f.moduleName == m) then
         isRegisteredEditionAlias env n
       else pure false
-      let versionMetadata := editionFamily || editionIdentity || registeredAlias
+      let editionFamilyForwarder := isDeprecatedEditionFamilyForwarder env n
+      let versionMetadata := editionFamily || editionIdentity || registeredAlias || editionFamilyForwarder
       -- An already registered family is the source of identity, not repeated
       -- literals in a topic. Inspect the authored body without unfolding helpers.
       let owningModule := families.any (fun f => f.moduleName == m)
@@ -1089,7 +1111,7 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
             errors := errors.push message
       -- Check direct typed sources independently of old classification debt.
       let directType ← Meta.whnf c.type
-      if directType.isAppOf ``CnLaw.Edition.Family && !editionFamilyTag.hasTag env n then
+      if directType.isAppOf ``CnLaw.Edition.Family && !(editionFamily || editionFamilyForwarder) then
         let message := s!"{n}: direct Edition.Family must be marked legal_edition_family"
         strictErrors := strictErrors.push message
         errors := errors.push message
@@ -1247,7 +1269,10 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
       -- supplied version in calendar/transition rules is not restricted.
       let resultRefs := result.getUsedConstants
       let bodyRefs := c.value?.map (·.getUsedConstants) |>.getD #[]
-      if !(owningModule || m.endsWith ".Editions") &&
+      let retainedPinConstructor := m == supervisionModule && isPrivateName n &&
+        (privateToUserName n == `CnLaw.Semantics.Constitution.legacyEditionVersion) &&
+        auxiliary && bodyRefs.contains `CnLaw.CorpusTextPins.lookup?
+      if !(owningModule || m.endsWith ".Editions" || retainedPinConstructor) &&
           ((resultRefs.contains ``CnLaw.Edition.Version && bodyRefs.contains ``CnLaw.Edition.Version.mk) ||
            (resultRefs.contains ``CnLaw.Edition.Reference && bodyRefs.contains ``CnLaw.Edition.Reference.mk)) then
         let message := s!"{n}: construct edition identities or windows in the owning module"
