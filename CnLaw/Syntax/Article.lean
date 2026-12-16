@@ -300,12 +300,12 @@ open Lean
 
 declare_syntax_cat articleSentenceSpec
 syntax "syntax_clause " term (" subreadings_by " term)? (" syntax_bindings " term)? " => " command : articleSentenceSpec
-syntax "syntax_tree " ident " : " term
+syntax (name := articleTreeSpec) "syntax_tree " ident " : " term
   (" deriving_model " ident " (" ident " : " term ")" &" returns " term
     " source_reading " term " assembled_value " term " review_at " term:max
     " compatibility " "{" command* "}")?
   (" defining_model " ident &" returns " term " source_reading " term:max
-     (" assembled_value " term)? (&" from_phrase " ident " := " term)?)?
+     (" assembled_value " term)? (&" from_phrase " ident " : " term " := " term " with_value " term)?)?
   (" of " term:max)? (" at " "." &"retained " term " in " ident)?
   " history_as " ident (" aliases_by_edition " term)?
   (" review_context " "{" command* "}")?
@@ -314,7 +314,7 @@ syntax "syntax_tree " ident " : " term
   " := " term : articleSentenceSpec
 syntax "syntax_setup " command : articleSentenceSpec
 syntax "syntax_context " "{" command* "}" : articleSentenceSpec
-syntax "formalized_article " ident
+syntax (name := formalizedArticleCmd) "formalized_article " ident
   (" retained_from " term (&" through " term)? " in " ident " with_windows " term)?
   (" history_suffixes " term:max)? " where " articleSentenceSpec+ : command
 
@@ -349,7 +349,7 @@ macro_rules
             compatibility { $viewsBefore:command* }]?
           $[defining_model $staticModel:ident returns $staticType:term
             source_reading $staticReading:term $[assembled_value $staticValue:term]?
-            $[from_phrase $phrase:ident := $phraseTree:term]?]?
+            $[from_phrase $phrase:ident : $phraseType:term := $phraseTree:term with_value $finish:term]?]?
           $[of $existingBase:term]? $[at .retained $explicitEditions:term in $explicitFamily:ident]?
           history_as $history:ident $[aliases_by_edition $names:term]?
           $[review_context { $reviewContext:command* }]?
@@ -369,14 +369,14 @@ macro_rules
               | none => `([])
             let stem := quote history.getId.getString!
             `(CnLaw.Edition.Family.historyAliases $family $editions $stem $suffixes)
-        let staticValue ← match staticValue.join, phrase.join, phraseTree.join with
-          | none, some phrase, some tree =>
+        let staticValue ← match staticValue.join, phrase.join, phraseType.join, phraseTree.join, finish.join with
+          | none, some phrase, some ty, some tree, some finish =>
             commands := commands.push (← `(@[legal_auxiliary "AI: typed phrase declared at its sentence entry"]
-              def $phrase : ComposedPhrase $component $(staticType.getD component) := $tree))
-            some <$> `(ComposedPhrase.value $phrase)
-          | some inline, none, none => pure (some inline)
-          | none, none, none => pure none
-          | _, _, _ => Macro.throwErrorAt item "choose either an assembled value or a composed phrase"
+              def $phrase : ComposedPhrase $component $ty := $tree))
+            some <$> `($finish (ComposedPhrase.value $phrase))
+          | some inline, none, none, none, none => pure (some inline)
+          | none, none, none, none, none => pure none
+          | _, _, _, _, _ => Macro.throwErrorAt item "choose either an assembled value or a composed phrase"
         let base ← match model, instant, index, valueType, reading, value, reviewIndex, viewsBefore,
             staticModel, staticType, staticReading, staticValue, existingBase with
           | some model, some instant, some index, some valueType, some reading, some value,

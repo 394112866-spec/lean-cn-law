@@ -19,7 +19,7 @@ open Lean Elab Command
 inventory imports Lean alone, so these parser names are data rather than imports.
 An unknown article shape fails closed; term quotations are never traversed. -/
 private def articleSourceCommands? (cmd : Syntax) : Option (Array Syntax) := do
-  guard (cmd.isOfKind `CnLaw.Syntax.commandFormalized_article_Retained_from_Through_In_With_windows_History_suffixes_Where_ &&
+  guard (cmd.isOfKind `CnLaw.Syntax.formalizedArticleCmd &&
     cmd.getArgs.size == 6 && cmd[0].getAtomVal == "formalized_article" && cmd[4].getAtomVal == "where")
   let mut setupCommands := #[]
   let mut clauseCommands := #[]
@@ -34,7 +34,7 @@ private def articleSourceCommands? (cmd : Syntax) : Option (Array Syntax) := do
     | `CnLaw.Syntax.«articleSentenceSpecSyntax_clause_Subreadings_by_Syntax_bindings_=>_» =>
       guard (item.getArgs.size == 6 && item[0].getAtomVal == "syntax_clause" && item[4].getAtomVal == "=>")
       clauseCommands := clauseCommands.push item[5]
-    | `CnLaw.Syntax.«articleSentenceSpecSyntax_tree_:_Deriving_model_(_:_)Returns_Source_reading_Assembled_value_Review_at_Compatibility{_}Defining_model_Returns_Source_reading_Assembled_value_Of_At.Retained_In_History_as_Aliases_by_edition_Review_context{_}With_review_adapter_Subreadings_by_Syntax_bindings_Field_references_Review_norm_structure_For_:=_» =>
+    | `CnLaw.Syntax.articleTreeSpec =>
       guard (item.getArgs.size == 19 && item[0].getAtomVal == "syntax_tree" && item[17].getAtomVal == ":=")
       let compatibility := item[4]
       unless compatibility.getArgs.isEmpty do
