@@ -129,9 +129,7 @@ abbrev prcOrgId := CnLaw.Semantics.Shared.StateOrganizations.prcOrgId
 open CnLaw.TemporalValidity (Day ProvisionWindow)
 
 formalized_article article1Formalization
-  retained_from .enacted1982
-  in constitutionFamily with_windows constitutionEditionWindows
-  history_suffixes Edition.legacyReviewSuffixes where
+  retained_from .enacted1982 where
   syntax_context {
     @[legal_auxiliary "解释与依该解释成立的归类判据；不凭空给出默认选择"]
     abbrev FundamentalSystemReadingChoice := SelectedReading SystemClassification

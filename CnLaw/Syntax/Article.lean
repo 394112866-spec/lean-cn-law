@@ -501,16 +501,31 @@ syntax (name := articleTreeSpec) "syntax_tree " ident " : " term
 syntax "syntax_setup " command : articleSentenceSpec
 syntax "syntax_context " "{" command* "}" : articleSentenceSpec
 syntax (name := formalizedArticleCmd) "formalized_article " ident
-  (" retained_from " term (&" through " term)? " in " ident " with_windows " term)?
+  (" retained_from " term (&" through " term)? (" in " ident " with_windows " term)?)?
   (" history_suffixes " term:max)? " where " articleSentenceSpec+ : command
 
 /-- AI: Keep published clause names while assembling one authored article. Generated ordered
 mappings and the grouped query share the same history, components, and version adapter. -/
 macro_rules
   | `(formalized_article $name:ident
-      $[retained_from $first:term $[through $last:term]? in $retainedFamily:ident with_windows $windows:term]?
+      $[retained_from $first:term $[through $last:term]? $[in $retainedFamily:ident with_windows $windows:term]?]?
       $[history_suffixes $suffixes:term]? where $items:articleSentenceSpec*) => do
     let mut commands : Array (TSyntax `command) := #[]
+    -- AI: Without explicit compatibility inputs, resolve the single declaration
+    -- from the authored namespace, not by searching or guessing an instrument.
+    let explicitFamily := retainedFamily.join
+    let explicitWindows := windows.join
+    let (retainedFamily, windows, defaultSuffixes) ← match first, explicitFamily, explicitWindows with
+      | some _, none, none =>
+        let defaults := mkIdentFrom name (Name.mkSimple "articleEditionDefaults")
+        let family := mkIdentFrom name (name.getId.str "editionFamily")
+        commands := commands.push (← `(@[legal_auxiliary "AI: reference to the registered article edition family"]
+          private def $family := CnLaw.Edition.ArticleDefaults.family $defaults))
+        let windows ← `(CnLaw.Edition.ArticleDefaults.windows $defaults)
+        let suffixes ← `(CnLaw.Edition.ArticleDefaults.historySuffixes $defaults)
+        pure (some family, some windows, some suffixes)
+      | _, family, windows => pure (family, windows, none)
+    let suffixes := suffixes.orElse fun _ => defaultSuffixes
     let declared := mkIdentFrom name (name.getId.str "retainedEditions")
     if let (some first, some family, some evidence) := (first, retainedFamily, windows) then
       let window := mkIdentFrom name (name.getId.str "retainedWindow")

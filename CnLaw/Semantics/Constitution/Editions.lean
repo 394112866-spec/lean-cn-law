@@ -74,6 +74,11 @@ def constitutionFamily : CnLaw.Edition.Family Edition :=
     uniqueValues := by decide
     pinnedVersions := [(.amended2004, ⟨oldRef, edition2004⟩), (.amended2018, ⟨newRef, edition2018⟩)] }
 
+/-- AI：条文从本法命名空间读取版本登记、效力证据和既有历史命名。 -/
+@[legal_auxiliary "本法唯一版别登记的条文书写入口，不另登记版别或效力证据"]
+def articleEditionDefaults : CnLaw.Edition.ArticleDefaults Edition :=
+  ⟨constitutionFamily, constitutionEditionWindows, Edition.legacyReviewSuffixes⟩
+
 -- 法名来自已核对的宪法文本；同名的2004年、2018年文本仍是不同版本。
 example : constitutionFamily.namedReference? .amended2018 =
     some ⟨⟨"cn_01_001", "2018-03-11"⟩, "中华人民共和国宪法"⟩ := by decide

@@ -147,6 +147,13 @@ structure WindowEvidence (α : Type) where
   window : TemporalValidity.ProvisionWindow
   source : String
 
+/-- AI: One instrument's edition inputs for authored articles. Registered dates
+are not substituted for missing commencement evidence. -/
+structure ArticleDefaults (α : Type) where
+  family : Family α
+  windows : List (WindowEvidence α)
+  historySuffixes : List (α × String) := []
+
 /-- Look up a unique window for an exact edition reference. A pinned text, when present,
 must agree with any separately supplied window; duplicate or foreign evidence is not guessed. -/
 def Family.windowFor? [DecidableEq α] (family : Family α) (evidence : List (WindowEvidence α))
