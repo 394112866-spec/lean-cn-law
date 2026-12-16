@@ -40,4 +40,22 @@ structure PropertyCoordination (Identity : Type u) (Property : Type v)
   next : Next
   deriving DecidableEq
 
+/-- AI: A typed sentence and its subject, independent of any review display. -/
+structure SentenceSyntax (Sentence : Type → Type) (Subject : Type) where
+  model : ∀ Instant : Type, Sentence Instant
+  subject : ∀ {Instant : Type}, Sentence Instant → Subject
+
+/-- AI: Relate a sentence property to the subject it modifies. -/
+def SentenceSyntax.modifies {Field : Type → Type} (sentence : SentenceSyntax Sentence Subject)
+    (select : ∀ {Instant : Type}, Sentence Instant → Field Instant) (instant : Type) :
+    PropertyAttribution Subject (Field instant) :=
+  ⟨sentence.subject (sentence.model instant), select (sentence.model instant)⟩
+
+/-- AI: Relate two properties in their source order, without adding logical conjunction. -/
+def SentenceSyntax.coordinates {Left Right : Type → Type} (sentence : SentenceSyntax Sentence Subject)
+    (left : ∀ {Instant : Type}, Sentence Instant → Left Instant)
+    (right : ∀ {Instant : Type}, Sentence Instant → Right Instant) (instant : Type) :
+    PropertyCoordination Subject (Left instant) (Right instant) :=
+  ⟨sentence.subject (sentence.model instant), left (sentence.model instant), right (sentence.model instant)⟩
+
 end CnLaw.Objects

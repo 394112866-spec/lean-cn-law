@@ -243,27 +243,17 @@ structure Article1StateNatureAssertion (Group : Type) where
   ideology : IdeologyId
   validity : ProvisionWindow
 
-@[legal_model] def stateNatureStatement :
-    LegalModel (Article1StateNatureAssertion (TemporalConcept CollectiveConcept)) :=
-  ⟨stateNatureReading, ⟨PRC, article1StateCategoryConcept.id, (workerClassConcept, workerLeadershipAction),
-    ⟨PRC.id, workerPeasantAllianceConcept⟩, peoplesDemocraticDictatorshipConcept.id,
+@[legal_model] def stateNatureStatement (Instant : Type) :
+    LegalModel (Article1StateNatureAssertion (TemporalPersonCollection Instant CollectiveConcept)) :=
+  ⟨stateNatureReading, ⟨PRC, article1StateCategoryConcept.id, (workerClassFor Instant, workerLeadershipAction),
+    ⟨PRC.id, workerPeasantAllianceFor Instant⟩, peoplesDemocraticDictatorshipConcept.id,
     .socialism, stateStatusArticle.window⟩⟩
-
-@[legal_auxiliary "从已绑定的组织和概念取得任意时点所需的类型；不添加成员记录"]
-def article1StateNatureAssertionFor (Instant : Type) :
-    Article1StateNatureAssertion (TemporalPersonCollection Instant CollectiveConcept) :=
-  let payload := stateNatureStatement.expected
-  let asCollection (concept : TemporalConcept CollectiveConcept) :
-      TemporalPersonCollection Instant CollectiveConcept := ⟨concept.id, concept.readings, []⟩
-  ⟨payload.organization, payload.category, (asCollection payload.leadership.1, payload.leadership.2),
-    ⟨payload.foundation.subject, asCollection payload.foundation.basis⟩, payload.politicalSystem,
-    payload.ideology, payload.validity⟩
 
 /-- 按法律时点查询整款值；只把版别窗口通过法律日历投影，不替群体补造时点事实。 -/
 @[legal_auxiliary "法源只给到日；调用方选择具体时点类型与法律日历"]
 def article1StateNatureAtInstant (clock : CnLaw.TemporalValidity.EditionClock Instant)
     (instant : Instant) : Option (Article1StateNatureAssertion (TemporalPersonCollection Instant CollectiveConcept)) :=
-  let assertion := article1StateNatureAssertionFor Instant
+  let assertion := (stateNatureStatement Instant).expected
   if assertion.validity.statusAtInstant clock instant = .inForce ∧
       article1StateCategoryAt clock assertion.organization instant = .established then some assertion else none
 
@@ -273,7 +263,7 @@ example : (article1StateNatureAtInstant (⟨Prod.fst⟩ :
     CnLaw.TemporalValidity.EditionClock (Day × Nat)) (19821204, 0)).isSome = true := by decide
 
 @[legal_auxiliary "Norm 从同一声明读取不同类型的五项属性，不重填任何法律值"]
-private def stateNatureNormFields : StructuredFields (Article1StateNatureAssertion (TemporalConcept CollectiveConcept)) :=
+private def stateNatureNormFields : StructuredFields (Article1StateNatureAssertion (TemporalPersonCollection Day CollectiveConcept)) :=
   ⟨[.on ``Article1StateNatureAssertion.category (·.category),
     .on ``Article1StateNatureAssertion.leadership (fun a => (a.leadership.1.id, a.leadership.2.id)),
     .on ``Article1StateNatureAssertion.foundation (fun a => (a.foundation.subject, a.foundation.basis.id)),
@@ -281,19 +271,19 @@ private def stateNatureNormFields : StructuredFields (Article1StateNatureAsserti
     .on ``Article1StateNatureAssertion.ideology (·.ideology)], by decide⟩
 
 @[legal_model] def constitutionalStateNature : LegalModel (List StatePrinciple) :=
-  let comparison := stateNatureNormFields.normShape stateNatureStatement
+  let comparison := stateNatureNormFields.normShape (stateNatureStatement Day)
   ⟨comparison.reading, comparison.expected.map .normField⟩
 
 /-- 现有组织名称接口的两个只读视图，沿用整款的同一个 Reading，
 不新增独立引文、解释或生效日期。 -/
 @[legal_model] def prcIdentityView : LegalModel OrgId :=
-  ⟨stateNatureStatement.reading, CnLaw.Semantics.Shared.StateOrganizations.prcOrgId⟩
+  ⟨(stateNatureStatement Day).reading, CnLaw.Semantics.Shared.StateOrganizations.prcOrgId⟩
 
 @[legal_model, legal_organization] def prcIdentityNames : IdentityNames prcIdentityView :=
   ⟨["中华人民共和国"], by decide, by decide, by decide, true, []⟩
 
 @[legal_model] def stateOrgTypeView : LegalModel OrgType :=
-  ⟨stateNatureStatement.reading, stateOrgType⟩
+  ⟨(stateNatureStatement Day).reading, stateOrgType⟩
 
 @[legal_model, legal_organization] def stateOrgTypeNames : IdentityNames stateOrgTypeView :=
   ⟨["国家"], by decide, by decide, by decide, false, []⟩
@@ -310,7 +300,7 @@ example (clock : CnLaw.TemporalValidity.EditionClock Instant)
   exact different h.1
 
 @[legal_model] def constitutionalStateNatureInForce : LegalModel Prop :=
-  ⟨stateNatureStatement.reading, ∀ (Instant : Type)
+  ⟨(stateNatureStatement Day).reading, ∀ (Instant : Type)
     (clock : CnLaw.TemporalValidity.EditionClock Instant),
     holdsDuring stateStatusArticle.window clock (hasRecordedStateNatureAt clock PRC)⟩
 
@@ -318,10 +308,10 @@ example (clock : CnLaw.TemporalValidity.EditionClock Instant)
 def socialistIdeologyBy (readingsAt : Instant → IdeologyId → List ConceptReading) (instant : Instant) : Ideology :=
   ⟨.socialism, readingsAt instant .socialism⟩
 
-reviewed_clause constitutionalStateNatureComponents : StateNatureComponent of stateNatureStatement
+reviewed_clause constitutionalStateNatureComponents : StateNatureComponent of (stateNatureStatement Day)
   at .retained stateStatusArticle.editions in constitutionFamily as article1StateNatureHistory
   aliases_by_edition [(.enacted1982, "article1StateNatureHistory1982"), (.amended1988, "article1StateNatureHistory1988"), (.amended1993, "article1StateNatureHistory1993"), (.amended1999, "article1StateNatureHistory1999"), (.amended2004, "article1StateNatureHistory2004"), (.amended2018, "article1StateNatureHistory2018")] :=
-  let review := SentenceReview.mk article1StateNatureAssertionFor (·.organization.id)
+  let sentence := CnLaw.Objects.SentenceSyntax.mk (fun Instant => (stateNatureStatement Instant).expected) (·.organization.id)
   { components := [
       ⟨"中华人民共和国", "organization", "引用共享国家对象。五项属性（含国家类别）由本款绑定；本款不认定国家成立日期。", ⟨.term PRC⟩, [⟨"主体", "仅指共享的中华人民共和国组织身份，不据本款认定成立日期。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"是", "relation", "把五项属性（含国家类别）归于同一个可按时点查询的组织。", ⟨.polymorphicTerm ``hasRecordedStateNatureAt⟩, [⟨"述谓", "给同一组织标记类别和性质，不表示两个机构相同，也不授予职权。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -329,22 +319,22 @@ reviewed_clause constitutionalStateNatureComponents : StateNatureComponent of st
         PropertyAttribution CollectiveConcept TemporalPersonStatus)⟩, [⟨"身份限定", "工人身份限定所涉阶级，不直接推出阶级成员资格。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"阶级", "collective", "这里指工人阶级，是时变的人的集合，不是组织。本款不登记具体成员。", ⟨.polymorphicTerm ``workerClassFor⟩, [⟨"集合范围", "指工人阶级这一时变人的集合，不指组织，也不列举成员。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"领导", "action", "工人阶级的领导动作；保留同一动作标识并绑定本款解释。", ⟨.term workerLeadershipAction⟩, [⟨"动作范围", "限于工人阶级的领导，不直接认定某机关或个人有具体权限。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"的", "modification", "把工人阶级领导标记为同一国家的性质。", ⟨review.modifies (·.leadership)⟩, [⟨"修饰范围", "只把工人阶级领导归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"、", "coordination", "构成并列关系：连接领导性质和基础性质，两项指向同一主体。", ⟨review.coordinates (·.leadership) (·.foundation)⟩, [⟨"并列范围", "只连接领导性质和基础性质，不表示二者互为条件。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"以", "relation", "引出「以……为基础」的关系，后接作为基础的对象。", ⟨review.field (·.foundation)⟩, [⟨"关系起点", "仅在「以……为基础」结构中引出作为基础的工农联盟。"⟩], [.conclusion, .scopeFacets]⟩,
+      ⟨"的", "modification", "把工人阶级领导标记为同一国家的性质。", ⟨.sentenceModification sentence (·.leadership)⟩, [⟨"修饰范围", "只把工人阶级领导归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
+      ⟨"、", "coordination", "构成并列关系：连接领导性质和基础性质，两项指向同一主体。", ⟨.sentenceCoordination sentence (·.leadership) (·.foundation)⟩, [⟨"并列范围", "只连接领导性质和基础性质，不表示二者互为条件。"⟩], [.conclusion, .scopeFacets]⟩,
+      ⟨"以", "relation", "引出「以……为基础」的关系，后接作为基础的对象。", ⟨.sentenceField sentence (·.foundation)⟩, [⟨"关系起点", "仅在「以……为基础」结构中引出作为基础的工农联盟。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"工", "qualifier", "指工人，复用「工人阶级」中的同一个时变身份。", ⟨.term workerStatus⟩, [⟨"身份范围", "用于识别同一时点的工人候选，不直接认定联盟成员。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"农", "qualifier", "指农民，复用时变个人身份；本款不规定具体认定标准。", ⟨.term peasantStatus⟩, [⟨"身份范围", "用于识别同一时点的农民候选，不直接认定联盟成员。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"联盟", "collective", "连接工、农两类；联盟是独立的时变人的集合，不等于两类人的并集。", ⟨.polymorphicTermWithExamples ``workerPeasantAllianceModelFor [
         ⟨"若同一时点两类人的范围都有依据，可以算出候选人的并集；这不是联盟成员结论。",
           _, (fun {Instant : Type} => workerPeasantCandidatesAt_of_known (Instant := Instant))⟩]⟩, [⟨"集合范围", "工农联盟是独立的时变人的集合；工、农的并集只是候选范围。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"为", "relation", "与「以」配对，连接工农联盟和基础限定。", ⟨review.field (·.foundation)⟩, [⟨"关系连接", "与「以」配对，把工农联盟接到基础限定，不是独立的等同判断。"⟩], [.conclusion, .scopeFacets]⟩,
+      ⟨"为", "relation", "与「以」配对，连接工农联盟和基础限定。", ⟨.sentenceField sentence (·.foundation)⟩, [⟨"关系连接", "与「以」配对，把工农联盟接到基础限定，不是独立的等同判断。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"基础", "qualifier", "限定工农联盟与国家的基础关系；按时点读取本款解释。", ⟨.term (⟨.foundation, stateNatureReadings⟩ : TemporalQualifier)⟩, [⟨"限定范围", "只限定工农联盟相对于国家的基础关系，不是第二款的根本制度。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"的", "modification", "把工农联盟为基础标记为同一国家的性质。", ⟨review.modifies (·.foundation)⟩, [⟨"修饰范围", "只把以工农联盟为基础归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
+      ⟨"的", "modification", "把工农联盟为基础标记为同一国家的性质。", ⟨.sentenceModification sentence (·.foundation)⟩, [⟨"修饰范围", "只把以工农联盟为基础归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"人民民主专政", "system", "对象类别是政治制度。", ⟨.term peoplesDemocraticDictatorshipConcept⟩, [⟨"概念范围", "指人民民主专政这一政治制度，不从词项推出具体机关权限。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"的", "modification", "把人民民主专政制度标记为同一国家的性质。", ⟨.property stateNatureStatement.expected (·.organization.id) (·.politicalSystem)⟩, [⟨"修饰范围", "只把人民民主专政这一制度归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
+      ⟨"的", "modification", "把人民民主专政制度标记为同一国家的性质。", ⟨.property (stateNatureStatement Day).expected (·.organization.id) (·.politicalSystem)⟩, [⟨"修饰范围", "只把人民民主专政这一制度归为同一国家的性质。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"社会主义", "ideology", "此词项引用同一时变社会主义概念；具体含义按查询时点和法源取得。", ⟨.polymorphicTerm ``socialistIdeologyBy⟩, [⟨"概念范围", "指国家性质中的时变社会主义概念，具体含义按时点和法源核对，不指制度集合。"⟩], [.conclusion, .scopeFacets]⟩,
       ⟨"国家", "organizationType", "「国家」是本款赋予该组织的类别属性，不是另一个组织。", ⟨.term article1StateCategoryConcept⟩, [⟨"类别范围", "本款只给该组织作明文归类；国家类别的含义可依法源和时点区分，本款不是其他组织的认定标准。"⟩], [.conclusion, .scopeFacets]⟩,
-      ⟨"。", "punctuation", "同一组织的五项属性：国家类别、工人阶级领导、以工农联盟为基础、人民民主专政、社会主义。", ⟨.polymorphicTerm ``article1StateNatureAssertionFor⟩,
+      ⟨"。", "punctuation", "同一组织的五项属性：国家类别、工人阶级领导、以工农联盟为基础、人民民主专政、社会主义。", ⟨.termAtType (fun Instant => (stateNatureStatement Instant).expected)⟩,
         [⟨"主体与类别", "声明只归于共享中华人民共和国对象；国家是五项属性中的组织类别，不是另一个组织。"⟩,
          ⟨"领导与基础", "工人阶级的领导与以工农联盟为基础并列，均指向同一国家；两者是人的集合，不据本款认定具体成员。"⟩,
          ⟨"政治制度与主义", "人民民主专政是政治制度性质；社会主义是主义性质。概念身份与按时点所采的具体解释分开。"⟩,
@@ -361,8 +351,8 @@ reviewed_clause constitutionalStateNatureComponents : StateNatureComponent of st
 def decodeStateNatureStatement (text : String) : Option (List StatePrinciple) :=
   let statement := String.join
     ((constitutionalStateNatureComponents.components.drop 1).dropLast.map SourceComponent.text)
-  (stateNatureNormFields.decode stateNatureStatement
-    (fun t => if t == statement then some stateNatureStatement.expected else none) text).map
+  (stateNatureNormFields.decode (stateNatureStatement Day)
+    (fun t => if t == statement then some (stateNatureStatement Day).expected else none) text).map
       (List.map .normField)
 
 @[norm_projection] def constitutionalStateNatureProjection : EnumerationProjection constitutionalStateNature :=
@@ -374,13 +364,13 @@ example : constitutionalStateNature.expected.length = 5 ∧
 
 -- AI: A changed typed value cannot match under the same field name.
 example :
-    ``Article1StateNatureAssertion.leadership ∉ stateNatureNormFields.matching stateNatureStatement.expected
-      { stateNatureStatement.expected with leadership := (workerPeasantAllianceConcept, workerLeadershipAction) } := by decide
+    ``Article1StateNatureAssertion.leadership ∉ stateNatureNormFields.matching (stateNatureStatement Day).expected
+      { (stateNatureStatement Day).expected with leadership := (workerPeasantAllianceFor Day, workerLeadershipAction) } := by decide
 example : decodeStateNatureStatement
     "是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义" = none := by decide
-example (Instant : Type) : (article1StateNatureAssertionFor Instant).foundation.subject = PRC.id ∧
-    (article1StateNatureAssertionFor Instant).foundation.basis.id = .workerPeasantAlliance ∧
-    (article1StateNatureAssertionFor Instant).foundation.basis.id ≠ .workerClass := ⟨rfl, rfl, (show CollectiveConcept.workerPeasantAlliance ≠ .workerClass from by decide)⟩
+example (Instant : Type) : ((stateNatureStatement Instant).expected).foundation.subject = PRC.id ∧
+    ((stateNatureStatement Instant).expected).foundation.basis.id = .workerPeasantAlliance ∧
+    ((stateNatureStatement Instant).expected).foundation.basis.id ≠ .workerClass := ⟨rfl, rfl, (show CollectiveConcept.workerPeasantAlliance ≠ .workerClass from by decide)⟩
 
 -- 身份证据只影响身份查询，不能凭此填充阶级成员记录。
 example (source : CnLaw.LawSource.SourceText) (day : Day) :
@@ -397,7 +387,7 @@ private def membershipFixture
     ⟨.workerClass, (), fun _ => False, ⟨fun t => t == (1, 10)⟩, .recorded source⟩]⟩
 
 example (source : CnLaw.LawSource.SourceText) :
-    let assertion := article1StateNatureAssertionFor (Nat × Nat)
+    let assertion := (stateNatureStatement (Nat × Nat)).expected
     let group : TemporalPersonCollection (Nat × Nat) CollectiveConcept :=
       { assertion.leadership.1 with attributes := (membershipFixture source).attributes }
     group.id = .workerClass ∧

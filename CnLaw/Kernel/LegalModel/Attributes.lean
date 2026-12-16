@@ -397,11 +397,11 @@ initialize versionedComponentsTag : ParametricAttribute Name ←
 
 /-- AI: A single authored review declaration supplies its existing sentence model,
 explicitly retained editions, names for published identities, and the ordered fields. -/
-syntax "reviewed_clause " ident " : " term " of " ident " at " "." "retained "
+syntax "reviewed_clause " ident " : " term " of " term:max " at " "." "retained "
   term " in " ident " as " ident " aliases_by_edition " term (" with_review_adapter " ident)? " := " term : command
 
 macro_rules
-  | `(reviewed_clause $mapping:ident : $component:term of $base:ident at .retained
+  | `(reviewed_clause $mapping:ident : $component:term of $base:term at .retained
       $editions:term in $family:ident as $history:ident aliases_by_edition $names:term $[with_review_adapter $adapter:ident]? := $fields:term) =>
     `(@[legal_versioned_model] def $history :=
         LegalModel.Versioned.fromEditions $family id

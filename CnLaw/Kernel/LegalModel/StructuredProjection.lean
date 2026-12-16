@@ -42,31 +42,22 @@ def ReviewTypeBinding.property (model : Model) (subject : Model → Subject) (se
     ReviewTypeBinding :=
   .term (CnLaw.Objects.PropertyAttribution.mk (subject model) (select model))
 
-/-- AI: Register the typed sentence and its subject once. All cards can
-select fields of this same sentence without restating its type family. -/
-structure SentenceReview (Sentence : Type → Type) (Subject : Type) where
-  model : ∀ Instant : Type, Sentence Instant
-  subject : ∀ {Instant : Type}, Sentence Instant → Subject
-
-/-- AI: Project a field from the registered sentence. -/
-def SentenceReview.field {Field : Type → Type} (review : SentenceReview Sentence Subject)
+/-- AI: Show an existing field without assigning it to a subject. -/
+def ReviewTypeBinding.sentenceField {Field : Type → Type} (sentence : CnLaw.Objects.SentenceSyntax Sentence Subject)
     (select : ∀ {Instant : Type}, Sentence Instant → Field Instant) : ReviewTypeBinding :=
-  match review with
-  | ⟨model, _⟩ => ReviewTypeBinding.projectAtType model select
+  projectAtType sentence.model select
 
-/-- AI: A modification refers to one property of this sentence's subject. -/
-def SentenceReview.modifies {Field : Type → Type} (review : SentenceReview Sentence Subject)
+/-- AI: Show the modification produced by the sentence's syntax model. -/
+def ReviewTypeBinding.sentenceModification {Field : Type → Type}
+    (sentence : CnLaw.Objects.SentenceSyntax Sentence Subject)
     (select : ∀ {Instant : Type}, Sentence Instant → Field Instant) : ReviewTypeBinding :=
-  match review with
-  | ⟨model, subject⟩ => ReviewTypeBinding.projectAtType model fun clause =>
-      CnLaw.Objects.PropertyAttribution.mk (subject clause) (select clause)
+  .termAtType fun Instant => sentence.modifies select Instant
 
-/-- AI: Coordination refers to two ordered properties of the same subject. -/
-def SentenceReview.coordinates {Left Right : Type → Type} (review : SentenceReview Sentence Subject)
+/-- AI: Show the coordination produced by the sentence's syntax model. -/
+def ReviewTypeBinding.sentenceCoordination {Left Right : Type → Type}
+    (sentence : CnLaw.Objects.SentenceSyntax Sentence Subject)
     (left : ∀ {Instant : Type}, Sentence Instant → Left Instant)
     (right : ∀ {Instant : Type}, Sentence Instant → Right Instant) : ReviewTypeBinding :=
-  match review with
-  | ⟨model, subject⟩ => ReviewTypeBinding.projectAtType model fun clause =>
-      CnLaw.Objects.PropertyCoordination.mk (subject clause) (left clause) (right clause)
+  .termAtType fun Instant => sentence.coordinates left right Instant
 
 end CnLaw.LegalModel
