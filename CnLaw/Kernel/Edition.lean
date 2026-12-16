@@ -147,32 +147,63 @@ structure WindowEvidence (α : Type) where
   window : TemporalValidity.ProvisionWindow
   source : String
 
-/-- AI: Explicit commencement evidence for one step of a verified replacement chain. -/
-structure ReplacementStart (α : Type) where
-  edition : α
-  scope : TemporalValidity.ValidityScope
-  begins : TemporalValidity.Day
-  source : String
-
-/-- AI: Fill the ends only when the supplied rows are known to form a continuous
-supersession chain. The last row ends at the supplied next commencement.
-Duplicate or out-of-order cutovers return no result. -/
-def WindowEvidence.replacedBefore (next : TemporalValidity.Day) :
-    List (ReplacementStart α) → Option (List (WindowEvidence α))
-  | [] => some []
-  | first :: rest => do
-    let stop := (rest.head?.map ReplacementStart.begins).getD next
-    if first.begins < stop then
-      let windows ← replacedBefore next rest
-      pure (⟨first.edition, ⟨first.scope, first.begins, some (stop, .superseded)⟩, first.source⟩ :: windows)
-    else none
-
 /-- AI: One instrument's edition inputs for authored articles. Registered dates
 are not substituted for missing commencement evidence. -/
 structure ArticleDefaults (α : Type) where
   family : Family α
   windows : List (WindowEvidence α)
   historySuffixes : List (α × String) := []
+
+/-- AI: The exact text can be identified independently of the date it took effect.
+The locator may be a corpus path or a stable external location. -/
+structure LocatedText where
+  locator : String
+  sha256 : String
+
+/-- AI: An announcement and an operative pinned consolidated text are distinct. -/
+inductive CatalogCommencement where
+  | announced (day : Day) (source : String)
+  | pinned (day : Day)
+
+def CatalogCommencement.day : CatalogCommencement → Day
+  | .announced day _ | .pinned day => day
+
+structure CatalogRow (instrument : String) where
+  key : Key instrument
+  text : LocatedText
+  commencement : Option CatalogCommencement := none
+
+structure CatalogEvidence (instrument : String) where
+  windows : List (WindowEvidence (Key instrument))
+  pinned : List (Key instrument × PinnedVersion)
+  deriving Inhabited
+
+/-- AI: Check the declared text locators and digest format once, when compiling
+the catalog. Querying earlier and later law must not recheck the digest characters. -/
+def CatalogRow.validTexts {instrument : String} (rows : List (CatalogRow instrument)) : Bool :=
+  rows.all fun row => !row.text.locator.isEmpty && row.text.sha256.length == 64 &&
+    row.text.sha256.toList.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f'))
+
+/-- AI: Only an explicitly declared replacement chain may derive end dates from
+successor commencements. Located text alone adds no legal effect. -/
+def CatalogRow.compileSuccessive {instrument : String} (rows : List (CatalogRow instrument))
+    (_validTexts : validTexts rows = true := by decide) : Option (CatalogEvidence instrument) := do
+  let active := rows.filterMap fun row => row.commencement.map fun start => (row, start)
+  let rec collect : List (CatalogRow instrument × CatalogCommencement) →
+      Option (CatalogEvidence instrument)
+    | [] => some ⟨[], []⟩
+    | (row, start) :: rest => do
+      let stop := rest.head?.map fun pair => (pair.2.day, TemporalValidity.EndReason.superseded)
+      if !(stop.all fun (day, _) => start.day < day) then none else
+      let tail ← collect rest
+      match start with
+      | .announced day source =>
+        if source.isEmpty then none else
+        pure { tail with windows := ⟨row.key, ⟨.corpus row.text.locator, day, stop⟩, source⟩ :: tail.windows }
+      | .pinned day =>
+        let version : Version := ⟨instrument, row.text.locator, row.text.sha256, day, stop⟩
+        pure { tail with pinned := (row.key, ⟨⟨instrument, row.key.value⟩, version⟩) :: tail.pinned }
+  collect active
 
 /-- Look up a unique window for an exact edition reference. A pinned text, when present,
 must agree with any separately supplied window; duplicate or foreign evidence is not guessed. -/
