@@ -352,6 +352,19 @@ def Article.projectForReview (article : Article Edition) (family : CnLaw.Edition
       ⟨use.reference.citing, use.reference.target, use.reference.field, use.reference.policy,
        sentence.tree.tree.uniqueSlotSpan? use.slot, use.readingId, use.readingLabel⟩⟩⟩
 
+/-- AI: Keep typed candidates separate from the first-order geometry export.
+    The source and word index make the association edition-specific. -/
+structure SentenceReadingProjection where
+  key : Lean.Name
+  source : CnLaw.LawSource.SourceText
+  subreadings : List (Nat × ArticleSubreading)
+
+def Article.projectReadings (article : Article Edition) (family : CnLaw.Edition.Family Edition) :
+    List SentenceReadingProjection :=
+  family.registered.flatMap fun (edition, _) => (article edition).filterMap fun sentence =>
+    if sentence.subreadings.isEmpty then none
+    else some ⟨sentence.key, sentence.tree.reading.source, sentence.subreadings⟩
+
 initialize articleProjectionTag : Lean.TagAttribute ←
   Lean.registerTagAttribute `article_review_projection "Compile a sentence's review syntax and typed references"
 
@@ -772,7 +785,10 @@ macro_rules
       let published := mkIdentFrom name (name.getId.str "reviewProjection")
       let entry ← `(@[article_review_projection] def $published : ArticleProjection :=
         Article.projectForReview $name $family)
-      return mkNullNode (compiled.push entry)
+      let readings := mkIdentFrom name (name.getId.str "readingProjection")
+      let typedEntry ← `(@[legal_auxiliary "AI: per-edition typed candidates with their word coordinates"]
+        def $readings : List SentenceReadingProjection := Article.projectReadings $name $family)
+      return mkNullNode (compiled.push entry |>.push typedEntry)
     else
       return mkNullNode compiled
 

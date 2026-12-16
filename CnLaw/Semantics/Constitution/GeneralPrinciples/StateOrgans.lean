@@ -948,11 +948,12 @@ example :
     (article1ProhibitionHistory.rules.all fun rule =>
       (fundamentalSystemProhibitionComponents.adaptReview fundamentalSystemProhibitionComponents.components rule.reading.source).all fun c => !c.scopeFacets.isEmpty) := by decide
 
-example : (article1ProhibitionHistory.rules.map fun rule =>
-    (fundamentalSystemProhibitionComponents.adaptReview fundamentalSystemProhibitionComponents.components rule.reading.source).countP
-      (fun component => match component.value with
-        | .alternatives .. | .targetAlternatives .. => true
-        | _ => false)) = [2, 2, 2, 2, 2, 3] := by decide
+-- AI: Earlier editions must not export an object reading that needs the 2018 context.
+example : (article1Formalization.retainedEditions.map fun edition =>
+    ((article1Formalization edition).getLast?.map fun sentence =>
+      sentence.subreadings.map Prod.fst).getD []) =
+    [[2, 2, 4, 4], [2, 2, 4, 4], [2, 2, 4, 4],
+     [2, 2, 4, 4], [2, 2, 4, 4], [2, 2, 4, 4, 7, 7]] := by decide
 
 @[legal_model] def communistPartyIdentity : LegalModel OrgId :=
   ⟨partyLeadershipStatement.reading, cpcOrgId⟩
