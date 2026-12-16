@@ -137,14 +137,6 @@ formalized_article article1Formalization
 
     /-! ### 第1条第1款：同一主体的五项属性 -/
 
-    @[legal_model, legal_non_action] inductive StatePrinciple where
-      -- AI: Existing Norm inventory uses this wire type. Structured fields supply the values.
-      | normField (name : Lean.Name)
-      | socialistFundamentalSystem | partyLeadershipCharacteristic (party : OrgId)
-      | allPowerToPeople | democraticCentralism
-      | centralUnifiedLeadership | localInitiative | localEnthusiasm
-      deriving DecidableEq
-
     private def stateNatureReading : ConceptReading :=
       { aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
         source := constitutionFamily.source .amended2018 1 "1" "中华人民共和国是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义国家。"
@@ -282,18 +274,6 @@ formalized_article article1Formalization
           ⟨assertion.organization.id, field.name, field.select assertion, period, .recorded reading.source⟩
         (Facts.readAt records current organization.id field.name instant).unique?
 
-    @[legal_auxiliary "Norm 从同一声明读取不同类型的五项属性，不重填任何法律值"]
-    private def stateNatureNormFields : StructuredFields (Article1StateNatureAssertion (TemporalPersonCollection Day CollectiveConcept)) :=
-      ⟨[.on ``Article1StateNatureAssertion.category (·.category),
-        .on ``Article1StateNatureAssertion.leadership (fun a => (a.leadership.1.id, a.leadership.2.id)),
-        .on ``Article1StateNatureAssertion.foundation (fun a => (a.foundation.subject, a.foundation.basis.id)),
-        .on ``Article1StateNatureAssertion.politicalSystem (·.politicalSystem),
-        .on ``Article1StateNatureAssertion.ideology (·.ideology)], by decide⟩
-
-    @[legal_model] def constitutionalStateNature : LegalModel (List StatePrinciple) :=
-      let comparison := stateNatureNormFields.normShape (stateNatureStatement Day)
-      ⟨comparison.reading, comparison.expected.map .normField⟩
-
     /-- 现有组织名称接口的两个只读视图，沿用整款的同一个 Reading，
     不新增独立引文、解释或生效日期。 -/
     @[legal_model] def prcIdentityView : LegalModel OrgId :=
@@ -329,7 +309,7 @@ formalized_article article1Formalization
 
   history_as article1StateNatureHistory
     syntax_bindings (fun binding _ => binding)
-    review_norm_structure constitutionalStateNatureProjection for constitutionalStateNature :=
+    :=
     let sentence := BoundSentenceSyntax.mk stateNatureStatement (·.organization.id)
     let foundation := CnLaw.Syntax.NodeProjection.field sentence `foundationIntro .modifier (·.foundation)
     .phrase .sentence "用一个判断把五项属性归于中华人民共和国。" [
@@ -1133,20 +1113,6 @@ example :
   let count := fun t => ((run t).flatMap (·.subreadings)).length
   [(20180310, 23), (20180311, 11), (20180311, 12)].map count == [4, 5, 6]
 
-/-- 兼容既有以整句为单位的覆盖与 Norm 投影。这里不重复登记词项：
-    整句键由经证明逐字等于法源的定序片段导出。 -/
-@[legal_model] def constitutionalStateNatureMapping : EnumerationMapping constitutionalStateNature :=
-  { entries := [(String.join (constitutionalStateNatureComponents.components.dropLast.map SourceComponent.text),
-      constitutionalStateNature.expected)] }
-
-example : constitutionalStateNature.expected.length = 5 ∧
-    .normField ``Article1StateNatureAssertion.category ∈ constitutionalStateNature.expected := by decide
-
--- AI: A changed typed value cannot match under the same field name.
-example :
-    ``Article1StateNatureAssertion.leadership ∉ stateNatureNormFields.matching (stateNatureStatement Day).expected
-      { (stateNatureStatement Day).expected with leadership := (workerPeasantAllianceFor Day, (stateNatureStatement Day).expected.leadership.2) } := by decide
-example : constitutionalStateNatureProjection.decode constitutionalStateNature.quotation = none := rfl
 example (Instant : Type) : ((stateNatureStatement Instant).expected).foundation.subject = PRC.id ∧
     ((stateNatureStatement Instant).expected).foundation.basis.id = .workerPeasantAlliance ∧
     ((stateNatureStatement Instant).expected).foundation.basis.id ≠ .workerClass := ⟨rfl, rfl, (show CollectiveConcept.workerPeasantAlliance ≠ .workerClass from by decide)⟩
@@ -1181,62 +1147,20 @@ example : (article1ProhibitionHistory.rules.map fun rule =>
         | .alternatives .. | .targetAlternatives .. => true
         | _ => false)) = [2, 2, 2, 2, 2, 3] := by decide
 
-@[legal_model] def socialistFundamentalSystem : LegalModel (List StatePrinciple) :=
-  ⟨fundamentalSystemStatement.reading,
-    [.socialistFundamentalSystem]⟩
-
-@[legal_model] def socialistFundamentalSystemMapping : EnumerationMapping socialistFundamentalSystem :=
-  { entries := [(String.join (fundamentalSystemComponents.components.dropLast.map SourceComponent.text),
-    socialistFundamentalSystem.expected)] }
-
-@[norm_projection] def socialistFundamentalSystemProjection : EnumerationProjection socialistFundamentalSystem :=
-  { relation := .composition,actor := "社会主义制度",prerequisites := []
-    decode := fun text => socialistFundamentalSystemMapping.decode ("社会主义制度" ++ text) }
-
 @[legal_model] def communistPartyIdentity : LegalModel OrgId :=
   ⟨partyLeadershipStatement.reading, cpcOrgId⟩
 
 @[legal_model, legal_organization] def communistPartyNames : IdentityNames communistPartyIdentity :=
   ⟨["中国共产党"], by decide, by decide, by decide, false, []⟩
 
-@[legal_model] def partyLeadershipPrinciple : LegalModel (List StatePrinciple) :=
-  ⟨partyLeadershipStatement.reading,
-    [.partyLeadershipCharacteristic partyLeadershipStatement.expected.value.1]⟩
-
-@[legal_model] def partyLeadershipPrincipleMapping : EnumerationMapping partyLeadershipPrinciple :=
-  { entries := [(String.join (partyLeadershipComponents.components.dropLast.map SourceComponent.text),
-    partyLeadershipPrinciple.expected)] }
-
-@[legal_model, legal_organization_use] def partyLeadershipPrincipleRefs :
-    OrganizationReferences partyLeadershipPrincipleMapping :=
-  ⟨fun principle => match principle with
-    | .partyLeadershipCharacteristic id => some (.organization id)
-    | _ => none⟩
-
-@[norm_projection] def partyLeadershipPrincipleProjection : EnumerationProjection partyLeadershipPrinciple :=
-  { relation := .composition,actor := "中国共产党领导",prerequisites := []
-    decode := fun text => partyLeadershipPrincipleMapping.decode ("中国共产党领导" ++ text) }
-
-@[legal_model] def fundamentalSystemSubjects : LegalModel (List FundamentalSystemSubject) :=
-  ⟨fundamentalSystemProhibition.reading,
-    fundamentalSystemProhibitionComponents.components.filterMap fun component =>
-      match component.value with
-      | .alternatives (.subjectClass subject) .. => some subject
-      | _ => none⟩
-
-@[legal_model] def fundamentalSystemSubjectsMapping : EnumerationMapping fundamentalSystemSubjects :=
-  { entries := [(String.join (fundamentalSystemProhibitionComponents.components.dropLast.map SourceComponent.text),
-    fundamentalSystemSubjects.expected)] }
-
-@[norm_projection] def fundamentalSystemSubjectsProjection : EnumerationProjection fundamentalSystemSubjects :=
-  { relation := .prohibition,focus := .subject "禁止破坏社会主义制度",prerequisites := [],auditModelOmissions := true
-    decode := fun text => fundamentalSystemSubjectsMapping.decode ("禁止" ++ text ++ "破坏社会主义制度") }
-
 /-! ### 第1条第2款：同一制度的根本地位、领导特征与禁止破坏 -/
 
-example : socialistFundamentalSystemProjection.decode "是中华人民共和国的制度" = none := by decide
-example : partyLeadershipPrincipleProjection.decode "是中国特色社会主义的特征" = none := by decide
-example : fundamentalSystemSubjectsProjection.decode "任何组织" = none := by decide
+/-! AI: Legacy values still consumed by Articles 2 and 3. Article 1 does not
+construct these lists. Remove the type after migrating both remaining consumers. -/
+@[legal_model, legal_non_action] inductive StatePrinciple where
+  | allPowerToPeople | democraticCentralism
+  | centralUnifiedLeadership | localInitiative | localEnthusiasm
+  deriving DecidableEq
 
 @[legal_model] def popularSovereigntyPrinciple : LegalModel (List StatePrinciple) :=
   ⟨{ source := constitutionFamily.source .amended2018 2 "1" "中华人民共和国的一切权力属于人民。"
@@ -1424,6 +1348,9 @@ attribute [deprecated "Use the shared temporal organization CnLaw.Semantics.Shar
   communistPartyId
 
 attribute [deprecated "Legacy Norm list. Read the relevant temporal organization property instead." (since := "2026-12-16")]
-  StatePrinciple constitutionalStateNature socialistFundamentalSystem partyLeadershipPrinciple
+  StatePrinciple
+  popularSovereigntyPrinciple popularSovereigntyMapping popularSovereigntyProjection
+  democraticCentralismPrinciple democraticCentralismMapping democraticCentralismProjection
+  centralLocalDivisionPrinciples centralLocalDivisionPrinciplesMapping centralLocalDivisionPrinciplesProjection
 
 end CnLaw.Semantics.Constitution.StateInstitutions

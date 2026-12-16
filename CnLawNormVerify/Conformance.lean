@@ -938,7 +938,11 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
           errors := errors.push message
         if Lean.Linter.isDeprecated env dep then
           let message := s!"{n}: uses deprecated declaration {dep}"
-          if ← isRegisteredEditionAlias env dep then
+          -- AI: Deprecated adapters can preserve other deprecated declarations
+          -- in their own module; live consumers and cross-module imports still fail.
+          let localLegacyAdapter := Lean.Linter.isDeprecated env n && moduleOf env dep == m &&
+            (modelTag.hasTag env n || projectionTag.hasTag env n)
+          if localLegacyAdapter || (← isRegisteredEditionAlias env dep) then
             IO.println s!"REVIEW migration: {message}"
           else
             strictErrors := strictErrors.push message
