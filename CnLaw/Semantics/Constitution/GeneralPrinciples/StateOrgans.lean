@@ -520,7 +520,10 @@ formalized_article article1Formalization
           facts.conduct.state = base.expected.normState ∧ facts.conduct.action = base.expected.action ∧
           facts.conduct.target = base.expected.systemKind)
     let actorWord (text meaning : String) (kind : FundamentalSystemSubject)
-        (first second : LegalModel (Candidate (SystemProhibitionCase Int))) (facets : List ReviewScopeFacet) :=
+        (generalId generalConclusion generalNote : String) (restriction : ActorIdentityScope)
+        (restrictedId restrictedConclusion restrictedNote : String) (facets : List ReviewScopeFacet) :=
+      let first := subjectReading kind {} generalId generalConclusion generalNote
+      let second := subjectReading kind restriction restrictedId restrictedConclusion restrictedNote
       let attach := fun a b => Article1Paragraph2ReviewComponent.alternatives (.subjectClass kind) a b
         (.alternativePolymorphicTerm ``ActorIdentityScope.conditionAtInstant)
       ClauseTree.retainedCandidates
@@ -538,15 +541,15 @@ formalized_article article1Formalization
             ⟨"条件", "限缩时核对行为时点的组织登记或个人国籍；未核事实保留为具体条件。"⟩], [.conclusion, .scopeFacets]⟩,
           .phrase .coordination "「或者」把组织与个人连接为可分别满足的主体分支。" [
             actorWord "组织" "一种主体类别，不是某个具名组织。" .organization
-              (subjectReading .organization {} "art1.2.organization.all" "所有组织" "不以在中国注册为主体条件。")
-              (subjectReading .organization { registrationIn := some PRC.id } "art1.2.organization.china-registered" "在中国注册的组织"
-                "按行为时点核对在中国的登记。找不到该时点的依据不等于未注册；登记不直接决定管辖权。")
+              "art1.2.organization.all" "所有组织" "不以在中国注册为主体条件。"
+              { registrationIn := some PRC.id } "art1.2.organization.china-registered" "在中国注册的组织"
+              "按行为时点核对在中国的登记。找不到该时点的依据不等于未注册；登记不直接决定管辖权。"
               [⟨"主体类别", "指禁令中的组织主体；是否要求中国登记由所选候选解释决定。"⟩],
             .word ⟨"或者", "coordination", "任一主体类别即落入范围，不要求同时属于两类。", .ordinary (.disjunction .organization .person), [⟨"并列范围", "组织或个人满足其一即可进入对应主体范围，不要求兼具两类身份。"⟩], [.conclusion, .scopeFacets]⟩,
             actorWord "个人" "与组织并列的主体类别。" .person
-              (subjectReading .person {} "art1.2.person.all" "所有个人" "不要求中国国籍；也不单凭本款判断个案管辖。")
-              (subjectReading .person { nationalityOf := some PRC.id } "art1.2.person.chinese-nationality" "具有中国国籍的个人"
-                "按行为时点核对中国国籍。没有该时点的依据时保留条件，不按无国籍处理；候选未采纳。")
+              "art1.2.person.all" "所有个人" "不要求中国国籍；也不单凭本款判断个案管辖。"
+              { nationalityOf := some PRC.id } "art1.2.person.chinese-nationality" "具有中国国籍的个人"
+              "按行为时点核对中国国籍。没有该时点的依据时保留条件，不按无国籍处理；候选未采纳。"
               [⟨"主体类别", "指禁令中的个人主体；是否要求中国国籍由所选候选解释决定。"⟩]]],
         .phrase .predicate "「破坏」及其宾语构成被禁止的行为；不在这一层判定什么实际行为构成破坏。" [
           (model_word action : TemporalAction := ⟨.undermine, systemProhibitionReading.retained⟩ as_value act =>
