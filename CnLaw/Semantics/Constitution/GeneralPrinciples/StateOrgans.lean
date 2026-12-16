@@ -497,43 +497,6 @@ formalized_article article1Formalization
 
     open CnLaw.Semantics.Shared.LegalIdentityRelations
 
-    /-- 是否加上两个候选主体条件可独立选择，不以国籍或登记推定适用地域。 -/
-    @[legal_model, legal_non_action] structure Article1ActorScope where
-      requireChinaRegistration : Bool
-      requireChineseNationality : Bool
-
-    /-- AI：所选主体解释只产生对应身份条件，两种查询共用这个条件。 -/
-    @[legal_auxiliary "AI：从所选主体解释投影出统一的可选身份条件"]
-    private def Article1ActorScope.requirement (scope : Article1ActorScope) :
-        SystemProhibitionActor → Option IdentityRequirement
-      | .inl org => if scope.requireChinaRegistration then some (.organizationRegistration org PRC.id) else none
-      | .inr person => if scope.requireChineseNationality then some (.nationality person PRC.id) else none
-
-    @[legal_auxiliary "AI：在身份事实已给定时，把共享主体条件解释为命题"]
-    def Article1ActorScope.eligible (scope : Article1ActorScope)
-        (registration : OrganizationRegistration) (nationality : Nationality)
-        (actor : SystemProhibitionActor) : Prop :=
-      match scope.requirement actor with
-      | none => True
-      | some condition => condition.holds registration nationality
-
-    @[legal_auxiliary "AI：用实际时点的记录核对同一主体条件；缺记录保持待核"]
-    def Article1ActorScope.conditionAtInstant (scope : Article1ActorScope)
-        (history : IdentityHistory Instant CnLaw.LawSource.SourceText)
-        (readingApplies : ConceptReading → Instant → Bool)
-        (instant : Instant) (actor : SystemProhibitionActor) : ScopeCondition IdentityRequirement :=
-      match scope.requirement actor with
-      | none => .established
-      | some requirement =>
-        let status := match requirement with
-          | .organizationRegistration org state => history.registrationAt readingApplies org state instant
-          | .nationality person state => history.nationalityAt readingApplies person state instant
-        match status with
-        | .established => .established
-        | .negated => .excluded
-        | .undetermined => .requires requirement
-
-
     example : CPC.id = cpcOrgId ∧ CPC.id ≠ PRC.id := ⟨rfl, by decide⟩
     example (instant : Instant) :
         CPC.categoryStatusAt [] (fun _ _ => true) stateOrgType instant = .undetermined := rfl
@@ -559,10 +522,10 @@ formalized_article article1Formalization
       let valid := fun (r : ConceptReading) t => facts.sourceValid r.source t
       match kind, facts.conduct.actor with
       | .organization, .inl organization =>
-        ((Article1ActorScope.mk restricted false).conditionAtInstant
+        (({ registrationIn := if restricted then some PRC.id else none } : ActorIdentityScope).conditionAtInstant
           facts.history valid facts.instant (.inl organization)).establishedP
       | .person, .inr person =>
-        ((Article1ActorScope.mk false restricted).conditionAtInstant
+        (({ nationalityOf := if restricted then some PRC.id else none } : ActorIdentityScope).conditionAtInstant
           facts.history valid facts.instant (.inr person)).establishedP
       | _, _ => False
     let candidate (kind : FundamentalSystemSubject) (restricted : Bool) (id conclusion note : String) :=
@@ -588,7 +551,7 @@ formalized_article article1Formalization
     let actorWord (text meaning : String) (kind : FundamentalSystemSubject)
         (first second : LegalModel (Candidate (SystemProhibitionCase Int))) (facets : List ReviewScopeFacet) :=
       let attach := fun a b => Article1Paragraph2ReviewComponent.alternatives (.subjectClass kind) a b
-        (.alternativePolymorphicTerm ``Article1ActorScope.conditionAtInstant)
+        (.alternativePolymorphicTerm ``ActorIdentityScope.conditionAtInstant)
       ClauseTree.retainedCandidates
         (ClauseTree.word ⟨text, "subject", meaning, attach first second, facets, [.conclusion, .scopeFacets]⟩)
         (fun source facts => sourceValid source (facts.clock.legalDay facts.instant))
@@ -693,7 +656,7 @@ formalized_article article1Formalization
             ⟨[⟨person, PRC.id, true, ⟨id⟩, .recorded systemProhibitionReading.source⟩], []⟩,
             fun _ _ => true⟩
         let admitted (facts : SystemProhibitionCase Bool) :=
-          ((Article1ActorScope.mk false true).conditionAtInstant facts.history
+          (({ nationalityOf := some PRC.id } : ActorIdentityScope).conditionAtInstant facts.history
             (fun r t => facts.sourceValid r.source t) facts.instant (.inr person)).establishedP
         admitted c ∧ ¬ admitted { c with instant := false } :=
       ⟨trivial, fun h => h⟩
@@ -805,7 +768,7 @@ formalized_article article1Formalization
         (knownMembersAt : TemporalMemberSet Instant PoliticalSystemId)
         (choice chineseChoice : Instant → Option FundamentalSystemReadingChoice)
         (systemFacts : Facts Instant OrgId SystemRole PoliticalSystemId)
-        (scope : Article1ActorScope) (registration : Instant → OrganizationRegistration)
+        (scope : ActorIdentityScope) (registration : Instant → OrganizationRegistration)
         (nationality : Instant → Nationality)
         (prohibited : Instant → SystemProhibitionActor → Action → PoliticalSystemId → Prop)
         (instant : Instant) : Prop :=
@@ -821,7 +784,7 @@ formalized_article article1Formalization
         (knownMembersAt : TemporalMemberSet Instant PoliticalSystemId)
         (choice chineseChoice : Instant → Option FundamentalSystemReadingChoice)
         (systemFacts : Facts Instant OrgId SystemRole PoliticalSystemId)
-        (scope : Article1ActorScope) (history : IdentityHistory Instant CnLaw.LawSource.SourceText)
+        (scope : ActorIdentityScope) (history : IdentityHistory Instant CnLaw.LawSource.SourceText)
         (identitySourceValid : CnLaw.LawSource.SourceText → Instant → Bool)
         (instant : Instant) (actor : SystemProhibitionActor) (action : Action) (system : PoliticalSystemId) :
         ConditionalApplicability IdentityRequirement :=
@@ -838,7 +801,7 @@ formalized_article article1Formalization
         (knownMembersAt : TemporalMemberSet Instant PoliticalSystemId)
         (choice chineseChoice : Instant → Option FundamentalSystemReadingChoice)
         (systemFacts : Facts Instant OrgId SystemRole PoliticalSystemId)
-        (scope : Article1ActorScope) (registration : Instant → OrganizationRegistration)
+        (scope : ActorIdentityScope) (registration : Instant → OrganizationRegistration)
         (nationality : Instant → Nationality)
         (prohibited : Instant → SystemProhibitionActor → Action → PoliticalSystemId → Prop) : Prop :=
       holdsDuring article1Formalization.retainedWindow clock
@@ -853,7 +816,7 @@ formalized_article article1Formalization
           ⟨[⟨actor, PRC.id, true, ⟨fun t => t.2 == 1⟩, basis⟩,
             ⟨actor, PRC.id, false, ⟨fun t => t.2 == 2⟩, basis⟩], []⟩
         let check := fun hour =>
-          (Article1ActorScope.mk false true).conditionAtInstant history (fun _ _ => false) (20180311, hour) (.inr actor)
+          ({ nationalityOf := some PRC.id } : ActorIdentityScope).conditionAtInstant history (fun _ _ => false) (20180311, hour) (.inr actor)
         check 1 = .established ∧ check 2 = .excluded ∧ check 3 = .requires (.nationality actor PRC.id) :=
       ⟨rfl, rfl, rfl⟩
 
@@ -872,11 +835,11 @@ formalized_article article1Formalization
     -- 只在限制主体范围时要求国籍或登记；空的事实记录不足以肯定或否定。
     example (person : PersonId) (org : OrgId) (instant : Instant) :
         let history : IdentityHistory Instant CnLaw.LawSource.SourceText := ⟨[], []⟩
-        (Article1ActorScope.mk false true).conditionAtInstant history (fun _ _ => false) instant (.inr person) =
+        ({ nationalityOf := some PRC.id } : ActorIdentityScope).conditionAtInstant history (fun _ _ => false) instant (.inr person) =
           .requires (.nationality person PRC.id) ∧
-        (Article1ActorScope.mk true false).conditionAtInstant history (fun _ _ => false) instant (.inl org) =
+        ({ registrationIn := some PRC.id } : ActorIdentityScope).conditionAtInstant history (fun _ _ => false) instant (.inl org) =
           .requires (.organizationRegistration org PRC.id) ∧
-        (Article1ActorScope.mk false false).conditionAtInstant history (fun _ _ => false) instant (.inr person) =
+        ({} : ActorIdentityScope).conditionAtInstant history (fun _ _ => false) instant (.inr person) =
           .established := ⟨rfl, rfl, rfl⟩
 
     example : edition2018.validityWindow.statusAt 20180310 = .notYetInForce := by decide

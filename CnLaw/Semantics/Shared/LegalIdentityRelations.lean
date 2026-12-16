@@ -54,6 +54,44 @@ def IdentityHistory.registrationAt (history : IdentityHistory Instant Source)
   let object : TemporalObject Instant OrgId OrgId Bool Source := ⟨org, [], history.registration⟩
   identityFactStatus (object.uniqueAttributeAt readingApplies jurisdiction instant)
 
+/-- AI: Independent optional registration and nationality conditions.
+An omitted condition does not impose a territorial or jurisdictional restriction. -/
+structure ActorIdentityScope where
+  registrationIn : Option OrgId := none
+  nationalityOf : Option OrgId := none
+
+/-- AI: Select the condition for the kind of actor being considered. -/
+def ActorIdentityScope.requirement (scope : ActorIdentityScope) :
+    OrgId ⊕ PersonId → Option IdentityRequirement
+  | .inl org => scope.registrationIn.map (.organizationRegistration org)
+  | .inr person => scope.nationalityOf.map (.nationality person)
+
+/-- AI: Propositional interpretation when the two identity relations are supplied. -/
+def ActorIdentityScope.eligible (scope : ActorIdentityScope)
+    (registration : OrganizationRegistration) (nationality : Nationality)
+    (actor : OrgId ⊕ PersonId) : Prop :=
+  match scope.requirement actor with
+  | none => True
+  | some requirement => requirement.holds registration nationality
+
+/-- AI: Evaluate the selected identity requirement at the fact instant.
+Missing or conflicting evidence leaves a condition to verify, not a refusal. -/
+def ActorIdentityScope.conditionAtInstant (scope : ActorIdentityScope)
+    (history : IdentityHistory Instant Source)
+    (readingApplies : CnLaw.Interpretation.Reading Source → Instant → Bool)
+    (instant : Instant) (actor : OrgId ⊕ PersonId) : ScopeCondition IdentityRequirement :=
+  match scope.requirement actor with
+  | none => .established
+  | some requirement =>
+    let status := match requirement with
+      | .organizationRegistration org jurisdiction =>
+        history.registrationAt readingApplies org jurisdiction instant
+      | .nationality person country => history.nationalityAt readingApplies person country instant
+    match status with
+    | .established => .established
+    | .negated => .excluded
+    | .undetermined => .requires requirement
+
 @[legal_auxiliary "人的身份属性名称，不等同于自然人的标识或任何群体成员资格"]
 inductive PersonStatusKind where
   | worker | peasant
