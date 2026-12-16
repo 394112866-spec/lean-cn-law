@@ -437,8 +437,10 @@ declare_syntax_cat articleStaticModelSpec
 syntax (name := articleNamedSource) "source_named " ident " := " term:max : term
 
 /-- AI: A sentence may name the reading it declares for reuse by its own nodes
-and by a later sentence. The one reading is emitted before the model. -/
-private def bindNamedSource (reading : TSyntax `term) (commands : Array (TSyntax `command)) :
+and by a later sentence. A named reading also exposes its retained variants for
+the exact family and editions bound by this sentence. -/
+private def bindNamedSource (reading : TSyntax `term) (family : TSyntax `ident) (editions : TSyntax `term)
+    (commands : Array (TSyntax `command)) :
     MacroM (TSyntax `term × Array (TSyntax `command)) := do
   let source := match reading with
     | `(($wrapped:term)) => wrapped
@@ -447,7 +449,11 @@ private def bindNamedSource (reading : TSyntax `term) (commands : Array (TSyntax
     let `(source_named $name:ident := $evidence:term) := source
       | Macro.throwErrorAt reading "invalid named sentence source"
     let declaration ← `(private def $name : CnLaw.LegalModel.ConceptReading := $evidence)
-    return (⟨name.raw⟩, commands.push declaration)
+    let retained := mkIdentFrom name (name.getId.str "retained")
+    let history ← `(@[legal_auxiliary "AI: apply the sentence's declared retention to its source reading"]
+      private def $retained : List CnLaw.LegalModel.ConceptReading :=
+        CnLaw.LegalModel.Versioned.readingsForRetainedSource $family $editions $name)
+    return (⟨name.raw⟩, (commands.push declaration).push history)
   pure (reading, commands)
 
 syntax "defining_model " ident &" returns " term " source_reading " term:max
@@ -610,13 +616,13 @@ macro_rules
             match spec with
             | `(articleStaticModelSpec|
                 defining_model $model:ident returns $ty:term source_reading $reading:term assembled_value $value:term) =>
-              let (reading, withSource) ← bindNamedSource reading commands
+              let (reading, withSource) ← bindNamedSource reading family editions commands
               commands := withSource
               pure (some (model, ty, reading, value))
             | `(articleStaticModelSpec|
                 compose_model $model:ident returns $ty:term source_reading $reading:term
                   from_phrase $phrase:ident : $phraseType:term := $tree:term with_value $finish:term) =>
-              let (reading, withSource) ← bindNamedSource reading commands
+              let (reading, withSource) ← bindNamedSource reading family editions commands
               commands := withSource
               commands := commands.push (← `(@[legal_auxiliary "AI: typed phrase declared at its sentence entry"]
                 def $phrase : ComposedPhrase $component $phraseType := $tree))
@@ -625,7 +631,7 @@ macro_rules
             | `(articleStaticModelSpec|
                 compose_model $model:ident returns $ty:term source_reading $reading:term
                   from_nodes $slots:ident* with_value $body:term) =>
-              let (reading, withSource) ← bindNamedSource reading commands
+              let (reading, withSource) ← bindNamedSource reading family editions commands
               commands := withSource
               let mut value := body
               let mut boundNames : Array Name := #[]
@@ -647,7 +653,7 @@ macro_rules
             staticBinding, existingBase with
           | some model, some instant, some index, some valueType, some reading, some value,
               some reviewIndex, none, none =>
-            let (reading, withSource) ← bindNamedSource reading commands
+            let (reading, withSource) ← bindNamedSource reading family editions commands
             commands := withSource
             let mut value := value
             let mut boundNames : Array Name := #[]
