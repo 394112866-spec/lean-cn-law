@@ -1,5 +1,5 @@
 import CnLaw.Kernel.LegalModel
-import CnLaw.Kernel.Objects
+import CnLaw.Kernel.LegalModel.StructuredProjection
 import CnLaw.Kernel.TemporalValidity
 import CnLaw.Kernel.OrganizationIdentity
 import Lean
@@ -423,7 +423,7 @@ macro_rules
       syntax_subject $subject:term := fun $sentence:ident => $fields:term) =>
     `(reviewed_clause $mapping : $component of ($base CnLaw.TemporalValidity.Day) at .retained
         $editions in $family as $history aliases_by_edition $names :=
-      let $sentence := CnLaw.Objects.SentenceSyntax.mk (fun Instant => ($base Instant).expected) $subject
+      let $sentence := LegalModel.BoundSentenceSyntax.mk $base $subject
       $fields)
 
 end CnLaw.LegalModel
