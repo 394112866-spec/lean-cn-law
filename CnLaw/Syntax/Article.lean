@@ -143,6 +143,8 @@ inductive ClauseTree (Component : Type u) where
   | citing (anchor : Anchor) (component : SourceComponent Component)
       (resolve : CnLaw.LawSource.SourceText → List ArticleFieldUse)
   | projected (projection : Layout) (component : SourceComponent Component)
+  | editionReview (node : ClauseTree Component)
+      (choose : CnLaw.LawSource.SourceText → SourceComponent Component → Option (SourceComponent Component))
   | phrase (kind : PhraseKind) (description : String) (children : List (ClauseTree Component))
       (model : Option Lean.Name := none) (examples : List (String × Lean.Name) := [])
       (scope : List (String × String) := [])
@@ -168,6 +170,7 @@ mutual
     | .word _ => .token
     | .named anchor _ | .citing anchor _ _ => .anchored anchor
     | .projected projection _ => projection
+    | .editionReview node _ => node.layout
     | .phrase kind description children model examples scope =>
       .phrase kind (ClauseTree.layouts children) (some ⟨description, model, examples, scope⟩)
   def ClauseTree.layouts : List (ClauseTree Component) → List Layout
@@ -178,6 +181,7 @@ end
 mutual
   def ClauseTree.components : ClauseTree Component → List (SourceComponent Component)
     | .word component | .named _ component | .projected _ component | .citing _ component _ => [component]
+    | .editionReview node _ => node.components
     | .phrase _ _ children _ _ _ => ClauseTree.componentsList children
   def ClauseTree.componentsList : List (ClauseTree Component) → List (SourceComponent Component)
     | [] => []
@@ -187,6 +191,7 @@ end
 mutual
   def ClauseTree.references (source : CnLaw.LawSource.SourceText) : ClauseTree Component → List ArticleFieldUse
     | .citing _ _ resolve => resolve source
+    | .editionReview node _ => node.references source
     | .phrase _ _ children _ _ _ => ClauseTree.referencesList source children
     | _ => []
   def ClauseTree.referencesList (source : CnLaw.LawSource.SourceText) :
@@ -194,6 +199,64 @@ mutual
     | [] => []
     | first :: rest => first.references source ++ ClauseTree.referencesList source rest
 end
+
+/-- AI: Edition-specific presentation is placed at the node that supplies it.
+A policy can change its bindings and review prose, never the source text. -/
+abbrev EditionReviewPolicy (Component : Type u) :=
+  CnLaw.LawSource.SourceText → SourceComponent Component → Option (SourceComponent Component)
+
+mutual
+  private def ClauseTree.indexedEditionReviews (first : Nat) :
+      ClauseTree Component → Nat × List (Nat × Nat × EditionReviewPolicy Component)
+    | .editionReview node policy =>
+      let (last, inner) := node.indexedEditionReviews first
+      (last, inner ++ [(first, last, policy)])
+    | .phrase _ _ children _ _ _ => ClauseTree.indexedEditionReviewsList first children
+    | _ => (first + 1, [])
+  private def ClauseTree.indexedEditionReviewsList (first : Nat) :
+      List (ClauseTree Component) → Nat × List (Nat × Nat × EditionReviewPolicy Component)
+    | [] => (first, [])
+    | node :: rest =>
+      let (next, head) := node.indexedEditionReviews first
+      let (last, tail) := ClauseTree.indexedEditionReviewsList next rest
+      (last, head ++ tail)
+end
+
+def ClauseTree.adaptReview {Component : Type u} (tree : ClauseTree Component) (components : List (SourceComponent Component))
+    (source : CnLaw.LawSource.SourceText) : List (SourceComponent Component) :=
+  let policies := (tree.indexedEditionReviews 0).2
+  if policies.isEmpty then components else
+    components.zipIdx.filterMap fun (component, index) => do
+      let selected ← policies.foldl
+        (fun current (first, last, apply) =>
+          if first ≤ index && index < last then current.bind (apply source) else current)
+        (some component)
+      return { selected with text := component.text }
+
+/-- AI: Only source-backed candidates may be reattached to a retained version.
+The node provides the typed candidate value and the source condition, not a
+pass over the sentence's presentation components. -/
+def ClauseTree.retainedCandidates {Component : Type u} {Case : Type} (node : ClauseTree Component)
+    (inForce : CnLaw.LawSource.SourceText → Case → Prop)
+    (first second : LegalModel (CnLaw.Interpretation.Candidate Case))
+    (pack : LegalModel (CnLaw.Interpretation.Candidate Case) →
+      LegalModel (CnLaw.Interpretation.Candidate Case) → Component)
+    (context : CnLaw.LawSource.SourceText → Bool := fun _ => true)
+    (withoutContext : SourceComponent Component → SourceComponent Component := id) :
+    ClauseTree Component :=
+  .editionReview node fun source component =>
+    if context source then
+      match candidateAtRetainedSource? inForce source first, candidateAtRetainedSource? inForce source second with
+      | some a, some b => some { component with value := pack a b }
+      | _, _ => none
+    else some (withoutContext component)
+
+/-- AI: Edition-dependent explanation scope is attached to the relevant node. -/
+def ClauseTree.scopeInContext {Component : Type u} (node : ClauseTree Component)
+    (context : CnLaw.LawSource.SourceText → Bool)
+    (withoutContext : List ReviewScopeFacet) : ClauseTree Component :=
+  .editionReview node fun source component =>
+    some (if context source then component else { component with scopeFacets := withoutContext })
 
 /-- AI: Resolve an explicit typed field only when the target node is unique in the
 authored tree and the model has evidence at the requested source edition. -/
@@ -510,32 +573,31 @@ macro_rules
           | none, _, _, _, _, _, _, none, some chosen => pure chosen
           | _, _, _, _, _, _, _, _, _ =>
             Macro.throwErrorAt item "use exactly one inline or existing clause model"
-        let adapter ← match inlineAdapter, adapter with
-          | some fn, none =>
-            let adapter := mkIdentFrom mapping (mapping.getId.str "adaptReview")
-            clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "AI: generated from the sentence's inline review policy"]
-              def $adapter : List (CnLaw.LegalModel.SourceComponent $component) → CnLaw.LawSource.SourceText →
-                  List (CnLaw.LegalModel.SourceComponent $component) := $fn))
-            pure (some adapter)
-          | none, named => pure named
-          | _, _ => Macro.throwErrorAt item "choose one review adapter"
         let (loweredTree, phraseCommands) ← bindModelPhrases mapping.getId authoredTree.raw
         authoredTree := ⟨loweredTree⟩
         clauseCommands := clauseCommands ++ phraseCommands
         let authored := mkIdentFrom mapping (mapping.getId.str "syntax")
         clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "定稿句法树的机器生成引用"]
           def $authored : ClauseTree $component := $authoredTree))
+        let legacyAdapter ← match inlineAdapter, adapter with
+          | some fn, none => pure fn
+          | none, some fn => pure (⟨fn.raw⟩ : TSyntax `term)
+          | none, none => `(fun components _ => components)
+          | _, _ => Macro.throwErrorAt item "choose one review adapter"
+        let adapter := mkIdentFrom mapping (mapping.getId.str "adaptReview")
+        clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "AI: edition review projected from the syntax tree"]
+          def $adapter (components : List (CnLaw.LegalModel.SourceComponent $component))
+              (source : CnLaw.LawSource.SourceText) : List (CnLaw.LegalModel.SourceComponent $component) :=
+            ClauseTree.adaptReview $authored ($legacyAdapter components source) source))
         let setter ← match put with
           | some fn => pure fn
           | none => `(fun _ value => value)
-        let adapt ← match adapter with
-          | some fn => `($fn)
-          | none => `(fun components _ => components)
+        let adapt ← `($adapter)
         let extract ← match extract with
           | some fn => `($fn)
           | none => `(fun _ => [])
         clauseCommands := clauseCommands.push (← `(reviewed_clause $mapping : $component of $base at .retained
-          $editions in $family as $history aliases_by_edition $names $[with_review_adapter $adapter]? :=
+          $editions in $family as $history aliases_by_edition $names with_review_adapter $adapter :=
           ClauseTree.review $authored $setter $base))
         if let (some comparison, some normModel) := (comparison, normModel) then
           clauseCommands := clauseCommands.push (← `(@[norm_projection]

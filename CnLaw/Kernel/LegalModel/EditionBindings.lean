@@ -27,6 +27,11 @@ def candidateAtRetainedSource? (inForce : SourceText → C → Prop) (source : S
         applies := fun c => inForce source c ∧ candidate.applies c
         holds := fun c => inForce source c ∧ candidate.holds c }⟩
 
+/-- AI: Require a cited, already modeled reading in the same source edition. -/
+def RequiredEditionContext.admittedBy (context : RequiredEditionContext)
+    (models : List (LegalModel Model)) (source : SourceText) : Bool :=
+  context.admittedIn source (models.map (·.reading.source))
+
 /-- AI: One named field and its actual typed projection. -/
 structure ClauseField (Model Value : Type) where
   name : Lean.Name

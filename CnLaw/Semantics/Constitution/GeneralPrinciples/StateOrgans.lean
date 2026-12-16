@@ -25,6 +25,7 @@ import CnLaw.Semantics.Shared.ReviewVocabulary
 namespace CnLaw.Semantics.Constitution.StateInstitutions
 open CnLaw CnLaw.Organization CnLaw.Semantics.OrganizationAuthority
 open CnLaw.Semantics.Constitution.LocalOrgans
+open CnLaw.Syntax (ClauseTree)
 open CnLaw.Semantics.Shared.StateOrganizations (PRC)
 open CnLaw.Semantics.Shared.PoliticalOrganizations (CPC cpcOrgId)
 open CnLaw.Semantics.Shared.Qualifiers (QualifierKind DegreeAdverbKind TemporalQualifier TemporalDegreeAdverb DegreeQualification)
@@ -552,38 +553,15 @@ formalized_article article1Formalization
       from_nodes action
       with_value ⟨PRC.id, action.id, fundamentalSystemComponents.classification⟩
   history_as article1ProhibitionHistory
-  review_using (fun components source =>
-      let contextual := protectionReadingContext.admittedIn source
-        (article1LeadershipHistory.rules.map (·.reading.source))
-      components.filterMap fun c =>
-        match c.value with
-        | .alternatives value first second binding =>
-          let rebase := candidateAtRetainedSource? (fun s (c : SystemProhibitionCase Int) =>
-            sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) (c.clock.legalDay c.instant) s = true) source
-          match rebase first, rebase second with
-          | some left, some right => some { c with value := .alternatives value left right binding }
-          | _, _ => none
-        | .targetAlternatives value first second binding =>
-          if contextual then
-            let rebase := candidateAtRetainedSource? (fun s (c : Article1ProtectionTargetCase Int) =>
-              sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) (c.clock.legalDay c.instant) s = true) source
-            match rebase first, rebase second with
-            | some left, some right => some { c with value := .targetAlternatives value left right binding }
-            | _, _ => none
-          else
-            some { c with
-              explanation := "与款首共用同一时点所选解释下的社会主义制度集合；本版不登记依赖以后法源的限缩读法。"
-              scopeFacets := [⟨"客体范围", "只使用与款首共用的社会主义制度集合；本版不登记需由后版第二句支持的限缩读法。"⟩]
-              value := .typed value (.polymorphicTerm ``socialistSystemSetAt) }
-        | .typed (.prohibitiveForce _) _ | .typed .sentenceEnd _ =>
-          some (if contextual then c else { c with scopeFacets := prohibitionScope false })
-        | _ => some c)
     subreadings_by (fun (component : Article1Paragraph2ReviewComponent) =>
       match component with
       | .alternatives _ first second _ | .targetAlternatives _ first second _ =>
         [CnLaw.Syntax.ArticleSubreading.ofCandidate first, CnLaw.Syntax.ArticleSubreading.ofCandidate second]
       | _ => [])
  :=
+    let context := protectionReadingContext.admittedBy article1LeadershipHistory.rules
+    let sourceValid (source : CnLaw.LawSource.SourceText) (day : Day) :=
+      sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) day source = true
     let scope (kind : FundamentalSystemSubject) (restricted : Bool) (facts : SystemProhibitionCase Int) : Prop :=
       let valid := fun (r : ConceptReading) t => facts.sourceValid r.source t
       match kind, facts.conduct.actor with
@@ -614,9 +592,17 @@ formalized_article article1Formalization
           article1Formalization.retainedWindow.statusAtInstant facts.clock facts.instant = .inForce ∧
           facts.conduct.state = base.expected.normState ∧ facts.conduct.action = base.expected.action ∧
           facts.conduct.target = base.expected.systemKind)
+    let actorWord (text meaning : String) (kind : FundamentalSystemSubject)
+        (first second : LegalModel (Candidate (SystemProhibitionCase Int))) (facets : List ReviewScopeFacet) :=
+      let attach := fun a b => Article1Paragraph2ReviewComponent.alternatives (.subjectClass kind) a b
+        (.alternativePolymorphicTerm ``Article1ActorScope.conditionAtInstant)
+      ClauseTree.retainedCandidates
+        (ClauseTree.word ⟨text, "subject", meaning, attach first second, facets, [.conclusion, .scopeFacets]⟩)
+        (fun source facts => sourceValid source (facts.clock.legalDay facts.instant))
+          first second attach
     .phrase .sentence "整句禁止所述主体破坏所指的社会主义制度；主体条件与制度范围可以分别解释。" [
       .phrase .predicate "「禁止」作用于其后的行为描述，不是在枚举两类主体的处罚。" [
-        .word ⟨"禁止", "modality", "这条禁令属于中华人民共和国宪法；针对后述行为，不把中华人民共和国当作破坏行为的主体。", .typed (.prohibitiveForce fundamentalSystemProhibition.expected) (.term fundamentalSystemProhibition.expected), (prohibitionScope true), [.conclusion, .scopeFacets]⟩,
+        (ClauseTree.word ⟨"禁止", "modality", "这条禁令属于中华人民共和国宪法；针对后述行为，不把中华人民共和国当作破坏行为的主体。", .typed (.prohibitiveForce fundamentalSystemProhibition.expected) (.term fundamentalSystemProhibition.expected), (prohibitionScope true), [.conclusion, .scopeFacets]⟩).scopeInContext context (prohibitionScope false),
         .phrase .nominal "「任何」限定其后的主体范围，不修饰制度。" [
           .word ⟨"任何", "quantifier", "Lean 以 ∀ 量化满足所选条件的每个具体组织或个人；该禁止属于中华人民共和国宪法，不预先选定制度的指称范围。",
             .typed (.universalScope article1Formalization.retainedWindow)
@@ -624,15 +610,17 @@ formalized_article article1Formalization
             [⟨"量化", "逐一覆盖该解释下的具体组织或个人，而不是只比较两个主体类别。"⟩,
             ⟨"条件", "限缩时核对行为时点的组织登记或个人国籍；未核事实保留为具体条件。"⟩], [.conclusion, .scopeFacets]⟩,
           .phrase .coordination "「或者」把组织与个人连接为可分别满足的主体分支。" [
-            .word ⟨"组织", "subject", "一种主体类别，不是某个具名组织。", .alternatives (.subjectClass .organization) (candidate .organization false "art1.2.organization.all" "所有组织" "不以在中国注册为主体条件。")
-                (candidate .organization true "art1.2.organization.china-registered" "在中国注册的组织"
-                  "按行为时点核对在中国的登记。找不到该时点的依据不等于未注册；登记不直接决定管辖权。")
-              (.alternativePolymorphicTerm ``Article1ActorScope.conditionAtInstant), [⟨"主体类别", "指禁令中的组织主体；是否要求中国登记由所选候选解释决定。"⟩], [.conclusion, .scopeFacets]⟩,
+            actorWord "组织" "一种主体类别，不是某个具名组织。" .organization
+              (candidate .organization false "art1.2.organization.all" "所有组织" "不以在中国注册为主体条件。")
+              (candidate .organization true "art1.2.organization.china-registered" "在中国注册的组织"
+                "按行为时点核对在中国的登记。找不到该时点的依据不等于未注册；登记不直接决定管辖权。")
+              [⟨"主体类别", "指禁令中的组织主体；是否要求中国登记由所选候选解释决定。"⟩],
             .word ⟨"或者", "coordination", "任一主体类别即落入范围，不要求同时属于两类。", .ordinary (.disjunction .organization .person), [⟨"并列范围", "组织或个人满足其一即可进入对应主体范围，不要求兼具两类身份。"⟩], [.conclusion, .scopeFacets]⟩,
-            .word ⟨"个人", "subject", "与组织并列的主体类别。", .alternatives (.subjectClass .person) (candidate .person false "art1.2.person.all" "所有个人" "不要求中国国籍；也不单凭本款判断个案管辖。")
-                (candidate .person true "art1.2.person.chinese-nationality" "具有中国国籍的个人"
-                  "按行为时点核对中国国籍。没有该时点的依据时保留条件，不按无国籍处理；候选未采纳。")
-              (.alternativePolymorphicTerm ``Article1ActorScope.conditionAtInstant), [⟨"主体类别", "指禁令中的个人主体；是否要求中国国籍由所选候选解释决定。"⟩], [.conclusion, .scopeFacets]⟩]],
+            actorWord "个人" "与组织并列的主体类别。" .person
+              (candidate .person false "art1.2.person.all" "所有个人" "不要求中国国籍；也不单凭本款判断个案管辖。")
+              (candidate .person true "art1.2.person.chinese-nationality" "具有中国国籍的个人"
+                "按行为时点核对中国国籍。没有该时点的依据时保留条件，不按无国籍处理；候选未采纳。")
+              [⟨"主体类别", "指禁令中的个人主体；是否要求中国国籍由所选候选解释决定。"⟩]]],
         .phrase .predicate "「破坏」及其宾语构成被禁止的行为；不在这一层判定什么实际行为构成破坏。" [
           (model_word action : TemporalAction := ⟨.undermine, Versioned.readingsForRetainedSource constitutionFamily
                 article1Formalization.retainedEditions systemProhibitionReading⟩ as_value act =>
@@ -678,16 +666,25 @@ formalized_article article1Formalization
                     supporting := [⟨protectionReadingContext.source, .relatedProvision,
                       "2018年新增中句提供同款解释语境；不独立证明末句应当限缩。"⟩] },
                   { candidate.2 with methods := [.systematic] }⟩
-              .citing ⟨`citedSystem, .nominal⟩ ⟨"制度", "system", "一般读法与首句共用同一时点所选解释下的社会主义制度集合；另可限于当时的中国特色社会主义制度。", .targetAlternatives (.classifiedSystemFamily socialistSystemClass) general restricted
-                (.alternativePolymorphicTerm ``Article1ProtectionTarget.setsAtInstant), [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩
+              let attach := fun a b => Article1Paragraph2ReviewComponent.targetAlternatives
+                (.classifiedSystemFamily socialistSystemClass) a b
+                (.alternativePolymorphicTerm ``Article1ProtectionTarget.setsAtInstant)
+              let word : ClauseTree Article1Paragraph2ReviewComponent :=
+                .citing ⟨`citedSystem, .nominal⟩ ⟨"制度", "system", "一般读法与首句共用同一时点所选解释下的社会主义制度集合；另可限于当时的中国特色社会主义制度。",
+                  attach general restricted, [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩
                 (fun citing =>
                       match candidateAtRetainedSource? (fun s (c : Article1ProtectionTargetCase Int) =>
                           sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows) (c.clock.legalDay c.instant) s = true) citing general,
                         fundamentalSystemComponents.syntax.resolveFieldAt? `fundamentalClass
                           (clause_field StateSystemAttribute.admissibleClass) citing .sameEdition article1FundamentalSystemHistory.rules with
                       | some reading, some use => [CnLaw.Syntax.ArticleFieldUse.of `citedSystem reading use]
-                      | _, _ => []))]]],
-      .word ⟨"。", "punctuation", "句号标记本句结束。", .typed .sentenceEnd (.term ("。" : String)), [⟨"句法范围", "只标记本句边界；法律适用范围见整句节点。"⟩], [.scopeFacets]⟩]
+                      | _, _ => [])
+              ClauseTree.retainedCandidates word (fun source facts => sourceValid source (facts.clock.legalDay facts.instant))
+                general restricted attach (context := context) (withoutContext := fun c => { c with
+                  explanation := "与款首共用同一时点所选解释下的社会主义制度集合；本版不登记依赖以后法源的限缩读法。"
+                  scopeFacets := [⟨"客体范围", "只使用与款首共用的社会主义制度集合；本版不登记需由后版第二句支持的限缩读法。"⟩]
+                  value := Article1Paragraph2ReviewComponent.typed (.classifiedSystemFamily socialistSystemClass) (.polymorphicTerm ``socialistSystemSetAt) }))]]],
+      (ClauseTree.word ⟨"。", "punctuation", "句号标记本句结束。", .typed .sentenceEnd (.term ("。" : String)), [⟨"句法范围", "只标记本句边界；法律适用范围见整句节点。"⟩], [.scopeFacets]⟩).scopeInContext context (prohibitionScope false)]
       (some ``prohibitionSentenceAt) (scope := (prohibitionScope true |>.map fun facet => (facet.label, facet.description)))
 
   syntax_context {
