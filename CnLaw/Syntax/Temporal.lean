@@ -26,6 +26,7 @@ structure PhraseReview where
   description : String
   model : Option Lean.Name := none
   examples : List (String × Lean.Name) := []
+  scope : List (String × String) := []
   deriving Repr
 
 /-- AI: The child order is the order in the source, including function words and punctuation. -/

@@ -127,14 +127,15 @@ inductive ClauseTree (Component : Type u) where
   | projected (projection : Layout) (component : SourceComponent Component)
   | phrase (kind : PhraseKind) (description : String) (children : List (ClauseTree Component))
       (model : Option Lean.Name := none) (examples : List (String × Lean.Name) := [])
+      (scope : List (String × String) := [])
 
 mutual
   def ClauseTree.layout : ClauseTree Component → Layout
     | .word _ => .token
     | .named anchor _ => .anchored anchor
     | .projected projection _ => projection
-    | .phrase kind description children model examples =>
-      .phrase kind (ClauseTree.layouts children) (some ⟨description, model, examples⟩)
+    | .phrase kind description children model examples scope =>
+      .phrase kind (ClauseTree.layouts children) (some ⟨description, model, examples, scope⟩)
   def ClauseTree.layouts : List (ClauseTree Component) → List Layout
     | [] => []
     | first :: rest => first.layout :: ClauseTree.layouts rest
@@ -143,7 +144,7 @@ end
 mutual
   def ClauseTree.components : ClauseTree Component → List (SourceComponent Component)
     | .word component | .named _ component | .projected _ component => [component]
-    | .phrase _ _ children _ _ => ClauseTree.componentsList children
+    | .phrase _ _ children _ _ _ => ClauseTree.componentsList children
   def ClauseTree.componentsList : List (ClauseTree Component) → List (SourceComponent Component)
     | [] => []
     | first :: rest => first.components ++ ClauseTree.componentsList rest
