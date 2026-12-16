@@ -156,20 +156,13 @@ formalized_article article1Formalization
     private def stateNatureReadings := Versioned.readingsForRetainedSource constitutionFamily
       article1Formalization.retainedEditions stateNatureReading
 
-    @[legal_auxiliary "工人阶级的共享概念位置，不规定具体成员"]
-    def workerClassConcept : TemporalConcept CollectiveConcept := ⟨.workerClass, stateNatureReadings⟩
-
-    @[legal_auxiliary "工农联盟的概念不等于工人和农民候选范围的并集"]
-    def workerPeasantAllianceConcept : TemporalConcept CollectiveConcept :=
-      ⟨.workerPeasantAlliance, stateNatureReadings⟩
-
     @[legal_auxiliary "本款指称工人阶级，但不确定任何人的成员资格"]
     def workerClassFor (Instant : Type) : TemporalPersonCollection Instant CollectiveConcept :=
-      ⟨workerClassConcept.id, workerClassConcept.readings, []⟩
+      ⟨.workerClass, stateNatureReadings, []⟩
 
     @[legal_auxiliary "本款指称工农联盟，但不假定它是两个成员集合的并集"]
     def workerPeasantAllianceFor (Instant : Type) : TemporalPersonCollection Instant CollectiveConcept :=
-      ⟨workerPeasantAllianceConcept.id, workerPeasantAllianceConcept.readings, []⟩
+      ⟨.workerPeasantAlliance, stateNatureReadings, []⟩
 
     @[legal_auxiliary "工人作为人的身份属性；本款没有给出完整认定标准"]
     def workerStatus : TemporalPersonStatus :=
@@ -330,10 +323,10 @@ formalized_article article1Formalization
         .phrase .coordination "并列连接两项性质：由工人阶级领导、以工农联盟为基础。" [
           .phrase .modifier "由「工人」限定「阶级」，「领导」及其后的「的」把这一性质接到同一国家。" [
             .phrase .nominal "「工人阶级」是整体所指的人的集合；工人身份限定阶级的范围，并非直接给出所有成员。" [
-            .word ⟨"工人", "qualifier", "以工人身份限定此处所指的阶级。第一款不把工人身份直接等同于阶级成员资格。", .term (⟨workerClassConcept.id, workerStatus⟩ :
+            .word ⟨"工人", "qualifier", "以工人身份限定此处所指的阶级。第一款不把工人身份直接等同于阶级成员资格。", .term (⟨(workerClassFor _root_.Unit).id, workerStatus⟩ :
               PropertyAttribution CollectiveConcept TemporalPersonStatus), [⟨"身份限定", "工人身份限定所涉阶级，不直接推出阶级成员资格。"⟩], [.conclusion, .scopeFacets]⟩,
-            (model_word workers : ((Time : Type) → TemporalPersonCollection Time CollectiveConcept) := workerClassFor as_value _workers =>
-              ⟨"阶级", "collective", "这里是人的集合概念，不是组织。成员判据在「工人阶级」短语层核查。", .term workerClassConcept, [⟨"概念范围", "不凭这个词就判定任何人是否属于工人阶级。"⟩], [.conclusion, .scopeFacets]⟩)]
+            (model_word workers : ((Time : Type) → TemporalPersonCollection Time CollectiveConcept) := workerClassFor as_value collection =>
+              ⟨"阶级", "collective", "这里是人的集合概念，不是组织。成员判据在「工人阶级」短语层核查。", .term (collection _root_.Unit).concept, [⟨"概念范围", "不凭这个词就判定任何人是否属于工人阶级。"⟩], [.conclusion, .scopeFacets]⟩)]
               (some ``workerClassFor),
             (model_word leading : TemporalAction := ⟨.lead, stateNatureReadings⟩ as_value action =>
                 CnLaw.Syntax.classifiedComponent "领导" "工人阶级的领导动作；保留同一动作标识并绑定本款解释。" action
@@ -353,8 +346,8 @@ formalized_article article1Formalization
                   .term [⟨"身份范围", "用于识别同一时点的工人候选，不直接认定联盟成员。"⟩] [.conclusion, .scopeFacets]),
                 .word (CnLaw.Syntax.classifiedComponent "农" "指农民，复用时变个人身份；本款不规定具体认定标准。" peasantStatus
                   .term [⟨"身份范围", "用于识别同一时点的农民候选，不直接认定联盟成员。"⟩] [.conclusion, .scopeFacets])],
-              (model_word alliance : ((Time : Type) → TemporalPersonCollection Time CollectiveConcept) := workerPeasantAllianceFor as_value _alliance =>
-                ⟨"联盟", "collective", "标示工、农构成联盟；联盟实际成员不由这个词确定。", .term workerPeasantAllianceConcept,
+              (model_word alliance : ((Time : Type) → TemporalPersonCollection Time CollectiveConcept) := workerPeasantAllianceFor as_value collection =>
+                ⟨"联盟", "collective", "标示工、农构成联盟；联盟实际成员不由这个词确定。", .term (collection _root_.Unit).concept,
                   [⟨"概念范围", "联盟的参与方与成员范围在「工农联盟」短语层核查。"⟩], [.conclusion, .scopeFacets]⟩)]
               (some ``workerPeasantAllianceModelFor)
               [("若同一时点两类人的范围都有依据，可以算出候选人的并集；这不是联盟成员结论。",

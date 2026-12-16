@@ -8,6 +8,11 @@ open CnLaw.LegalModel
 abbrev TemporalPersonCollection (Instant CollectionId : Type) :=
   TemporalObject Instant CollectionId Unit (PersonId → Prop) CnLaw.LawSource.SourceText
 
+/-- AI: Read the collection's identity and readings without querying membership. -/
+def TemporalPersonCollection.concept
+    (collection : TemporalPersonCollection Instant CollectionId) : TemporalConcept CollectionId :=
+  ⟨collection.id, collection.readings⟩
+
 /-- 只有唯一适用的记录给出成员范围。缺项或多项未决都不是空集合。 -/
 def TemporalPersonCollection.membersAt [DecidableEq CollectionId]
     (collection : TemporalPersonCollection Instant CollectionId)
