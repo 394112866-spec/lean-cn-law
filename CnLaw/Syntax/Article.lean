@@ -135,6 +135,15 @@ def ArticleFieldUse.of {Value : Type} (slot : Lean.Name)
     (reference : ClauseFieldUse Value) : ArticleFieldUse :=
   ⟨Value, reference, slot, reading.expected.id, reading.reading.conclusion⟩
 
+/-- AI: A typed subreading retained from a named candidate, not a synthetic parser interpretation. -/
+structure ArticleSubreading where
+  id : String
+  Value : Type
+  model : LegalModel Value
+
+def ArticleSubreading.ofCandidate (model : LegalModel (CnLaw.Interpretation.Candidate Case)) :
+    ArticleSubreading := ⟨model.expected.id, _, model⟩
+
 /-- AI: The single authored tree carries each token, typed object or projection,
 and its human review annotation exactly once. The flat review order is derived. -/
 inductive ClauseTree (Component : Type u) where
@@ -145,6 +154,7 @@ inductive ClauseTree (Component : Type u) where
   | projected (projection : Layout) (component : SourceComponent Component)
   | editionReview (node : ClauseTree Component)
       (choose : CnLaw.LawSource.SourceText → SourceComponent Component → Option (SourceComponent Component))
+      (retained : CnLaw.LawSource.SourceText → List ArticleSubreading := fun _ => [])
   | phrase (kind : PhraseKind) (description : String) (children : List (ClauseTree Component))
       (model : Option Lean.Name := none) (examples : List (String × Lean.Name) := [])
       (scope : List (String × String) := [])
@@ -170,7 +180,7 @@ mutual
     | .word _ => .token
     | .named anchor _ | .citing anchor _ _ => .anchored anchor
     | .projected projection _ => projection
-    | .editionReview node _ => node.layout
+    | .editionReview node _ _ => node.layout
     | .phrase kind description children model examples scope =>
       .phrase kind (ClauseTree.layouts children) (some ⟨description, model, examples, scope⟩)
   def ClauseTree.layouts : List (ClauseTree Component) → List Layout
@@ -181,7 +191,7 @@ end
 mutual
   def ClauseTree.components : ClauseTree Component → List (SourceComponent Component)
     | .word component | .named _ component | .projected _ component | .citing _ component _ => [component]
-    | .editionReview node _ => node.components
+    | .editionReview node _ _ => node.components
     | .phrase _ _ children _ _ _ => ClauseTree.componentsList children
   def ClauseTree.componentsList : List (ClauseTree Component) → List (SourceComponent Component)
     | [] => []
@@ -191,7 +201,7 @@ end
 mutual
   def ClauseTree.references (source : CnLaw.LawSource.SourceText) : ClauseTree Component → List ArticleFieldUse
     | .citing _ _ resolve => resolve source
-    | .editionReview node _ => node.references source
+    | .editionReview node _ _ => node.references source
     | .phrase _ _ children _ _ _ => ClauseTree.referencesList source children
     | _ => []
   def ClauseTree.referencesList (source : CnLaw.LawSource.SourceText) :
@@ -205,16 +215,22 @@ A policy can change its bindings and review prose, never the source text. -/
 abbrev EditionReviewPolicy (Component : Type u) :=
   CnLaw.LawSource.SourceText → SourceComponent Component → Option (SourceComponent Component)
 
+private structure IndexedEditionReview (Component : Type u) where
+  first : Nat
+  last : Nat
+  present : EditionReviewPolicy Component
+  retained : CnLaw.LawSource.SourceText → List ArticleSubreading
+
 mutual
-  private def ClauseTree.indexedEditionReviews (first : Nat) :
-      ClauseTree Component → Nat × List (Nat × Nat × EditionReviewPolicy Component)
-    | .editionReview node policy =>
+  private def ClauseTree.indexedEditionReviews {Component : Type u} (first : Nat) :
+      ClauseTree Component → Nat × List (IndexedEditionReview Component)
+    | .editionReview node policy retained =>
       let (last, inner) := node.indexedEditionReviews first
-      (last, inner ++ [(first, last, policy)])
+      (last, inner ++ [⟨first, last, policy, retained⟩])
     | .phrase _ _ children _ _ _ => ClauseTree.indexedEditionReviewsList first children
     | _ => (first + 1, [])
-  private def ClauseTree.indexedEditionReviewsList (first : Nat) :
-      List (ClauseTree Component) → Nat × List (Nat × Nat × EditionReviewPolicy Component)
+  private def ClauseTree.indexedEditionReviewsList {Component : Type u} (first : Nat) :
+      List (ClauseTree Component) → Nat × List (IndexedEditionReview Component)
     | [] => (first, [])
     | node :: rest =>
       let (next, head) := node.indexedEditionReviews first
@@ -222,14 +238,21 @@ mutual
       (last, head ++ tail)
 end
 
+/-- AI: The same word-level edition policy supplies its separately auditable readings.
+The ordered source layout provides the coordinate, not the displayed text. -/
+def ClauseTree.editionSubreadings (tree : ClauseTree Component)
+    (source : CnLaw.LawSource.SourceText) : List (Nat × ArticleSubreading) :=
+  (tree.indexedEditionReviews 0).2.flatMap fun range =>
+    if range.first + 1 = range.last then (range.retained source).map (range.first, ·) else []
+
 def ClauseTree.adaptReview {Component : Type u} (tree : ClauseTree Component) (components : List (SourceComponent Component))
     (source : CnLaw.LawSource.SourceText) : List (SourceComponent Component) :=
   let policies := (tree.indexedEditionReviews 0).2
   if policies.isEmpty then components else
     components.zipIdx.filterMap fun (component, index) => do
       let selected ← policies.foldl
-        (fun current (first, last, apply) =>
-          if first ≤ index && index < last then current.bind (apply source) else current)
+        (fun current policy =>
+          if policy.first ≤ index && index < policy.last then current.bind (policy.present source) else current)
         (some component)
       return { selected with text := component.text }
 
@@ -244,12 +267,21 @@ def ClauseTree.retainedCandidates {Component : Type u} {Case : Type} (node : Cla
     (context : CnLaw.LawSource.SourceText → Bool := fun _ => true)
     (withoutContext : SourceComponent Component → SourceComponent Component := id) :
     ClauseTree Component :=
-  .editionReview node fun source component =>
+  let choices := fun source =>
     if context source then
-      match candidateAtRetainedSource? inForce source first, candidateAtRetainedSource? inForce source second with
-      | some a, some b => some { component with value := pack a b }
-      | _, _ => none
-    else some (withoutContext component)
+      candidateAtRetainedSource? inForce source first |>.bind fun a =>
+        (candidateAtRetainedSource? inForce source second).map fun b => (a, b)
+    else none
+  .editionReview node
+    (fun source component =>
+      if context source then
+        match choices source with
+        | some (a, b) => some { component with value := pack a b }
+        | none => none
+      else some (withoutContext component))
+    (fun source => match choices source with
+      | some (a, b) => [.ofCandidate a, .ofCandidate b]
+      | none => [])
 
 /-- AI: Edition-dependent explanation scope is attached to the relevant node. -/
 def ClauseTree.scopeInContext {Component : Type u} (node : ClauseTree Component)
@@ -276,15 +308,6 @@ def ClauseTree.review (tree : ClauseTree Component)
     (_validTree : (tree.layout.tree? (tree.components.map SourceComponent.text)).isSome = true := by decide) :
     OrderedSourceMapping base Component :=
   tree.layout.bindReview put ⟨tree.components, nonempty, exactText⟩
-
-/-- AI: A typed subreading retained from a named candidate, not a synthetic parser interpretation. -/
-structure ArticleSubreading where
-  id : String
-  Value : Type
-  model : LegalModel Value
-
-def ArticleSubreading.ofCandidate (model : LegalModel (CnLaw.Interpretation.Candidate Case)) :
-    ArticleSubreading := ⟨model.expected.id, _, model⟩
 
 /-- AI: This is a single typed model, its edition-specific review components and a checked tree. -/
 structure ArticleSentence where
@@ -336,7 +359,8 @@ def ArticleSentence.atEdition? {Edition Value : Type} {Component : Type u} [Deci
     (adapt : List (SourceComponent Component) → CnLaw.LawSource.SourceText → List (SourceComponent Component))
     (edition : Edition)
     (interpretations : Component → List ArticleSubreading := fun _ => [])
-    (fieldUses : CnLaw.LawSource.SourceText → List ArticleFieldUse := fun _ => []) : Option ArticleSentence :=
+    (fieldUses : CnLaw.LawSource.SourceText → List ArticleFieldUse := fun _ => [])
+    (nodeReadings : CnLaw.LawSource.SourceText → List (Nat × ArticleSubreading) := fun _ => []) : Option ArticleSentence :=
   match versions.ruleAt? edition with
   | none => none
   | some model =>
@@ -347,8 +371,9 @@ def ArticleSentence.atEdition? {Edition Value : Type} {Component : Type u} [Deci
       match ReadingTree.bind? tree model.reading with
       | none => none
       | some bound =>
-        let selected := components.zipIdx.flatMap fun (component, i) =>
-          (interpretations component.value).map fun sub => (i, sub)
+        let selected := nodeReadings model.reading.source ++
+          (components.zipIdx.flatMap fun (component, i) =>
+            (interpretations component.value).map fun sub => (i, sub))
         let generated := fun Instant => (layout.indexedProjections 0).2.filterMap fun (i, node) =>
           (node.generate bound Instant).map (fun value => (i, value))
         some ⟨key, Value, model, components.map SourceComponent.text, selected, bound, generated,
@@ -609,7 +634,8 @@ macro_rules
         let key := quote mapping.getId
         views := views.push (← `(fun edition =>
           ArticleSentence.atEdition? $key $history $mapping (ClauseTree.layout $authored) $adapt edition $extract
-            (fun source => ClauseTree.references source $authored ++ $refs source)))
+            (fun source => ClauseTree.references source $authored ++ $refs source)
+            (ClauseTree.editionSubreadings $authored)))
       | `(articleSentenceSpec| syntax_clause $layout:term $[subreadings_by $extract:term]? $[syntax_bindings $put:term]? => $cmd:command) =>
         let extract ← match extract with
           | some fn => `($fn)

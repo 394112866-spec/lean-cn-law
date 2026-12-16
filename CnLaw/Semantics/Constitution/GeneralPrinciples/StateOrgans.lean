@@ -553,11 +553,6 @@ formalized_article article1Formalization
       from_nodes action
       with_value ⟨PRC.id, action.id, fundamentalSystemComponents.classification⟩
   history_as article1ProhibitionHistory
-    subreadings_by (fun (component : Article1Paragraph2ReviewComponent) =>
-      match component with
-      | .alternatives _ first second _ | .targetAlternatives _ first second _ =>
-        [CnLaw.Syntax.ArticleSubreading.ofCandidate first, CnLaw.Syntax.ArticleSubreading.ofCandidate second]
-      | _ => [])
  :=
     let context := protectionReadingContext.admittedBy article1LeadershipHistory.rules
     let sourceValid (source : CnLaw.LawSource.SourceText) (day : Day) :=
