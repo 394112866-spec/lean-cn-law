@@ -1,6 +1,6 @@
 ---
 name: lean-cn-law-formalize
-description: "Lean 4 法条形式化建模、漏洞反例证明、语义架构门禁、NormVerify 对照、脚本与回归测试开发。Use when implementing Lean models, counterexamples, calibration, scripts, CI tooling, or regression tests in lean-cn-law."
+description: "Lean 4 法条形式化建模与旧模型迁移、漏洞反例证明、语义架构门禁、NormVerify 对照、脚本与回归测试开发。Use when implementing Lean models, counterexamples, calibration, scripts, CI tooling, or regression tests in lean-cn-law."
 ---
 
 # 按路线图自主推进一个专题
@@ -51,6 +51,8 @@ description: "Lean 4 法条形式化建模、漏洞反例证明、语义架构�
 | 跨专题动作、主题、限定与关系词汇 | `CnLaw/Semantics/Shared/{ActionVocabulary,PublicAffairs,QuantityCriteria,Relations,ActionManners}.lean` |
 
 ### 句法驱动迁移试点（宪法，[#2343](https://github.com/lean-cn-law/lean-cn-law/issues/2343)）
+
+**重写已有形式化时**，先读[实改迁移手册](syntax-migration-ref.md)，按旧输出、单句转换、编译导出和同版边界对照四步推进。没有旧模型的新增条目不需要伪造前后对照。
 
 - **先固定证据，再写。** 记录法源提交、版次、条/款/项和原文选区。重写已有形式化时另外冻结公有声明、推论、题包键和已观察边界。新增条目时没有旧基线，就明确写「无旧模型」，不要补造旧结果。
 - **一个作者入口。** 在正式条文声明中只写一次有类型的对象、句法关系、解释及其依据。给每个可复核的词、短语或句子确定位置及角色。整句、词项投影、历史版和复核对象由该入口生成。不可把手写 model、auxiliary 或前端 JSON 移到另一文件就算完成。保留独立法律输入和证明时，说明为什么不能从节点推出。
