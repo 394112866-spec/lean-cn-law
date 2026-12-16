@@ -22,7 +22,7 @@ inductive Layout where
   | anchored (expected : Anchor)
   | projected (projection : LeafProjection)
   | span (count : Nat)
-  | phrase (kind : PhraseKind) (children : List Layout)
+  | phrase (kind : PhraseKind) (children : List Layout) (description : Option String := none)
   deriving Inhabited
 
 mutual
@@ -37,10 +37,10 @@ mutual
     | .span count, xs =>
       if count ≤ xs.length then some ((xs.take count).map (fun text => .word text), xs.drop count)
       else none
-    | .phrase kind children, xs => do
+    | .phrase kind children note, xs => do
       let (trees, tail) ← Layout.fillList children xs
       let first :: rest := trees | none
-      return ([.phrase kind first rest], tail)
+      return ([.phrase kind first rest note], tail)
   def Layout.fillList (layouts : List Layout) (tokens : List String) :
       Option (List Tree × List String) :=
     match layouts with
@@ -55,7 +55,7 @@ mutual
   def Layout.requiredAnchors : Layout → List Anchor
     | .anchored expected => [expected]
     | .projected projection => [projection.anchor]
-    | .phrase _ children => Layout.requiredAnchorsList children
+    | .phrase _ children _ => Layout.requiredAnchorsList children
     | _ => []
   def Layout.requiredAnchorsList : List Layout → List Anchor
     | [] => []
@@ -74,7 +74,7 @@ mutual
     | .projected projection => (n + 1, [(n, projection)])
     | .token _ | .anchored _ => (n + 1, [])
     | .span count => (n + count, [])
-    | .phrase _ children => Layout.indexedProjectionsList children n
+    | .phrase _ children _ => Layout.indexedProjectionsList children n
   def Layout.indexedProjectionsList (layouts : List Layout) (n : Nat) :
       Nat × List (Nat × LeafProjection) :=
     match layouts with
@@ -125,14 +125,14 @@ inductive ClauseTree (Component : Type u) where
   | word (component : SourceComponent Component)
   | named (anchor : Anchor) (component : SourceComponent Component)
   | projected (projection : Layout) (component : SourceComponent Component)
-  | phrase (kind : PhraseKind) (children : List (ClauseTree Component))
+  | phrase (kind : PhraseKind) (description : String) (children : List (ClauseTree Component))
 
 mutual
   def ClauseTree.layout : ClauseTree Component → Layout
     | .word _ => .token
     | .named anchor _ => .anchored anchor
     | .projected projection _ => projection
-    | .phrase kind children => .phrase kind (ClauseTree.layouts children)
+    | .phrase kind description children => .phrase kind (ClauseTree.layouts children) (some description)
   def ClauseTree.layouts : List (ClauseTree Component) → List Layout
     | [] => []
     | first :: rest => first.layout :: ClauseTree.layouts rest
@@ -141,7 +141,7 @@ end
 mutual
   def ClauseTree.components : ClauseTree Component → List (SourceComponent Component)
     | .word component | .named _ component | .projected _ component => [component]
-    | .phrase _ children => ClauseTree.componentsList children
+    | .phrase _ _ children => ClauseTree.componentsList children
   def ClauseTree.componentsList : List (ClauseTree Component) → List (SourceComponent Component)
     | [] => []
     | first :: rest => first.components ++ ClauseTree.componentsList rest

@@ -23,13 +23,13 @@ def PhraseKind.reviewLabel : PhraseKind → String × String
 /-- AI: The child order is the order in the source, including function words and punctuation. -/
 inductive Tree where
   | word (text : String) (slot : Option Lean.Name := none)
-  | phrase (kind : PhraseKind) (first : Tree) (rest : List Tree)
+  | phrase (kind : PhraseKind) (first : Tree) (rest : List Tree) (description : Option String := none)
   deriving Repr
 
 mutual
   def Tree.tokens : Tree → List String
     | .word text _ => [text]
-    | .phrase _ first rest => first.tokens ++ Tree.tokensList rest
+    | .phrase _ first rest _ => first.tokens ++ Tree.tokensList rest
   def Tree.tokensList : List Tree → List String
     | [] => []
     | first :: rest => first.tokens ++ Tree.tokensList rest
@@ -48,7 +48,7 @@ mutual
     | .word text _ =>
       let next := offset + text.length
       (next, [⟨(offset, next), parents.reverse⟩])
-    | .phrase kind first rest =>
+    | .phrase kind first rest _ =>
       let (next, terminals) := first.tokenSyntaxFrom offset (kind :: parents)
       let (stop, later) := Tree.tokenSyntaxListFrom rest next (kind :: parents)
       (stop, terminals ++ later)
@@ -73,7 +73,7 @@ mutual
     | .word text key =>
       let next := offset + text.length
       (next, if key == some slot then [(offset, next)] else [])
-    | .phrase _ first rest =>
+    | .phrase _ first rest _ =>
       let (next, a) := first.slotSpans slot offset
       let (last, b) := Tree.slotSpansList rest slot next
       (last, a ++ b)
@@ -104,7 +104,7 @@ mutual
     match tree with
     | .word _ none => []
     | .word _ (some slot) => [⟨slot, parent⟩]
-    | .phrase kind first rest => first.anchors kind ++ Tree.anchorsList rest kind
+    | .phrase kind first rest _ => first.anchors kind ++ Tree.anchorsList rest kind
   def Tree.anchorsList : List Tree → PhraseKind → List Anchor
     | [], _ => []
     | first :: rest, parent => first.anchors parent ++ Tree.anchorsList rest parent

@@ -14,7 +14,7 @@ inductive ShapeMark where
 mutual
   def Tree.shape : Tree → List ShapeMark
     | .word text slot => [.terminal text slot]
-    | .phrase kind first rest => .enter kind :: (first.shape ++ Tree.shapeList rest ++ [.leave])
+    | .phrase kind first rest _ => .enter kind :: (first.shape ++ Tree.shapeList rest ++ [.leave])
   def Tree.shapeList : List Tree → List ShapeMark
     | [] => []
     | first :: rest => first.shape ++ Tree.shapeList rest
@@ -39,7 +39,7 @@ structure Location where
 def Tree.locate? (tree : Tree) : ChildPath → Option Location
   | [] => some ⟨tree, 0, []⟩
   | child :: path => do
-    let .phrase role first rest := tree | none
+    let .phrase role first rest _ := tree | none
     let siblings := first :: rest
     let branch ← siblings[child]?
     let found ← branch.locate? path
@@ -53,7 +53,7 @@ def Tree.locate? (tree : Tree) : ChildPath → Option Location
 def Tree.replaceAt? (tree : Tree) (replacement : Tree) : ChildPath → Option Tree
   | [] => some replacement
   | child :: path => do
-    let .phrase role first rest := tree | none
+    let .phrase role first rest _ := tree | none
     let siblings := first :: rest
     let current ← siblings[child]?
     let changed ← current.replaceAt? replacement path

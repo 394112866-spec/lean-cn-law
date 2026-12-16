@@ -15,7 +15,7 @@ mutual
       Array WireNode :=
     match tree with
     | .word text _ => nodes.push ⟨parent, some text⟩
-    | .phrase _ first rest =>
+    | .phrase _ first rest _ =>
       let here := some nodes.size
       encodeChildren rest here (encodeTree first here (nodes.push ⟨parent, none⟩))
   private def encodeChildren (trees : List Tree) (parent : Option Nat) (nodes : Array WireNode) :
