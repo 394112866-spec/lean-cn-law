@@ -595,6 +595,9 @@ example : decodeStateNatureStatement
   admissibleClass : IdeologicalSystemClass
   deriving DecidableEq
 
+@[legal_model] def prcFundamentalSystemAttribute : StateSystemAttribute :=
+  ⟨prcOrgId, .fundamental, socialistSystemClass⟩
+
 @[legal_auxiliary "仅对效力范围内的日期量化"]
 def article1OnEffectiveDays (assertion : Day → Prop) : Prop :=
   ∀ day, article1RetainedWindow.statusAt day = .inForce → assertion day
@@ -603,8 +606,8 @@ def article1OnEffectiveDays (assertion : Day → Prop) : Prop :=
 def Article1SystemFacts.fundamentalSetOn (facts : Article1SystemFacts) (day : Day) :
     Option PoliticalSystemSet :=
   let object : TemporalObject Day OrgId SystemRole PoliticalSystemSet CnLaw.LawSource.SourceText :=
-    ⟨prcOrgId, [], facts.fundamentalSystemSets⟩
-  match object.sourceVerifiedAttributesAt facts.validity .fundamental day with
+    ⟨prcFundamentalSystemAttribute.state, [], facts.fundamentalSystemSets⟩
+  match object.sourceVerifiedAttributesAt facts.validity prcFundamentalSystemAttribute.role day with
   | [entry] => some entry.value
   | _ => none
 
@@ -646,10 +649,11 @@ example (facts : Article1SystemFacts) (day : Day) (chosen : FundamentalSystemRea
       (fundamentalComparisonSet facts.systems chosen.reading chosen.classification) :=
   ⟨chosen, rfl, by simp [two], criterion, active, rfl⟩
 
-@[legal_auxiliary "同一时点选定一种有效的社会主义解释和归类判据；供款首和款末共同使用"]
+@[legal_auxiliary "既有首句查询接口直接读取结构体字段，不再另定一个制度类"]
 def FundamentalSystemStatementInputs.socialistSystemSetAt (inputs : FundamentalSystemStatementInputs)
     (day : Day) (members : PoliticalSystemSet) : Prop :=
-  inputs.facts.selectedSystemsAt .socialism inputs.choiceAt day members
+  inputs.facts.selectedSystemsAt prcFundamentalSystemAttribute.admissibleClass.requiredProperty
+    inputs.choiceAt day members
 
 @[legal_auxiliary "以共用的当日社会主义制度集合，与根本制度集合比较"]
 def fundamentalSystemAt (inputs : FundamentalSystemStatementInputs) (day : Day) : Prop :=
@@ -746,11 +750,13 @@ theorem historicalChineseSystemIsFundamental
 
 example (inputs : FundamentalSystemStatementInputs) (day : Day)
     (missing : inputs.choiceAt day = none) : ¬ fundamentalSystemAt inputs day := by
-  simp [fundamentalSystemAt, FundamentalSystemStatementInputs.socialistSystemSetAt, Article1SystemFacts.selectedSystemsAt, missing]
+  simp [fundamentalSystemAt, FundamentalSystemStatementInputs.socialistSystemSetAt,
+    Article1SystemFacts.selectedSystemsAt, missing]
 
 example (inputs : FundamentalSystemStatementInputs) (day : Day)
     (missing : inputs.facts.fundamentalSetOn day = none) : ¬ fundamentalSystemAt inputs day := by
-  simp [fundamentalSystemAt, FundamentalSystemStatementInputs.socialistSystemSetAt, Article1SystemFacts.selectedSystemsAt, missing]
+  simp [fundamentalSystemAt, FundamentalSystemStatementInputs.socialistSystemSetAt,
+    Article1SystemFacts.selectedSystemsAt, missing]
 
 @[legal_auxiliary "最本质特征与具体领导关系的对应；不涉及是否有特定职权"]
 def isLeadershipFeature (feature : Option (OrgId × Action)) (leader : OrgId) (act : Action) : Prop :=
@@ -796,7 +802,8 @@ def FundamentalSystemStatementInputs.selectsDatedChineseSystemAt
   protectionReadingContext.activeOn day = true ∧
   ∃ (system : PoliticalSystemId) (socialist chinese : PoliticalSystemSet),
     inputs.facts.systemForRoleAt .inUse day = some system ∧
-    inputs.socialistSystemSetAt day socialist ∧
+    inputs.facts.selectedSystemsAt prcFundamentalSystemAttribute.admissibleClass.requiredProperty
+      inputs.choiceAt day socialist ∧
     inputs.facts.selectedSystemsAt .socialismWithChineseCharacteristics inputs.chineseChoiceAt day chinese ∧
     socialist system ∧ chinese system ∧ members = (fun candidate => candidate = system)
 
@@ -826,7 +833,9 @@ example (inputs : FundamentalSystemStatementInputs) (day : Day) (members : Polit
 def Article1ProtectionTarget.selectsSystemsAt (reading : Article1ProtectionTarget)
     (inputs : FundamentalSystemStatementInputs) (day : Day) (members : PoliticalSystemSet) : Prop :=
   match reading with
-  | .socialistClass => inputs.socialistSystemSetAt day members
+  | .socialistClass =>
+      inputs.facts.selectedSystemsAt prcFundamentalSystemAttribute.admissibleClass.requiredProperty
+        inputs.choiceAt day members
   | .chineseSystemAtDate => inputs.selectsDatedChineseSystemAt day members
 
 @[legal_auxiliary "明确有可用的成员集合并且对象属于它"]
@@ -932,12 +941,12 @@ abbrev IdeologyFeature :=
   | prohibitiveForce (rule : SystemProhibitionRule)
   | sentenceEnd
 
-private def socialistFundamentalReading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText :=
-  {
+@[legal_model] def fundamentalSystemStatement : LegalModel Article1Paragraph2Statement :=
+  ⟨{
     aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
     source := constitutionFamily.source .amended2018 1 "2" "社会主义制度是中华人民共和国的根本制度。"
     methods := [.literal],conclusion := "社会主义制度为国家根本制度。"
-    scopeNote := "制度性质为宪法规范表述，不定义任何具体组织或制裁。" }
+    scopeNote := "制度性质为宪法规范表述，不定义任何具体组织或制裁。" }, .fundamentalSystem prcFundamentalSystemAttribute⟩
 
 private def systemProhibitionReading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText :=
   {
@@ -950,12 +959,6 @@ private def systemProhibitionReading : CnLaw.Interpretation.Reading CnLaw.LawSou
 @[legal_auxiliary "破坏动作绑定宪法第1条第2款；具体行为是否构成破坏另依法认定"]
 def systemUnderminingAction : TemporalAction :=
   ⟨.undermine, readingsOfRetainedArticle1 "2" systemProhibitionReading⟩
-
-@[legal_model] def prcFundamentalSystemAttribute : StateSystemAttribute :=
-  ⟨prcOrgId, .fundamental, socialistSystemClass⟩
-
-@[legal_model] def fundamentalSystemStatement : LegalModel Article1Paragraph2Statement :=
-  ⟨socialistFundamentalReading, .fundamentalSystem prcFundamentalSystemAttribute⟩
 
 @[legal_model] def prcSystemProhibitionRule : SystemProhibitionRule :=
   ⟨PRC.id, systemUnderminingAction.id, prcFundamentalSystemAttribute.admissibleClass⟩
