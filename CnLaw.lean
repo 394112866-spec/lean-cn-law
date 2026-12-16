@@ -80,6 +80,7 @@ import CnLaw.Generated.CivilCommercial.TrafficAccidentInterp2
 import CnLaw.Generated.Constitutional.LegislationLaw
 import CnLaw.Generated.Constitutional.LegislationLaw2015
 import CnLaw.Generated.CorpusDigests
+import CnLaw.Generated.CorpusTextPins
 import CnLaw.Generated.Criminal.CriminalLawGeneral
 import CnLaw.Generated.DatedReferenceData
 import CnLaw.Generated.Ecology.EcologicalPunitiveInterp

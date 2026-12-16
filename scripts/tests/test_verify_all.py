@@ -50,6 +50,7 @@ class VerifyAllTests(unittest.TestCase):
                 if found:
                     self.assertEqual(verify_all.main(args.split()), 0)
         self.assertEqual(self.commands(), local[:2] + [
+            ("scripts/corpus_checksums.py",),
             ("scripts/build_skeleton.py",),
             ("scripts/build_site.py", "--exclude-phase3"),
         ] + local[2:-2] + [

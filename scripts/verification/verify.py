@@ -177,13 +177,12 @@ def strip_lean_comments_and_strings(text: str) -> str:
     return "".join(out)
 
 
-def verify_corpus_checksums() -> None:
-    from corpus_checksums import read_verified_corpus, sync_archive_text_pins, verify_corpus_inventory
+def verify_corpus_checksums(manifest: dict | None = None) -> None:
+    from corpus_checksums import read_verified_corpus
 
-    manifest = json.loads((ROOT / "corpus" / "manifest.json").read_text(encoding="utf-8"))
+    if manifest is None:
+        manifest = json.loads((ROOT / "corpus" / "manifest.json").read_text(encoding="utf-8"))
     corpora = manifest.get("corpora", [])
-    verify_corpus_inventory(ROOT, manifest)
-    sync_archive_text_pins(ROOT, manifest, check=True)
     texts = corpora + manifest.get("historical_editions", []) + manifest.get("archived_texts", [])
     verified_directories = {}
     for entry in texts:
@@ -474,7 +473,12 @@ def main(argv: list[str] | None = None) -> int:
     from retirement_appendices import CORPUS_ID, lean_appendix_checks
     import sync_registry
 
-    verify_corpus_checksums()
+    from corpus_checksums import sync_archive_text_pins, verify_corpus_inventory
+
+    manifest = json.loads((ROOT / "corpus" / "manifest.json").read_text(encoding="utf-8"))
+    verify_corpus_inventory(ROOT, manifest)
+    sync_archive_text_pins(ROOT, manifest, check=True)
+    verify_corpus_checksums(manifest)
     from income_tax_tables import verify_income_tax_tables
 
     verify_income_tax_tables(ROOT)
