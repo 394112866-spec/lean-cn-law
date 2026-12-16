@@ -331,7 +331,8 @@ reviewed_article article1Formalization where
 
   at .retained stateStatusArticle.editions in constitutionFamily as article1StateNatureHistory
   aliases_by_edition [(.enacted1982, "article1StateNatureHistory1982"), (.amended1988, "article1StateNatureHistory1988"), (.amended1993, "article1StateNatureHistory1993"), (.amended1999, "article1StateNatureHistory1999"), (.amended2004, "article1StateNatureHistory2004"), (.amended2018, "article1StateNatureHistory2018")]
-    syntax_bindings (fun binding (component : StateNatureComponent) => {component with binding}) :=
+    syntax_bindings (fun binding (component : StateNatureComponent) => {component with binding})
+    review_norm_structure constitutionalStateNatureProjection for constitutionalStateNature :=
     let sentence := BoundSentenceSyntax.mk stateNatureStatement (·.organization.id)
     let foundation := CnLaw.Syntax.NodeProjection.field sentence `foundationIntro .modifier (·.foundation)
     .phrase .sentence [
@@ -484,16 +485,6 @@ reviewed_article article1Formalization where
     @[legal_auxiliary "从已有规则生成指定主体的行为描述"] def SystemProhibitionRule.forActor (rule : SystemProhibitionRule)
         (actor : SystemProhibitionActor) : ProhibitedSystemAct :=
       ⟨actor, rule.normState, rule.action, rule.systemKind⟩
-
-    @[legal_auxiliary "把给定的范围和谓词量化到主体，不新增法律规定"] def SystemProhibitionRule.forEveryEligibleActor (rule : SystemProhibitionRule)
-        (eligible : SystemProhibitionActor → Prop) (prohibited : ProhibitedSystemAct → Prop) : Prop :=
-      ∀ actor : SystemProhibitionActor, eligible actor → prohibited (rule.forActor actor)
-
-    /-- 对规则所指的行为给出全称范围，不断言该行为实际发生。 -/
-    @[legal_auxiliary "把给定的动作谓词量化，不断言事实或增设禁令"] def SystemProhibitionRule.forEveryActor (rule : SystemProhibitionRule)
-        (prohibited : ProhibitedSystemAct → Prop) : Prop :=
-      ∀ actor : SystemProhibitionActor, prohibited (rule.forActor actor)
-
 
     open CnLaw.Semantics.Shared.LegalIdentityRelations
 
@@ -1110,19 +1101,6 @@ example :
   { entries := [(String.join (constitutionalStateNatureComponents.components.dropLast.map SourceComponent.text),
       constitutionalStateNature.expected)] }
 
-/-- 对照从 Norm 取得的完整谓语；必须与定序映射逐字一致才产生模型值。 -/
-@[legal_auxiliary "匹配完整谓语后，从同一结构化声明核对实际属性字段"]
-def decodeStateNatureStatement (text : String) : Option (List StatePrinciple) :=
-  let statement := String.join
-    ((constitutionalStateNatureComponents.components.drop 1).dropLast.map SourceComponent.text)
-  (stateNatureNormFields.decode (stateNatureStatement Day)
-    (fun t => if t == statement then some (stateNatureStatement Day).expected else none) text).map
-      (List.map .normField)
-
-@[norm_projection] def constitutionalStateNatureProjection : EnumerationProjection constitutionalStateNature :=
-  { relation := .composition, actor := "中华人民共和国", prerequisites := [], auditModelOmissions := true
-    decode := decodeStateNatureStatement }
-
 example : constitutionalStateNature.expected.length = 5 ∧
     .normField ``Article1StateNatureAssertion.category ∈ constitutionalStateNature.expected := by decide
 
@@ -1130,8 +1108,7 @@ example : constitutionalStateNature.expected.length = 5 ∧
 example :
     ``Article1StateNatureAssertion.leadership ∉ stateNatureNormFields.matching (stateNatureStatement Day).expected
       { (stateNatureStatement Day).expected with leadership := (workerPeasantAllianceFor Day, workerLeadershipAction) } := by decide
-example : decodeStateNatureStatement
-    "是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义" = none := by decide
+example : constitutionalStateNatureProjection.decode constitutionalStateNature.quotation = none := rfl
 example (Instant : Type) : ((stateNatureStatement Instant).expected).foundation.subject = PRC.id ∧
     ((stateNatureStatement Instant).expected).foundation.basis.id = .workerPeasantAlliance ∧
     ((stateNatureStatement Instant).expected).foundation.basis.id ≠ .workerClass := ⟨rfl, rfl, (show CollectiveConcept.workerPeasantAlliance ≠ .workerClass from by decide)⟩
@@ -1164,14 +1141,6 @@ example (source : CnLaw.LawSource.SourceText) :
     (membershipFixture source).membersAt (fun _ _ => false) (1, 10) = some (fun _ => False) ∧
     (membershipFixture source).membersAt (fun _ _ => false) (1, 11) = none :=
   ⟨rfl, rfl, rfl⟩
-
-example : decodeStateNatureStatement
-    "是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义国家" =
-      some constitutionalStateNature.expected := by decide
-example : decodeStateNatureStatement
-    "是工人阶级领导的、以工农联盟为基础的社会主义国家" = none := by decide
-example : decodeStateNatureStatement
-    "是工农联盟领导的、以工人阶级为基础的人民民主专政的社会主义国家" = none := by decide
 
 example (c : Article1ProtectionTargetCase) :
     let historical := constitutionFamily.source .enacted1982 1 "2" fundamentalSystemProhibition.quotation

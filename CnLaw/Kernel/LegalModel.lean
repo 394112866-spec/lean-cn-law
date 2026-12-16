@@ -946,6 +946,15 @@ structure EnumerationProjection (model : LegalModel (List α)) where
   recordSeparators : List String := []
   /-- 检验从期望模型删除实际已解码项时是否产生分歧；适用于完全覆盖投影。 -/
   auditModelOmissions : Bool := false
+  /-- AI: Exact quotation and independently extracted structure are checked, but no
+  typed field is certified unless independent value evidence exists. -/
+  sourceStructureOnly : Bool := false
+
+/-- AI: Assemble a structural comparison with no author-supplied value decoder. -/
+def EnumerationProjection.sourceComposition (model : LegalModel (List α))
+    (subject : String) : EnumerationProjection model :=
+  { relation := .composition, actor := subject, prerequisites := [],
+    decode := fun _ => none, sourceStructureOnly := true }
 
 -- 单记录默认值和旧显式写法定义等价；多记录不得折叠为单记录。
 example (model : LegalModel (List α)) (decode : String → Option (List α)) :

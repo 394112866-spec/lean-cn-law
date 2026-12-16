@@ -276,7 +276,8 @@ syntax "syntax_tree " ident " : " term
   term " in " ident &" as " ident " aliases_by_edition " term
   (" review_context " "{" command* "}")?
   (" with_review_adapter " ident)? (" subreadings_by " ident)? (" syntax_bindings " term)?
-  (" field_references " term)?" := " term : articleSentenceSpec
+  (" field_references " term)? (" review_norm_structure " ident " for " ident)?
+  " := " term : articleSentenceSpec
 syntax "syntax_setup " command : articleSentenceSpec
 syntax "syntax_context " "{" command* "}" : articleSentenceSpec
 syntax "reviewed_article " ident " where " articleSentenceSpec+ : command
@@ -304,7 +305,8 @@ macro_rules
           $[of $existingBase:term]? at .retained $editions:term in $family:ident as $history:ident aliases_by_edition $names:term
           $[review_context { $reviewContext:command* }]?
           $[with_review_adapter $adapter:ident]? $[subreadings_by $extract:ident]?
-          $[syntax_bindings $put:term]? $[field_references $refs:term]? := $tree:term) =>
+          $[syntax_bindings $put:term]? $[field_references $refs:term]?
+          $[review_norm_structure $comparison:ident for $normModel:ident]? := $tree:term) =>
         if reviewFamily.isNone then reviewFamily := some family
         let base ← match model, instant, index, valueType, reading, value, reviewIndex, viewsBefore,
             staticModel, staticType, staticReading, staticValue, existingBase with
@@ -337,6 +339,10 @@ macro_rules
         clauseCommands := clauseCommands.push (← `(reviewed_clause $mapping : $component of $base at .retained
           $editions in $family as $history aliases_by_edition $names $[with_review_adapter $adapter]? :=
           ClauseTree.review $authored $setter $base))
+        if let (some comparison, some normModel) := (comparison, normModel) then
+          clauseCommands := clauseCommands.push (← `(@[norm_projection]
+            def $comparison : CnLaw.LegalModel.EnumerationProjection $normModel :=
+              CnLaw.LegalModel.OrderedSourceMapping.sourceCompositionProjection $mapping $normModel))
         let refs ← match refs with
           | some fn => pure fn
           | none => `(fun _ => [])

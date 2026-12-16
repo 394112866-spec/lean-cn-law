@@ -30,6 +30,15 @@ def StructuredFields.decode (shape : StructuredFields α) (model : LegalModel α
     (decodeRecord : String → Option α) (text : String) : Option (List Lean.Name) :=
   (decodeRecord text).map (shape.matching model.expected)
 
+/-- AI: The source-composition profile projects its subject text from the same
+ordered node mapping. A different quotation cannot inherit the projection. -/
+def OrderedSourceMapping.sourceCompositionProjection {base : LegalModel Model}
+    (mapping : OrderedSourceMapping base Component) (comparison : LegalModel (List Value))
+    (sameSource : comparison.reading.source = base.reading.source := by decide) :
+    EnumerationProjection comparison :=
+  let _ := sameSource
+  .sourceComposition comparison (mapping.components.head?.map SourceComponent.text |>.getD "")
+
 /-- AI: Derive a review binding from a typed field or expression of the same
 polymorphic model. The projection is authored once; the exporter infers its type. -/
 def ReviewTypeBinding.projectAtType {Model Value : Type → Type}
