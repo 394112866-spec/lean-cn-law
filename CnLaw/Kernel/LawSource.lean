@@ -18,6 +18,17 @@ structure Provision where
   paragraph : String
   deriving DecidableEq, Repr
 
+/-- AI: Candidate and review keys use the registered law, edition and exact position.
+A pending law never receives a registered key, even if it uses the same spelling. -/
+def Provision.registeredKey? (p : Provision) : Option String := do
+  let .registered law := p.law | none
+  return s!"{law}:{p.edition}:{p.article.key}:{p.paragraph}"
+
+/-- AI: A caller with a registered source need not copy its serialized key. -/
+def Provision.registeredKey (p : Provision) (registered : p.registeredKey?.isSome = true := by decide) :
+    String :=
+  p.registeredKey?.get registered
+
 /-- 先于法律模型声明的法源对象。此对象只定位原文，不要求已有抽取 Norm。 -/
 structure SourceText where
   provision : Provision

@@ -12,7 +12,7 @@ def candidateAtRetainedSource? (inForce : SourceText → C → Prop) (source : S
     Option (LegalModel (CnLaw.Interpretation.Candidate C)) := do
   let original := model.reading.source
   let target := source.provision
-  let .registered law := target.law | none
+  let provisionId ← target.registeredKey?
   if original.provision.law != target.law ||
       original.provision.article != target.article ||
       original.provision.paragraph != target.paragraph ||
@@ -22,7 +22,7 @@ def candidateAtRetainedSource? (inForce : SourceText → C → Prop) (source : S
     some ⟨{ model.reading with source := source },
       { candidate with
         id := if source = original then candidate.id else candidate.id ++ "@" ++ target.edition
-        provisionId := s!"{law}:{target.edition}:{target.article.key}:{target.paragraph}"
+        provisionId := provisionId
         methods := model.reading.methods
         applies := fun c => inForce source c ∧ candidate.applies c
         holds := fun c => inForce source c ∧ candidate.holds c }⟩

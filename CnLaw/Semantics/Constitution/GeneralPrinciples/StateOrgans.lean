@@ -490,6 +490,7 @@ formalized_article article1Formalization
     let context := protectionReadingContext.admittedBy article1LeadershipHistory.rules
     let sourceValid (source : CnLaw.LawSource.SourceText) (day : Day) :=
       sourceInForce (editionWindowFor? editionFamily articleEditionDefaults.windows) day source = true
+    let candidateProvisionId := fundamentalSystemProhibition.provision.registeredKey
     -- AI：每个词项声明自己的主体类别与身份条件；时点查验由共享模型负责。
     let subjectMatches (kind : FundamentalSystemSubject) (identity : ActorIdentityScope)
         (facts : SystemProhibitionCase Int) : Prop :=
@@ -511,7 +512,7 @@ formalized_article article1Formalization
           scopeEffect := if restricted then some .restricted else base.reading.scopeEffect
           methods := if restricted then [.literal, .systematic] else base.reading.methods
           assumptions := ["竞合候选，未由有权解释确认；仅审查变化的这一维度。"] }
-        id "cn_01_001:2018-03-11:1:2" [.literal, .systematic]
+        id candidateProvisionId [.literal, .systematic]
         {
           kind := .statutoryText
           sourceTitle := "中华人民共和国宪法第1条第2款"
@@ -572,7 +573,7 @@ formalized_article article1Formalization
                     scopeNote := note
                     assumptions := ["竞争解释，未由有权解释确认；只改变行为对象的指代。"] },
                   { id := tag
-                    provisionId := "cn_01_001:2018-03-11:1:2"
+                    provisionId := candidateProvisionId
                     methods := [.literal, .systematic]
                     basis := { kind := .statutoryText, sourceTitle := "中华人民共和国宪法第1条第2款" }
                     status := .unverified
@@ -597,17 +598,18 @@ formalized_article article1Formalization
               let attach := fun a b => Article1Paragraph2ReviewComponent.targetAlternatives
                 (.classifiedSystemFamily socialistSystemClass) a b
                 (.alternativePolymorphicTerm ``Article1ProtectionTarget.setsAtInstant)
+              let targetSourceValid (source : CnLaw.LawSource.SourceText) (facts : Article1ProtectionTargetCase Int) :=
+                sourceValid source (facts.clock.legalDay facts.instant)
               let word : ClauseTree Article1Paragraph2ReviewComponent :=
                 .citing ⟨`citedSystem, .nominal⟩ ⟨"制度", "system", "一般读法与首句共用同一时点所选解释下的社会主义制度集合；另可限于当时的中国特色社会主义制度。",
                   attach general restricted, [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩
                 (fun citing =>
-                      match candidateAtRetainedSource? (fun s (c : Article1ProtectionTargetCase Int) =>
-                          sourceInForce (editionWindowFor? editionFamily articleEditionDefaults.windows) (c.clock.legalDay c.instant) s = true) citing general,
+                      match candidateAtRetainedSource? targetSourceValid citing general,
                         fundamentalSystemComponents.syntax.resolveFieldAt? `fundamentalClass
                           (clause_field StateSystemAttribute.admissibleClass) citing .sameEdition article1FundamentalSystemHistory.rules with
                       | some reading, some use => [CnLaw.Syntax.ArticleFieldUse.of `citedSystem reading use]
                       | _, _ => [])
-              ClauseTree.retainedCandidates word (fun source facts => sourceValid source (facts.clock.legalDay facts.instant))
+              ClauseTree.retainedCandidates word targetSourceValid
                 general restricted attach (context := context) (withoutContext := fun c => { c with
                   explanation := "与款首共用同一时点所选解释下的社会主义制度集合；本版不登记依赖以后法源的限缩读法。"
                   scopeFacets := [⟨"客体范围", "只使用与款首共用的社会主义制度集合；本版不登记需由后版第二句支持的限缩读法。"⟩]
