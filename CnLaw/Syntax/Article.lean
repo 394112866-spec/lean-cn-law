@@ -257,9 +257,10 @@ def ClauseTree.adaptReview {Component : Type u} (tree : ClauseTree Component) (c
       return { selected with text := component.text }
 
 /-- AI: Only source-backed candidates may be reattached to a retained version.
-The node provides the typed candidate value and the source condition, not a
-pass over the sentence's presentation components. -/
-def ClauseTree.retainedCandidates {Component : Type u} {Case : Type} (node : ClauseTree Component)
+The same typed pair supplies the original node, its retained presentation and the
+exported subreadings. The author cannot supply a separate pair for the original node. -/
+def ClauseTree.retainedCandidates {Component : Type u} {Case : Type}
+    (node : Component → ClauseTree Component)
     (inForce : CnLaw.LawSource.SourceText → Case → Prop)
     (first second : LegalModel (CnLaw.Interpretation.Candidate Case))
     (pack : LegalModel (CnLaw.Interpretation.Candidate Case) →
@@ -272,7 +273,7 @@ def ClauseTree.retainedCandidates {Component : Type u} {Case : Type} (node : Cla
       candidateAtRetainedSource? inForce source first |>.bind fun a =>
         (candidateAtRetainedSource? inForce source second).map fun b => (a, b)
     else none
-  .editionReview node
+  .editionReview (node (pack first second))
     (fun source component =>
       if context source then
         match choices source with

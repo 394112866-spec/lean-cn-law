@@ -527,7 +527,7 @@ formalized_article article1Formalization
       let attach := fun a b => Article1Paragraph2ReviewComponent.alternatives (.subjectClass kind) a b
         (.alternativePolymorphicTerm ``ActorIdentityScope.conditionAtInstant)
       ClauseTree.retainedCandidates
-        (ClauseTree.word ⟨text, "subject", meaning, attach first second, facets, [.conclusion, .scopeFacets]⟩)
+        (fun value => .word ⟨text, "subject", meaning, value, facets, [.conclusion, .scopeFacets]⟩)
         (fun source facts => sourceValid source (facts.clock.legalDay facts.instant))
           first second attach
     .phrase .sentence "整句禁止所述主体破坏所指的社会主义制度；主体条件与制度范围可以分别解释。" [
@@ -601,9 +601,9 @@ formalized_article article1Formalization
                 (.alternativePolymorphicTerm ``Article1ProtectionTarget.setsAtInstant)
               let targetSourceValid (source : CnLaw.LawSource.SourceText) (facts : Article1ProtectionTargetCase Int) :=
                 sourceValid source (facts.clock.legalDay facts.instant)
-              let word : ClauseTree Article1Paragraph2ReviewComponent :=
+              let word (value : Article1Paragraph2ReviewComponent) : ClauseTree Article1Paragraph2ReviewComponent :=
                 .citing ⟨`citedSystem, .nominal⟩ ⟨"制度", "system", "一般读法与首句共用同一时点所选解释下的社会主义制度集合；另可限于当时的中国特色社会主义制度。",
-                  attach general restricted, [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩
+                  value, [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩
                 (fun citing =>
                       match candidateAtRetainedSource? targetSourceValid citing general,
                         fundamentalSystemComponents.syntax.resolveFieldAt? `fundamentalClass
