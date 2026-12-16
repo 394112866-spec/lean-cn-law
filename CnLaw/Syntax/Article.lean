@@ -358,8 +358,7 @@ private partial def bindModelWord (slot : Name) (bound : TSyntax `ident) (tree :
 syntax "syntax_clause " term (" subreadings_by " term)? (" syntax_bindings " term)? " => " command : articleSentenceSpec
 syntax (name := articleTreeSpec) "syntax_tree " ident " : " term
   (" deriving_model " ident " (" ident " : " term ")" &" returns " term
-    " source_reading " term " from_nodes " ident+ " with_value " term " review_at " term:max
-    " compatibility " "{" command* "}")?
+    " source_reading " term " from_nodes " ident+ " with_value " term " review_at " term:max)?
   (articleStaticModelSpec)?
   (" of " term:max)? (" at " "." &"retained " term " in " ident)?
   " history_as " ident (" aliases_by_edition " term)?
@@ -400,8 +399,7 @@ macro_rules
         commands := commands.push cmd
       | `(articleSentenceSpec| syntax_tree $mapping:ident : $component:term
           $[deriving_model $model:ident ($instant:ident : $index:term) returns $valueType:term
-            source_reading $reading:term from_nodes $temporalSlots:ident* with_value $value:term review_at $reviewIndex:term
-            compatibility { $viewsBefore:command* }]?
+            source_reading $reading:term from_nodes $temporalSlots:ident* with_value $value:term review_at $reviewIndex:term]?
           $[$staticSpec:articleStaticModelSpec]?
           $[of $existingBase:term]? $[at .retained $explicitEditions:term in $explicitFamily:ident]?
           history_as $history:ident $[aliases_by_edition $names:term]?
@@ -456,10 +454,10 @@ macro_rules
                 value ← `(let $slot := $bound; $value)
               pure (some (model, ty, reading, value))
             | other => Macro.throwErrorAt other "expected a supported static model form"
-        let base ← match model, instant, index, valueType, reading, value, reviewIndex, viewsBefore,
+        let base ← match model, instant, index, valueType, reading, value, reviewIndex,
             staticBinding, existingBase with
           | some model, some instant, some index, some valueType, some reading, some value,
-              some reviewIndex, some viewsBefore, none, none =>
+              some reviewIndex, none, none =>
             let mut value := value
             let mut boundNames : Array Name := #[]
             for slot in temporalSlots.getD #[] |>.reverse do
@@ -476,14 +474,13 @@ macro_rules
               value ← `(let $slot := $bound; $value)
             clauseCommands := clauseCommands.push (← `(@[legal_model] def $model ($instant : $index) :
               LegalModel $valueType := ⟨$reading, $value⟩))
-            clauseCommands := clauseCommands ++ viewsBefore
             `(($model $reviewIndex))
-          | none, _, _, _, _, _, _, _, some (model, ty, reading, value), none =>
+          | none, _, _, _, _, _, _, some (model, ty, reading, value), none =>
             commands := commands.push (← `(@[legal_model] def $model : LegalModel $ty :=
               ⟨$reading, $value⟩))
             `($model)
-          | none, _, _, _, _, _, _, _, none, some chosen => pure chosen
-          | _, _, _, _, _, _, _, _, _, _ =>
+          | none, _, _, _, _, _, _, none, some chosen => pure chosen
+          | _, _, _, _, _, _, _, _, _ =>
             Macro.throwErrorAt item "use exactly one inline or existing clause model"
         let adapter ← match inlineAdapter, adapter with
           | some fn, none =>

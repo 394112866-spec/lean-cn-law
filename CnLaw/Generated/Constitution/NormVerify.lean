@@ -154,8 +154,6 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",29,0,"1","中华人民共和国的武装力量属于人民。它的任务是巩固国防，抵抗侵略，保卫祖国，保卫人民的和平劳动，参加国家建设事业，努力为人民服务。"],"owners":["CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans"],"spans":[[0,16],[17,26],[27,31],[32,36],[37,46],[47,55],[56,63]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",1,0,"1","中华人民共和国是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义国家。"],"owners":["CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans"],"spans":[[0,7],[36,38]],"unmappedClauses":[]}
-
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",29,0,"2","国家加强武装力量的革命化、现代化、正规化的建设，增强国防力量。"],"owners":["CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans"],"spans":[[0,30]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",3,0,"2","全国人民代表大会和地方各级人民代表大会都由民主选举产生，对人民负责，受人民监督。"],"owners":["CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans"],"spans":[[0,39]],"unmappedClauses":[]}
@@ -173,8 +171,6 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",0,0,"6","中华人民共和国成立以后，我国社会逐步实现了由新民主主义到社会主义的过渡。生产资料私有制的社会主义改造已经完成，人剥削人的制度已经消灭，社会主义制度已经确立。工人阶级领导的、以工农联盟为基础的人民民主专政，实质上即无产阶级专政，得到巩固和发展。中国人民和中国人民解放军战胜了帝国主义、霸权主义的侵略、破坏和武装挑衅，维护了国家的独立和安全，增强了国防。经济建设取得了重大的成就，独立的、比较完整的社会主义工业体系已经基本形成，农业生产显著提高。教育、科学、文化等事业有了很大的发展，社会主义思想教育取得了明显的成效。广大人民的生活有了较大的改善。"],"owners":["CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans"],"spans":[[126,133]],"unmappedClauses":[{"start":0,"end":35,"text":"中华人民共和国成立以后，我国社会逐步实现了由新民主主义到社会主义的过渡","mapped":0,"total":34,"ambiguous":false},{"start":36,"end":77,"text":"生产资料私有制的社会主义改造已经完成，人剥削人的制度已经消灭，社会主义制度已经确立","mapped":0,"total":39,"ambiguous":false},{"start":78,"end":120,"text":"工人阶级领导的、以工农联盟为基础的人民民主专政，实质上即无产阶级专政，得到巩固和发展","mapped":0,"total":39,"ambiguous":false},{"start":175,"end":220,"text":"经济建设取得了重大的成就，独立的、比较完整的社会主义工业体系已经基本形成，农业生产显著提高","mapped":0,"total":42,"ambiguous":false},{"start":221,"end":256,"text":"教育、科学、文化等事业有了很大的发展，社会主义思想教育取得了明显的成效","mapped":0,"total":32,"ambiguous":false},{"start":257,"end":271,"text":"广大人民的生活有了较大的改善","mapped":0,"total":14,"ambiguous":false}]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",3,0,"1","中华人民共和国的国家机构实行民主集中制的原则。"],"owners":["CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans"],"spans":[[0,22]],"unmappedClauses":[]}
-
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",1,0,"2","社会主义制度是中华人民共和国的根本制度。中国共产党领导是中国特色社会主义最本质的特征。禁止任何组织或者个人破坏社会主义制度。"],"owners":["CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans"],"spans":[[0,62]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",2,0,"1","中华人民共和国的一切权力属于人民。"],"owners":["CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans"],"spans":[[0,16]],"unmappedClauses":[]}
 
@@ -4191,14 +4187,6 @@ end
   (CnLawNormVerify.enumerationProjectionRegressions
     CnLaw.Semantics.Constitution.StateInstitutions.armedForcesPurposes
     CnLaw.Semantics.Constitution.StateInstitutions.armedForcesPurposesProjection
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans","key":["cn_01_001","2018-03-11",1,0,"1","中华人民共和国是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义国家。","CnLaw.Organization.OrgId","subject"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.organizationActorRegressions
-    CnLaw.Semantics.Constitution.StateInstitutions.prcIdentityView
-    CnLaw.Semantics.Constitution.StateInstitutions.prcIdentityNames
     NormSemanticsPilot.constitution)
 
 -- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans","key":["cn_01_001","2018-03-11",29,0,"2","国家加强武装力量的革命化、现代化、正规化的建设，增强国防力量。","List CnLaw.Semantics.Constitution.StateInstitutions.DefenseConstructionGoal","enumeration"]}

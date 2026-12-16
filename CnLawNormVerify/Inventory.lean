@@ -36,15 +36,13 @@ private def articleSourceCommands? (cmd : Syntax) : Option (Array Syntax) := do
       clauseCommands := clauseCommands.push item[5]
     | `CnLaw.Syntax.articleTreeSpec =>
       guard (item.getArgs.size == 19 && item[0].getAtomVal == "syntax_tree" && item[17].getAtomVal == ":=")
-      let compatibility := item[4]
-      unless compatibility.getArgs.isEmpty do
-        guard (compatibility.getArgs.size == 21 &&
-          compatibility[0].getAtomVal == "deriving_model" &&
-          compatibility[11].getAtomVal == "from_nodes" &&
-          compatibility[13].getAtomVal == "with_value" &&
-          compatibility[15].getAtomVal == "review_at" &&
-          compatibility[17].getAtomVal == "compatibility")
-        clauseCommands := clauseCommands ++ compatibility[19].getArgs
+      let derivedModel := item[4]
+      unless derivedModel.getArgs.isEmpty do
+        guard (derivedModel.getArgs.size == 17 &&
+          derivedModel[0].getAtomVal == "deriving_model" &&
+          derivedModel[11].getAtomVal == "from_nodes" &&
+          derivedModel[13].getAtomVal == "with_value" &&
+          derivedModel[15].getAtomVal == "review_at")
       let review := item[11]
       unless review.getArgs.isEmpty do
         guard (review.getArgs.size == 2 && review[0].getAtomVal == "review_using")

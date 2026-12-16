@@ -242,75 +242,23 @@ formalized_article article1Formalization
       ideology := ideology
       validity := article1Formalization.retainedWindow }
     review_at Day
-    compatibility {
-    /-- 按法律时点查询整款值；只把版别窗口通过法律日历投影，不替群体补造时点事实。 -/
-    @[legal_auxiliary "法源只给到日；调用方选择具体时点类型与法律日历"]
-    def article1StateNatureAtInstant (clock : CnLaw.TemporalValidity.EditionClock Instant)
-        (instant : Instant) : Option (Article1StateNatureAssertion (TemporalPersonCollection Instant CollectiveConcept)) :=
-      let assertion := (stateNatureStatement Instant).expected
-      if assertion.validity.statusAtInstant clock instant = .inForce ∧
-          article1StateCategoryAt clock assertion.organization instant = .established then some assertion else none
-
-    example : (article1StateNatureAtInstant (⟨Prod.fst⟩ :
-        CnLaw.TemporalValidity.EditionClock (Day × Nat)) (19821203, 23)).isNone = true := by decide
-    example : (article1StateNatureAtInstant (⟨Prod.fst⟩ :
-        CnLaw.TemporalValidity.EditionClock (Day × Nat)) (19821204, 0)).isSome = true := by decide
-
-    /-- AI: Read one typed property of the named organization at the requested
-    instant. Its value comes from the sentence; its evidence is the text in force. -/
-    @[legal_auxiliary "AI: Temporal organization property projected from the typed sentence"]
-    def article1StateNaturePropertyAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
-        (organization : TemporalOrganization)
-        (field : ClauseField (Article1StateNatureAssertion
-          (TemporalPersonCollection Instant CollectiveConcept)) Value)
-        (instant : Instant) : Option (TemporalProperty Instant OrgId Lean.Name Value CnLaw.LawSource.SourceText) := do
-      let assertion ← article1StateNatureAtInstant clock instant
-      if organization.id != assertion.organization.id then none else
-        let current : CnLaw.LawSource.SourceText → Instant → Bool := fun source t =>
-          sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows)
-            (clock.legalDay t) source
-        let period : PropertyPeriod Instant := ⟨fun t => assertion.validity.statusAtInstant clock t = .inForce⟩
-        let records : Facts Instant OrgId Lean.Name Value := stateNatureReadings.map fun reading =>
-          ⟨assertion.organization.id, field.name, field.select assertion, period, .recorded reading.source⟩
-        (Facts.readAt records current organization.id field.name instant).unique?
-
-    /-- 现有组织名称接口的两个只读视图，沿用整款的同一个 Reading，
-    不新增独立引文、解释或生效日期。 -/
-    @[legal_model] def prcIdentityView : LegalModel OrgId :=
-      ⟨(stateNatureStatement Day).reading, CnLaw.Semantics.Shared.StateOrganizations.prcOrgId⟩
-
-    @[legal_model, legal_organization] def prcIdentityNames : IdentityNames prcIdentityView :=
-      ⟨["中华人民共和国"], by decide, by decide, by decide, true, []⟩
-
-    @[legal_model] def stateOrgTypeView : LegalModel OrgType :=
-      ⟨(stateNatureStatement Day).reading, stateOrgType⟩
-
-    @[legal_model, legal_organization] def stateOrgTypeNames : IdentityNames stateOrgTypeView :=
-      ⟨["国家"], by decide, by decide, by decide, false, []⟩
-
-    @[legal_auxiliary "整款性质直接读取时点断言，未确定其他组织有这些性质"]
-    def hasRecordedStateNatureAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
-        (organization : TemporalOrganization) (instant : Instant) : Prop :=
-      organization.id = PRC.id ∧
-        (article1StateNaturePropertyAt clock organization (clause_field Article1StateNatureAssertion.category)
-          instant).isSome = true
-
-    example (clock : CnLaw.TemporalValidity.EditionClock Instant)
-        (organization : TemporalOrganization) (different : organization.id ≠ PRC.id) (instant : Instant) :
-        ¬ hasRecordedStateNatureAt clock organization instant := by
-      intro h
-      exact different h.1
-
-    @[legal_model] def constitutionalStateNatureInForce : LegalModel Prop :=
-      ⟨(stateNatureStatement Day).reading, ∀ (Instant : Type)
-        (clock : CnLaw.TemporalValidity.EditionClock Instant),
-        holdsDuring article1Formalization.retainedWindow clock (hasRecordedStateNatureAt clock PRC)⟩
-  }
-
   history_as article1StateNatureHistory
     syntax_bindings (fun binding _ => binding)
     :=
     let sentence := BoundSentenceSyntax.mk stateNatureStatement (·.organization.id)
+    let attribution : ReviewTypeBinding := .reducedTermAtType fun (Instant : Type)
+        (clock : CnLaw.TemporalValidity.EditionClock Instant)
+        (organization : TemporalOrganization) (instant : Instant) =>
+      organization.id = (sentence.model Instant).expected.organization.id ∧
+        (Facts.recordedClausePropertyAt organization.id (clause_field Article1StateNatureAssertion.category) instant
+          (fun t => let value := (sentence.model Instant).expected
+                    if value.validity.statusAtInstant clock t = .inForce ∧
+                        article1StateCategoryAt clock value.organization t = .established then some value else none)
+          (·.organization.id)
+          (fun value => ⟨fun t => value.validity.statusAtInstant clock t = .inForce⟩)
+          stateNatureReadings
+          (fun source t => sourceInForce (editionWindowFor? constitutionFamily constitutionEditionWindows)
+            (clock.legalDay t) source)).isSome = true
     let foundation := CnLaw.Syntax.NodeProjection.field sentence `foundationIntro .modifier (·.foundation)
     .phrase .sentence "用一个判断把五项属性归于中华人民共和国。" [
       .phrase .nominal "句子的主语是中华人民共和国。" [
@@ -318,7 +266,7 @@ formalized_article article1Formalization
         CnLaw.Syntax.classifiedComponent "中华人民共和国" "引用共享国家对象。五项属性（含国家类别）由本款绑定；本款不认定国家成立日期。" organization
           .term [⟨"主体", "仅指共享的中华人民共和国组织身份，不据本款认定成立日期。"⟩] [.conclusion, .scopeFacets])],
       .phrase .predicate "述部由「是」与后续名词短语组成，说明主语的类别及性质。" [
-      .word ⟨"是", "relation", "把五项属性（含国家类别）归于同一个可按时点查询的组织。", .polymorphicTerm ``hasRecordedStateNatureAt, [⟨"述谓", "给同一组织标记类别和性质，不表示两个机构相同，也不授予职权。"⟩], [.conclusion, .scopeFacets]⟩,
+      .word ⟨"是", "relation", "把五项属性（含国家类别）归于同一个可按时点查询的组织。", attribution, [⟨"述谓", "给同一组织标记类别和性质，不表示两个机构相同，也不授予职权。"⟩], [.conclusion, .scopeFacets]⟩,
       .phrase .nominal "所述国家类别和性质共同修饰同一个组织，不是五个不同主体。" [
         .phrase .coordination "并列连接两项性质：由工人阶级领导、以工农联盟为基础。" [
           .phrase .modifier "由「工人」限定「阶级」，「领导」及其后的「的」把这一性质接到同一国家。" [
@@ -427,13 +375,6 @@ formalized_article article1Formalization
       normState : OrgId
       action : Action
       systemKind : IdeologicalSystemClass
-      deriving DecidableEq
-
-    /-- 可逐句对照的结构描述；时间条件另由同一个效力对象保存。 -/
-    @[legal_model, legal_non_action] inductive Article1Paragraph2Statement where
-      | fundamentalSystem (designation : StateSystemAttribute)
-      | essentialCharacteristic (leader : OrgId) (act : Action)
-      | prohibition (rule : SystemProhibitionRule)
       deriving DecidableEq
 
     open CnLaw.Semantics.Shared.LegalIdentityRelations
@@ -736,28 +677,6 @@ formalized_article article1Formalization
       (some ``prohibitionSentenceAt) (scope := (prohibitionScope true |>.map fun facet => (facet.label, facet.description)))
 
   syntax_context {
-    /-- 第二款的三句是同一法源下的整体；分句视图保留各自的 Norm 定位。 -/
-    @[legal_model] def constitutionalArticle1Paragraph2 : LegalModel (List Article1Paragraph2Statement) :=
-      ⟨{ source := constitutionFamily.source .amended2018 1 "2"
-           (fundamentalSystemStatement.quotation ++ partyLeadershipStatement.quotation ++
-             fundamentalSystemProhibition.quotation)
-         methods := [.literal]
-         conclusion := "本款同时陈述制度地位、领导特征和保护该制度的禁止规范。"
-         scopeNote := "此处登记 2018 年版整款文本。各句的起效范围按各自法源及沿用记录判断，不把版别日期当作三句共同的起效日期。此登记不认定具体行为或制裁。" },
-        [.fundamentalSystem fundamentalSystemStatement.expected,
-          .essentialCharacteristic partyLeadershipStatement.expected.value.1 partyLeadershipStatement.expected.value.2,
-          .prohibition fundamentalSystemProhibition.expected]⟩
-
-    example : constitutionalArticle1Paragraph2.quotation =
-        fundamentalSystemStatement.quotation ++ partyLeadershipStatement.quotation ++
-          fundamentalSystemProhibition.quotation := rfl
-
-    @[legal_model] def constitutionalArticle1Paragraph2Mapping : EnumerationMapping constitutionalArticle1Paragraph2 :=
-      { entries := [(constitutionalArticle1Paragraph2.quotation, constitutionalArticle1Paragraph2.expected)] }
-
-    @[legal_model] def article1Paragraph2Validity : LegalModel ProvisionWindow :=
-      ⟨constitutionalArticle1Paragraph2.reading, edition2018.validityWindow⟩
-
     open CnLaw.Semantics.Shared.LegalIdentityRelations
     open CnLaw.Interpretation (Candidate)
 

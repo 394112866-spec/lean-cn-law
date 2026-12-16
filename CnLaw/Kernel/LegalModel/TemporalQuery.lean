@@ -1,4 +1,4 @@
-import CnLaw.Kernel.LegalModel
+import CnLaw.Kernel.LegalModel.EditionBindings
 
 /-! Generic temporal classification and clause-query combinators. -/
 namespace CnLaw.LegalModel
@@ -66,5 +66,20 @@ def scopedCaseAt {Instant Target Actor Action Requirement : Type}
 def holdsDuring {Instant : Type} (window : TemporalValidity.ProvisionWindow)
     (clock : TemporalValidity.EditionClock Instant) (assertion : Instant → Prop) : Prop :=
   ∀ instant, window.statusAtInstant clock instant = .inForce → assertion instant
+
+/-- AI: Read a typed field of a selected clause, retaining the verified source
+and period. A missing record or a conflicting record is not a negative fact. -/
+def Facts.recordedClausePropertyAt [DecidableEq Subject]
+    (subject : Subject) (field : ClauseField Assertion Value) (instant : Instant)
+    (assertionAt : Instant → Option Assertion) (subjectOf : Assertion → Subject)
+    (period : Assertion → PropertyPeriod Instant)
+    (readings : List ConceptReading) (sourceValid : SourceText → Instant → Bool) :
+    Option (TemporalProperty Instant Subject Lean.Name Value SourceText) := do
+  let assertion ← assertionAt instant
+  let id := subjectOf assertion
+  if subject != id then none else
+    let records : Facts Instant Subject Lean.Name Value := readings.map fun reading =>
+      ⟨id, field.name, field.select assertion, period assertion, .recorded reading.source⟩
+    (Facts.readAt records sourceValid subject field.name instant).unique?
 
 end CnLaw.LegalModel
