@@ -593,6 +593,7 @@ formalized_article article1Formalization
       requireChineseNationality : Bool
 
     /-- AI：所选主体解释只产生对应身份条件，两种查询共用这个条件。 -/
+    @[legal_auxiliary "AI：从所选主体解释投影出统一的可选身份条件"]
     private def Article1ActorScope.requirement (scope : Article1ActorScope) :
         SystemProhibitionActor → Option IdentityRequirement
       | .inl org => if scope.requireChinaRegistration then some (.organizationRegistration org PRC.id) else none
