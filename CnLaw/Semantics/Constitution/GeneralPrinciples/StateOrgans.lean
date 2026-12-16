@@ -405,9 +405,9 @@ formalized_article article1Formalization
         .word ⟨"是", "relation", "在该句的沿用效力范围内按时点比较：按该时点所选解释得到的社会主义制度集合，与根本制度集合相等。",
           .typed (.systemAttribution fundamentalSystemStatement.expected article1Formalization.retainedWindow)
           (.termWithExamples (fun (socialist fundamental : PoliticalSystemSet) => socialist = fundamental) [
-          ⟨"若所选解释只指该时点有据识别的中国特色社会主义制度 S，左侧是单元素集合 {S}，右侧根本制度集合也就是 {S}。",
+          ⟨"若本句的集合等式成立，且所选解释在该时点只指有据识别的中国特色社会主义制度 S，两侧的制度集合都是 {S}。",
           _, @fundamentalSetIsDatedChineseSingleton⟩,
-          ⟨"若所选解释指参考时点之前、在核对范围内曾实行的全部中国特色社会主义制度，则其中每项都属于参考时点的根本制度集合；不表示本版宪法追溯生效。",
+          ⟨"若本句在参考时点的集合等式成立，且所选解释涵盖核对范围内此前曾实行的全部中国特色社会主义制度，则这些制度都属于参考时点的根本制度集合；不表示本版宪法追溯生效。",
           _, @historicalChineseSystemIsFundamental⟩]), [⟨"述谓", "按时点和所选解释比较两个制度集合是否相等，不判断单个制度与集合是否相等。"⟩], [.conclusion, .scopeFacets]⟩,
         .phrase .nominal "右侧所指是中华人民共和国的根本制度，不是一般的制度类别。" [
           .phrase .modifier "「的」把后面的制度属性归属于中华人民共和国。" [
@@ -742,7 +742,7 @@ formalized_article article1Formalization
              fundamentalSystemProhibition.quotation)
          methods := [.literal]
          conclusion := "本款同时陈述制度地位、领导特征和保护该制度的禁止规范。"
-         scopeNote := "三句的法源和模型共同登记；本款不据此认定具体行为或制裁。" },
+         scopeNote := "此处登记 2018 年版整款文本。各句的起效范围按各自法源及沿用记录判断，不把版别日期当作三句共同的起效日期。此登记不认定具体行为或制裁。" },
         [.fundamentalSystem fundamentalSystemStatement.expected, partyLeadershipStatement.expected,
           .prohibition fundamentalSystemProhibition.expected]⟩
 
@@ -778,7 +778,7 @@ formalized_article article1Formalization
           (fun r t => c.sourceValid r.source t) c.instant (.inl org)).establishedP
       | .inr _ => False
 
-    @[legal_auxiliary "四个主体候选共用法源、审阅状态和判定格式；仅主体条件及说明不同"]
+    @[legal_auxiliary "AI：四个主体候选共用法源、审阅状态和判定格式；限缩读法另记录所用解释方法与范围效果"]
     private def actorScopeCandidate (id conclusion note : String) (restricted : Bool)
         (domain : SystemProhibitionCase Instant → Prop) : ConceptReading × Candidate (SystemProhibitionCase Instant) :=
       ⟨{ fundamentalSystemProhibition.reading with
@@ -1027,7 +1027,7 @@ formalized_article article1Formalization
         period := PropertyPeriod.ofDays edition2018.validityWindow.begins (edition2018.validityWindow.ending.map Prod.fst)
         basis := .interpreted partyLeadershipReading }
 
-    /-- AI：第二句从同一个时点的主义对象读取有法源的特征，不另设按日判断。 -/
+    /-- AI：证据在查询时点读取；属性记录和法源窗口仍按该时点对应的法律日核对。 -/
     @[legal_auxiliary "AI：第二句的时点查询复用同一属性记录和已绑定的法源"]
     def leadershipSentenceAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
         (evidenceAt : Instant → ReadingEvidence IdeologyId) (instant : Instant) : Prop :=
