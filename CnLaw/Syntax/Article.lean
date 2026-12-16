@@ -185,6 +185,32 @@ structure ArticleSentence where
 
 abbrev Article (Edition : Type) := Edition → List ArticleSentence
 
+/-- AI: Public provenance for a typed reference; the semantic value remains in its model. -/
+structure FieldUseSource where
+  citing : CnLaw.LawSource.SourceText
+  target : CnLaw.LawSource.SourceText
+  field : Lean.Name
+  policy : FieldVersionPolicy
+
+structure SentenceProjection where
+  key : Lean.Name
+  source : CnLaw.LawSource.SourceText
+  tree : Tree
+  fieldUses : List FieldUseSource
+
+/-- AI: Compiled syntax rows for a review export; no separate authored source. -/
+structure ArticleProjection where
+  sentences : List SentenceProjection
+
+def Article.projectForReview (article : Article Edition) (family : CnLaw.Edition.Family Edition) :
+    ArticleProjection :=
+  ⟨family.registered.flatMap fun (edition, _) => (article edition).map fun sentence =>
+    ⟨sentence.key, sentence.tree.reading.source, sentence.tree.tree, sentence.fieldUses.map fun use =>
+      ⟨use.reference.citing, use.reference.target, use.reference.field, use.reference.policy⟩⟩⟩
+
+initialize articleProjectionTag : Lean.TagAttribute ←
+  Lean.registerTagAttribute `article_review_projection "Compile a sentence's review syntax and typed references"
+
 /-- AI: Select using the same Versioned model and the same adapter as the generated frontend bindings. -/
 def ArticleSentence.atEdition? {Edition Value : Type} {Component : Type u} [DecidableEq Edition]
     (key : Lean.Name) {base : LegalModel Value} (versions : Versioned Edition Value)
@@ -261,6 +287,7 @@ macro_rules
   | `(reviewed_article $name:ident where $items:articleSentenceSpec*) => do
     let mut commands : Array (TSyntax `command) := #[]
     let mut clauseCommands : Array (TSyntax `command) := #[]
+    let mut reviewFamily : Option (TSyntax `ident) := none
     let mut views : Array (TSyntax `term) := #[]
     for item in items do
       match item with
@@ -278,6 +305,7 @@ macro_rules
           $[review_context { $reviewContext:command* }]?
           $[with_review_adapter $adapter:ident]? $[subreadings_by $extract:ident]?
           $[syntax_bindings $put:term]? $[field_references $refs:term]? := $tree:term) =>
+        if reviewFamily.isNone then reviewFamily := some family
         let base ← match model, instant, index, valueType, reading, value, reviewIndex, viewsBefore,
             staticModel, staticType, staticReading, staticValue, existingBase with
           | some model, some instant, some index, some valueType, some reading, some value,
@@ -352,6 +380,13 @@ macro_rules
     let grouped ← `(@[legal_auxiliary "同一个条文的各版句法、类型化模型和定序复核字段"]
       def $name := fun edition =>
         ([$views,*]).filterMap fun clause => clause edition)
-    return mkNullNode ((commands ++ clauseCommands).push grouped)
+    let compiled := (commands ++ clauseCommands).push grouped
+    if let some family := reviewFamily then
+      let published := mkIdentFrom name (name.getId.str "reviewProjection")
+      let entry ← `(@[article_review_projection] def $published : ArticleProjection :=
+        Article.projectForReview $name $family)
+      return mkNullNode (compiled.push entry)
+    else
+      return mkNullNode compiled
 
 end CnLaw.Syntax
