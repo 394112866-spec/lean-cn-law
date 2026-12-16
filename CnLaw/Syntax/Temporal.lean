@@ -1,0 +1,82 @@
+import CnLaw.Kernel.LegalModel
+
+/-! AI: Source-aligned syntax at a legal instant. No parser, legal model projection, or
+interpretation precedence is defined here. -/
+namespace CnLaw.Syntax
+
+open CnLaw.LawSource CnLaw.LegalModel CnLaw.TemporalValidity
+
+/-- AI: A phrase's syntactic role, not a declaration of legal effect. -/
+inductive PhraseKind where
+  | sentence | predicate | modifier | coordination | nominal
+  deriving DecidableEq, Repr
+
+/-- AI: The child order is the order in the source, including function words and punctuation. -/
+inductive Tree where
+  | word (text : String) (slot : Option Lean.Name := none)
+  | phrase (kind : PhraseKind) (first : Tree) (rest : List Tree)
+  deriving Repr
+
+mutual
+  def Tree.tokens : Tree → List String
+    | .word text _ => [text]
+    | .phrase _ first rest => first.tokens ++ Tree.tokensList rest
+  def Tree.tokensList : List Tree → List String
+    | [] => []
+    | first :: rest => first.tokens ++ Tree.tokensList rest
+end
+
+/-- AI: A named semantic slot and its immediate grammatical role, not inferred from the surface word. -/
+structure Anchor where
+  slot : Lean.Name
+  role : PhraseKind
+  deriving DecidableEq, Repr
+
+mutual
+  def Tree.anchors (tree : Tree) (parent : PhraseKind := .sentence) : List Anchor :=
+    match tree with
+    | .word _ none => []
+    | .word _ (some slot) => [⟨slot, parent⟩]
+    | .phrase kind first rest => first.anchors kind ++ Tree.anchorsList rest kind
+  def Tree.anchorsList : List Tree → PhraseKind → List Anchor
+    | [], _ => []
+    | first :: rest, parent => first.anchors parent ++ Tree.anchorsList rest parent
+end
+
+/-- AI: An existing reading paired with a tree whose leaves reconstruct its exact quotation. -/
+structure ReadingTree where
+  reading : ConceptReading
+  tree : Tree
+  exactText : String.join tree.tokens = reading.source.quotation
+
+/-- AI: Reuse a tree with same-text edition anchors; changed quotations are not accepted. -/
+def ReadingTree.bind? (tree : Tree) (reading : ConceptReading) : Option ReadingTree :=
+  if exactText : String.join tree.tokens = reading.source.quotation then
+    some ⟨reading, tree, exactText⟩
+  else none
+
+/-- AI: A typed semantic projection uses a uniquely anchored slot of the expected role.
+The selected reading supplies the source, not the declaration holding the field value. -/
+def ReadingTree.project? (entry : ReadingTree) (slot : Lean.Name) (role : PhraseKind)
+    (value : Value) : Option (LegalModel Value) :=
+  match entry.tree.anchors.filter (fun anchor => anchor.slot == slot) with
+  | [anchor] => if anchor.role = role then some ⟨entry.reading, value⟩ else none
+  | _ => none
+
+/-- AI: Use the repository's legal clock for the source window and give the reading policy
+the original instant. Multiple matching candidates remain visible; never elect a winner. -/
+def treesAt (trees : List ReadingTree)
+    (windows : Provision → Option ProvisionWindow) (clock : EditionClock Instant)
+    (readingAt : ConceptReading → Instant → Bool) (instant : Instant) : List ReadingTree :=
+  trees.filter fun entry =>
+    sourceInForce windows (clock.legalDay instant) entry.reading.source &&
+      readingAt entry.reading instant
+
+theorem treesAt_sound {trees : List ReadingTree} {windows : Provision → Option ProvisionWindow}
+    {clock : EditionClock Instant} {readingAt : ConceptReading → Instant → Bool}
+    {instant : Instant} {entry : ReadingTree} (h : entry ∈ treesAt trees windows clock readingAt instant) :
+    entry ∈ trees ∧ sourceInForce windows (clock.legalDay instant) entry.reading.source = true ∧
+      readingAt entry.reading instant = true := by
+  simpa [treesAt, List.mem_filter, Bool.and_eq_true] using h
+
+end CnLaw.Syntax

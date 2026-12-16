@@ -2,6 +2,7 @@ import CnLaw.Kernel.LegalModel.EditionBindings
 import CnLaw.Kernel.LegalModel.StructuredProjection
 import CnLaw.Kernel.LegalModel.TemporalQuery
 import CnLaw.Kernel.TemporalPersonCollection
+import CnLaw.Syntax.Temporal
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
 import CnLaw.Semantics.Shared.ActionVocabulary
@@ -162,6 +163,46 @@ private def constitutionEffectFor (provision : CnLaw.LawSource.Provision) : Opti
 private def stateNatureReadings := (Versioned.EditionCase.fromModel (family := constitutionFamily) stateStatusArticle.editions
   ⟨stateNatureReading, ()⟩).readings
 
+/-- AI：第一款的有序句法结构。三处「的」和顿号各保留在原文位置；不注册新的法律解释。 -/
+@[legal_auxiliary "形式化复核用的有序句法树，不新增实体或法律效果"]
+private def stateNatureTree : CnLaw.Syntax.Tree :=
+  .phrase .sentence (.word "中华人民共和国") [
+    .phrase .predicate (.word "是") [
+      .phrase .nominal
+        (.phrase .coordination
+          (.phrase .modifier (.word "工人阶级") [.word "领导", .word "的" (some `leadership)])
+          [.word "、" (some `coordination), .phrase .modifier (.word "以")
+            [.word "工农联盟", .word "为", .word "基础", .word "的" (some `foundation)]])
+        [.phrase .modifier (.word "人民民主专政") [.word "的" (some `politicalSystem)],
+         .word "社会主义", .word "国家"]],
+    .word "。"]
+
+/-- AI：同一棵树从已有 Reading 取得六个同文法源；不手填版本日期或解释。 -/
+@[legal_auxiliary "从现有解释及同版原文取得可核对的句法树"]
+private def stateNatureReadingTrees : List CnLaw.Syntax.ReadingTree :=
+  stateNatureReadings.filterMap (CnLaw.Syntax.ReadingTree.bind? stateNatureTree)
+
+/-- AI：版别查看法律日，解释条件仍能使用调用方传入的完整时点。 -/
+@[legal_auxiliary "按现有版别和显式时点解释条件查询句法"]
+def stateNatureSyntaxAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
+    (readingAt : ConceptReading → Instant → Bool) (instant : Instant) :
+    List CnLaw.Syntax.ReadingTree :=
+  CnLaw.Syntax.treesAt stateNatureReadingTrees constitutionEffectFor clock readingAt instant
+
+example : stateNatureReadingTrees.length = 6 := by decide
+
+-- AI：修宪版别照常切换；同一法律日里，不把解释条件压成日精度。
+example :
+    let clock : CnLaw.TemporalValidity.EditionClock (Day × Nat) := ⟨Prod.fst⟩
+    let before := stateNatureSyntaxAt clock (fun _ _ => true) (20180310, 23)
+    let after := stateNatureSyntaxAt clock (fun _ t => t.2 ≥ 12) (20180311, 12)
+    before.map (·.reading.source.provision) =
+      [(constitutionFamily.source .amended2004 1 "1" "").provision] ∧
+    after.map (·.reading.source.provision) =
+      [(constitutionFamily.source .amended2018 1 "1" "").provision] ∧
+    (stateNatureSyntaxAt clock (fun _ t => t.2 ≥ 12) (20180311, 11)).isEmpty = true := by
+  decide
+
 @[legal_auxiliary "工人阶级的共享概念位置，不规定具体成员"]
 def workerClassConcept : TemporalConcept CollectiveConcept := ⟨.workerClass, stateNatureReadings⟩
 
@@ -249,6 +290,31 @@ structure Article1StateNatureAssertion (Group : Type) where
     ⟨PRC.id, workerPeasantAllianceFor Instant⟩, peoplesDemocraticDictatorshipConcept.id,
     .socialism, stateStatusArticle.window⟩⟩
 
+/-- AI：以当前命中的句法节点作门槛，复用整款的类型和值，并继承节点所属的同版 Reading。 -/
+@[legal_auxiliary "仅将选定句法的修饰结构投影成有据模型"]
+def stateNatureLeadershipModelsAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
+    (readingAt : ConceptReading → Instant → Bool) (instant : Instant) :=
+  (stateNatureSyntaxAt clock readingAt instant).filterMap fun entry =>
+    let sentence := (BoundSentenceSyntax.mk stateNatureStatement (·.organization.id)).syntax
+    entry.project? `leadership .modifier (sentence.modifies (·.leadership) Instant)
+
+/-- AI：顿号投影出并列关系，保持领导与基础的原文顺序。 -/
+@[legal_auxiliary "仅将选定句法的并列结构投影成有据模型"]
+def stateNatureCoordinationModelsAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
+    (readingAt : ConceptReading → Instant → Bool) (instant : Instant) :=
+  (stateNatureSyntaxAt clock readingAt instant).filterMap fun entry =>
+    let sentence := (BoundSentenceSyntax.mk stateNatureStatement (·.organization.id)).syntax
+    entry.project? `coordination .coordination
+      (sentence.coordinates (·.leadership) (·.foundation) Instant)
+
+example :
+    ((stateNatureLeadershipModelsAt CnLaw.TemporalValidity.dateClock (fun _ _ => true) 20180310).map (·.reading.source.provision)) =
+      [(constitutionFamily.source .amended2004 1 "1" "").provision] ∧
+    ((stateNatureCoordinationModelsAt CnLaw.TemporalValidity.dateClock (fun _ _ => true) 20180311).map
+      (fun model => (model.reading.source.provision, model.expected.subject))) =
+      [((constitutionFamily.source .amended2018 1 "1" "").provision, PRC.id)] ∧
+    (stateNatureCoordinationModelsAt CnLaw.TemporalValidity.dateClock (fun _ _ => false) 20180311).isEmpty = true := by
+  decide
 /-- 按法律时点查询整款值；只把版别窗口通过法律日历投影，不替群体补造时点事实。 -/
 @[legal_auxiliary "法源只给到日；调用方选择具体时点类型与法律日历"]
 def article1StateNatureAtInstant (clock : CnLaw.TemporalValidity.EditionClock Instant)
