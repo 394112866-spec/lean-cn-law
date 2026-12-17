@@ -159,6 +159,49 @@ inductive ClauseTree (Component : Type u) where
       (model : Option Lean.Name := none) (examples : List (String × Lean.Name) := [])
       (scope : List (String × String) := [])
 
+/-- AI: An edition can select a checked child, an explicitly absent child, or no unique
+registered alternative. An unresolved child must never be treated as absent. -/
+abbrev RetainedNode (Edition : Type) (Component : Type u) :=
+  Edition → Option (Option (ClauseTree Component))
+
+structure RetainedNode.Branch (Edition : Type) (Component : Type u) where
+  first : Edition
+  through : Option Edition
+  node : Option (ClauseTree Component)
+
+def RetainedNode.fixed (node : ClauseTree Component) : RetainedNode Edition Component :=
+  fun _ => some (some node)
+
+/-- AI: Use the same registered range semantics as an article or sentence. The
+explicit end may not leap over a gap of unverified edition windows. -/
+def RetainedNode.byEdition [DecidableEq Edition] (defaults : CnLaw.Edition.ArticleDefaults Edition)
+    (branches : List (RetainedNode.Branch Edition Component)) : RetainedNode Edition Component :=
+  let family := defaults.family
+  let ranges : List (Option (List Edition) × Option (ClauseTree Component)) :=
+    branches.map fun branch =>
+      let editions := match branch.through with
+        | none => some (family.recordedFrom defaults.windows branch.first)
+        | some last => do
+          let interval ← family.between? branch.first last
+          let _ ← family.retainedWindow? defaults.windows interval
+          some interval
+      (editions, branch.node)
+  fun edition =>
+    if ranges.any (fun (editions, _) => (editions.getD []).isEmpty) then none
+    else match ranges.filter (fun (editions, _) => (editions.getD []).contains edition) with
+      | [(_, child)] => some child
+      | _ => none
+
+/-- AI: Assemble the children only after the edition is resolved, so coordinates
+and review annotations come from the selected subtree, not the preceding one. -/
+def RetainedNode.phrase (kind : PhraseKind) (description : String)
+    (children : List (RetainedNode Edition Component))
+    (model : Option Lean.Name := none) (examples : List (String × Lean.Name) := [])
+    (scope : List (String × String) := []) : RetainedNode Edition Component :=
+  fun edition => do
+    let selected ← children.mapM (fun child => child edition)
+    some (some (.phrase kind description (selected.filterMap id) model examples scope))
+
 /-- AI: A typed phrase composes meaning and review syntax from the same operands.
 The semantic projection does not reparse the words or use their display labels. -/
 structure ComposedPhrase (Component : Type u) (Value : Type v) where
@@ -442,6 +485,42 @@ def ArticleSentence.atEdition? {Edition Value : Type} {Component : Type u} [Deci
         some ⟨key, Value, model, tokens, selected, bound, generated,
           fieldUses model.reading.source⟩
 
+/-- AI: A varying syntax tree is bound to the independently supplied model for this exact
+edition. A missing variant, wrong source, ambiguous node or changed quotation fails closed.
+Changing syntax alone never carries a model or interpretation across amendments. -/
+def ArticleSentence.atRetainedTree? {Edition Value : Type} {Component : Type u} [DecidableEq Edition]
+    (key : Lean.Name) (versions : Versioned Edition Value) (syntaxAt : RetainedNode Edition Component)
+    (edition : Edition) (interpretations : Component → List ArticleSubreading := fun _ => []) :
+    Option ArticleSentence :=
+  match versions.ruleAt? edition, (syntaxAt edition).join with
+  | some model, some authored =>
+    let layout := authored.layout
+    let source := model.reading.source
+    let leaves := authored.adaptReview authored.components source
+    let tokens := leaves.map SourceComponent.text
+    match (layout.tree? tokens).bind (fun tree => ReadingTree.bind? tree model.reading) with
+    | none => none
+    | some bound =>
+      let projections := (layout.indexedProjections 0).2
+      let selected := authored.editionSubreadings source ++
+        (leaves.zipIdx.flatMap fun (component, i) =>
+          (interpretations component.value).map (i, ·))
+      let generated := fun Instant => projections.filterMap fun (i, node) =>
+        (node.generate bound Instant).map fun value => (i, value)
+      some ⟨key, Value, model, tokens, selected, bound, generated, authored.references source⟩
+  | _, _ => none
+
+/-- AI: At publication, reject any retained edition with missing, ambiguous or
+misaligned syntax. Source text and legal readings come from the typed history. -/
+def ArticleSentence.checkedRetainedTree {Edition Value : Type} {Component : Type u} [DecidableEq Edition]
+    (key : Lean.Name) (family : CnLaw.Edition.Family Edition)
+    (versions : Versioned Edition Value) (syntaxAt : RetainedNode Edition Component)
+    (_covered : versions.supported.all (fun edition =>
+      family.reference? edition == versions.family.reference? edition &&
+      (atRetainedTree? key versions syntaxAt edition).isSome) = true := by decide) :
+    Edition → Option ArticleSentence :=
+  atRetainedTree? key versions syntaxAt
+
 /-- AI: Resolve the retained edition before constructing its sentence views. Only the
 source-window operation uses day precision; the authored reading filter receives the full instant. -/
 def Article.atInstant [DecidableEq Edition] (article : Article Edition)
@@ -619,6 +698,26 @@ syntax (name := articleTreeSpec) "syntax_tree " ident " : " term
   (" with_review_adapter " ident)? (" subreadings_by " term)? (" syntax_bindings " term)?
   (" field_references " term)? (" review_norm_structure " ident " for " ident)?
   " := " term : articleSentenceSpec
+syntax (name := articleTimelineSpec) "syntax_tree " ident " : " term
+  " using_history " term:max " := " term : articleSentenceSpec
+
+/-- AI: An alternative starts at the same retained_from boundary as a sentence;
+the outer tree supplies its edition family. Use 'absent' only for an actual insertion/removal. -/
+syntax "node_version " "retained_from " term:max (&" through " term:max)? " => " term : term
+syntax "node_version " "retained_from " term:max (&" through " term:max)? &" absent" : term
+
+macro_rules
+  | `(node_version retained_from $first:term $[through $last:term]? absent) => do
+    let ending ← match last with
+      | none => `(none)
+      | some last => `(some $last)
+    `(RetainedNode.Branch.mk $first $ending none)
+  | `(node_version retained_from $first:term $[through $last:term]? => $node:term) => do
+    let ending ← match last with
+      | none => `(none)
+      | some last => `(some $last)
+    `(RetainedNode.Branch.mk $first $ending (some $node))
+
 syntax "syntax_context " "{" command* "}" : articleSentenceSpec
 syntax (name := formalizedArticleCmd) "formalized_article " ident
   (" retained_from " term:max (&" through " term:max)? (" in " ident " with_windows " term)?)?
@@ -674,6 +773,18 @@ macro_rules
       match item with
       | `(articleSentenceSpec| syntax_context { $context:command* }) =>
         commands := commands ++ context
+      | `(articleSentenceSpec| syntax_tree $mapping:ident : $component:term using_history $history:term := $tree:term) =>
+        let some family := retainedFamily |
+          Macro.throwErrorAt item "a versioned syntax tree requires the article's registered edition family"
+        if reviewFamily.isNone then reviewFamily := some family
+        let authored := mkIdentFrom mapping (mapping.getId.str "syntax")
+        let view := mkIdentFrom mapping (mapping.getId.str "atEdition")
+        let key := quote mapping.getId
+        clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "AI: a checked edition-varying sentence tree"]
+          def $authored := ($tree : RetainedNode _ $component)))
+        clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "AI: publish the unique source-aligned variant"]
+          def $view := ArticleSentence.checkedRetainedTree $key $family $history $authored))
+        views := views.push (← `($view))
       | `(articleSentenceSpec| syntax_tree $mapping:ident : $component:term
           $[deriving_model $model:ident ($instant:ident : $index:term) returns $valueType:term
             source_reading $reading:term from_nodes $temporalSlots:ident* with_value $value:term review_at $reviewIndex:term]?

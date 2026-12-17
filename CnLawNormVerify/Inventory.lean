@@ -31,6 +31,9 @@ private def articleSourceCommands? (cmd : Syntax) : Option (Array Syntax) := do
     | `CnLaw.Syntax.«articleSentenceSpecSyntax_clause_Subreadings_by_Syntax_bindings_=>_» =>
       guard (item.getArgs.size == 6 && item[0].getAtomVal == "syntax_clause" && item[4].getAtomVal == "=>")
       clauseCommands := clauseCommands.push item[5]
+    | `CnLaw.Syntax.articleTimelineSpec =>
+      guard (item.getArgs.size == 8 && item[0].getAtomVal == "syntax_tree" &&
+        item[4].getAtomVal == "using_history" && item[6].getAtomVal == ":=")
     | `CnLaw.Syntax.articleTreeSpec =>
       guard (item.getArgs.size == 19 && item[0].getAtomVal == "syntax_tree" && item[17].getAtomVal == ":=")
       let derivedModel := item[4]
@@ -104,7 +107,7 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
         ["syntax_clause", "syntax_tree", "syntax_context"].contains keyword) ||
         (category == `articleStaticModelSpec && ["defining_model", "compose_model"].contains keyword) ||
         (category == `command && keyword == "formalized_article") ||
-        (category == `term && ["model_word", "model_phrase", "source_named"].contains keyword))) ||
+        (category == `term && ["model_word", "model_phrase", "source_named", "node_version"].contains keyword))) ||
       (articleGrammar && category == `articleEditionScope && ["at", "retained_from"].contains keyword) ||
       (clauseGrammar && category == `command && keyword == "reviewed_clause") ||
       (editionGrammar && ((category == `editionIdentityRow && keyword == "|") ||
@@ -120,7 +123,7 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
     if !alternatives.isEmpty && alternatives.all (fun alt =>
       let pattern := alt[1][0]
       let keyword := (Syntax.getQuotContent pattern)[0].getAtomVal
-      (articleGrammar && keyword == "formalized_article") ||
+      (articleGrammar && ["formalized_article", "node_version"].contains keyword) ||
         (clauseGrammar && keyword == "reviewed_clause") || (editionGrammar && ["edition_keys", "edition_family"].contains keyword)) then
       return #[]
   -- AI: The one inline term macro spells and projects the same ClauseField.
