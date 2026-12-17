@@ -120,3 +120,7 @@ description: "Lean 4 法条形式化建模与旧模型迁移、漏洞反例证�
 
 ### 3. 交付后贡献价值回执（按需加载）
 PR 提交或本地核验交付完成后，仅面向对话中的贡献者本人按需读取 [`../lean-cn-law-start/contributor-feedback-loop.md`](../lean-cn-law-start/contributor-feedback-loop.md) 对应阶段交付简洁价值回执（绝不写入代码注释、Commit、PR 正文或评审差异）。
+
+### AI：提交前的作者检查
+
+从仓库根目录运行 `python scripts/author_preflight.py` 检查改动的 Lean 模块及测试。可在命令末尾指定某个仓库相对路径，只检查该文件。新增竞争解释时加 `--terminology --base <目标提交>`；若已有术语索引，另外用 `--base-index <terminology-index.json>` 提供该目标提交绿色主分支 CI 的产物。想跑仓库完整本地核验时加 `--full`。脚本会打印未运行的检查；本地通过不等于远端 CI 通过。

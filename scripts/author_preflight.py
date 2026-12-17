@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""AI: Run the contributor-facing subset of CI against local Lean changes."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path, PurePosixPath
+import re
+import subprocess
+import sys
+import tempfile
+
+from verification.verify_all import resolve_commit
+
+ROOT = Path(__file__).resolve().parents[1]
+REGRESSION = "Tests/TerminologyCatalogue.lean"
+TERM_SCRIPT = "scripts/query_terminology.py"
+
+
+def git(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True,
+                          text=True, encoding="utf-8", check=check)
+
+
+def baseline_sha(ref: str | None) -> str:
+    if ref:
+        return resolve_commit(ref)
+    for target in ("upstream/main", "origin/main"):
+        result = git("merge-base", target, "HEAD", check=False)
+        if result.returncode == 0:
+            return result.stdout.strip()
+    raise ValueError("No local target branch found. Fetch it or pass --base <commit>.")
+
+
+def changed_files(base: str) -> set[str]:
+    # Include committed, staged, unstaged and new untracked files, but not ignored files.
+    return set(git("diff", "--name-only", "--diff-filter=ACMRT", "-z", base, "--").stdout.split("\0")
+               + git("ls-files", "--others", "--exclude-standard", "-z").stdout.split("\0")) - {""}
+
+
+def check_scope(paths: set[str]) -> tuple[list[str], list[str]]:
+    modules, tests = [], []
+    for path in sorted(paths):
+        name = PurePosixPath(path)
+        if name.suffix != ".lean":
+            continue
+        if path == "CnLaw.lean" or name.parts[0] in {"CnLaw", "CnLawNorm", "CnLawNormVerify"}:
+            module = ".".join(name.with_suffix("").parts)
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*", module):
+                raise ValueError(f"Unsupported Lean module path: {path}")
+            modules.append(module)
+        elif name.parts[0] == "Tests":
+            tests.append(path)
+    return modules, tests
+
+
+def quick_commands(modules: list[str], tests: list[str]) -> list[list[str]]:
+    # The focused checks can use native Lake on Windows. Keep even a large diff
+    # below the Windows command line limit.
+    batches, batch = [], []
+    units = 11
+    for module in modules:
+        if units + len(module) + 1 > 24000:
+            batches.append(["lake", "build", *batch])
+            batch, units = [], 11
+        batch.append(module)
+        units += len(module) + 1
+    if batch:
+        batches.append(["lake", "build", *batch])
+    return batches + [["lake", "env", "lean", path] for path in tests]
+
+
+def run(*command: str) -> None:
+    print("+", *command, flush=True)
+    subprocess.run(command, cwd=ROOT, check=True)
+
+
+def terminology(base: str, artifact: Path | None) -> None:
+    with tempfile.TemporaryDirectory(prefix="cnlaw-author-") as directory:
+        current = Path(directory) / "current.json"
+        if artifact is None:
+            present = git("cat-file", "-e", f"{base}:{TERM_SCRIPT}", check=False)
+            declarations = git("grep", "-q", "-F", "-e", "register_term_models ",
+                               "-e", "export_term ", base, "--", "CnLaw", check=False)
+            if declarations.returncode not in (0, 1):
+                raise ValueError("Could not inspect terminology declarations at the target commit.")
+            if present.returncode == 0 or declarations.returncode == 0:
+                raise ValueError("Supply --base-index with the terminology-index artifact from "
+                                 f"the successful main CI run for {base}.")
+            artifact = Path(directory) / "legacy-base.json"
+            artifact.write_text(json.dumps({"commit": base, "dirty": False,
+                                            "modules": ["CnLaw"], "entries": []}), encoding="utf-8")
+        data = json.loads(artifact.read_text(encoding="utf-8"))
+        if data.get("commit") != base or data.get("dirty") is not False or data.get("modules") != ["CnLaw"]:
+            raise ValueError("The baseline must be a clean full terminology index for the exact target commit.")
+        run(sys.executable, TERM_SCRIPT, "--index", str(current), "--refresh")
+        run(sys.executable, TERM_SCRIPT, "--index", str(current),
+            "--expected-base", base, "--check-new-against", str(artifact))
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base", help="exact target-branch commit (default: local merge base with main)")
+    parser.add_argument("--terminology", action="store_true", help="also run the full CI terminology comparison")
+    parser.add_argument("--base-index", type=Path, help="downloaded terminology-index JSON for the exact target commit")
+    parser.add_argument("--full", action="store_true", help="also run the repository's full local PR suite")
+    parser.add_argument("paths", nargs="*", help="optionally check only these repository-relative Lean paths")
+    args = parser.parse_args(argv)
+    try:
+        base = baseline_sha(args.base)
+        print(f"Baseline: {base}", flush=True)
+        paths = set(args.paths) if args.paths else changed_files(base)
+        for path in args.paths:
+            parsed = PurePosixPath(path)
+            if (parsed.is_absolute() or ".." in parsed.parts or parsed.suffix != ".lean"
+                    or parsed.parts[0] not in {"CnLaw", "CnLaw.lean", "CnLawNorm", "CnLawNormVerify", "Tests"}
+                    or not (ROOT / path).is_file()):
+                raise ValueError(f"Expected an existing repository-relative Lean file: {path}")
+        modules, tests = check_scope(paths)
+        if not modules and not tests and not (args.full or args.terminology or args.base_index):
+            raise ValueError("No changed Lean module or test. Use --full for non-Lean changes.")
+        for command in quick_commands(modules, tests):
+            run(*command)
+        if args.terminology or args.base_index:
+            if REGRESSION not in tests:
+                run("lake", "build", "CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans")
+                run("lake", "env", "lean", REGRESSION)
+            terminology(base, args.base_index.resolve() if args.base_index else None)
+        else:
+            print("NOT RUN: full terminology comparison. Add --terminology for candidate changes.")
+        if args.full:
+            run(sys.executable, "scripts/verify_all.py", "--pr", "--base", base)
+        else:
+            print("NOT RUN: repository-wide checks. Add --full for the local PR suite.")
+        print("Selected local checks passed. Only GitHub reports the actual CI result.")
+        return 0
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        print(f"Preflight failed: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
