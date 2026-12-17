@@ -20,7 +20,11 @@ def module_path(root: Path, module: str) -> Path:
 
 
 def is_owned(path: Path) -> bool:
-    if path.stem != AGGREGATE_NAME or not path.is_file():
+    return path.stem == AGGREGATE_NAME and has_marker(path)
+
+
+def has_marker(path: Path) -> bool:
+    if not path.is_file():
         return False
     with path.open(encoding="utf-8") as handle:
         return handle.readline().strip() == MARKER

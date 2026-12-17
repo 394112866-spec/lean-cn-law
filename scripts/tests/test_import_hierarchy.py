@@ -8,6 +8,8 @@ from generation import import_hierarchy
 from sync_registry import (
     discover_cnlaw_modules,
     render_cnlaw_import_hierarchy,
+    run_sync,
+    validate_semantics_reachability,
     strip_lean_comments_and_strings,
 )
 
@@ -57,6 +59,25 @@ class ImportHierarchyTest(unittest.TestCase):
         shared = plan[self.root / "CnLaw/Semantics/Shared/All.lean"]
         self.assertIn("import CnLaw.Semantics.Shared.Actions.TiMing\n", shared)
         self.assertIn("import CnLaw.Semantics.Shared.Actions.TiYi\n", shared)
+
+    def test_sync_migrates_and_checks_actual_grouped_files(self):
+        self.file("CnLaw/Kernel/A.lean")
+        self.file("CnLaw/Semantics/Shared/Actions/TiMing.lean")
+        self.assertEqual(0, run_sync(root=self.root, grouped_imports=True))
+        self.assertEqual(0, run_sync(root=self.root, sync_imports=True, check=True))
+        self.assertEqual(
+            ["CnLaw.Semantics.Shared.Actions.TiMing"],
+            validate_semantics_reachability(self.root, check_on_disk=True),
+        )
+        aggregate = self.file(
+            "CnLaw/Semantics/Shared/All.lean", import_hierarchy.render_imports(())
+        )
+        with self.assertRaisesRegex(ValueError, r"stale import registry.*All.lean"):
+            validate_semantics_reachability(self.root, check_on_disk=True)
+        self.assertEqual(1, run_sync(root=self.root, sync_imports=True, check=True))
+        self.assertNotIn("TiMing", aggregate.read_text(encoding="utf-8"))
+        self.assertEqual(0, run_sync(root=self.root, sync_imports=True))
+        self.assertIn("TiMing", aggregate.read_text(encoding="utf-8"))
 
     def test_handwritten_or_case_variant_aggregate_is_not_replaced(self):
         self.file("CnLaw/Kernel/LegalModel.lean")
