@@ -1,3 +1,4 @@
+import Linglib.Semantics.ClauseLinking
 import CnLaw.Syntax.Temporal
 import CnLaw.Syntax.Sentence
 import CnLaw.Kernel.LegalModel.EditionBindings
@@ -158,6 +159,8 @@ inductive ClauseTree (Component : Type u) where
   | phrase (kind : PhraseKind) (description : String) (children : List (ClauseTree Component))
       (model : Option Lean.Name := none) (examples : List (String × Lean.Name) := [])
       (scope : List (String × String) := [])
+  | linked (relation : Clause.Linking) (kind : PhraseKind) (description : String)
+      (children : List (ClauseTree Component)) (supporting focal : Option Nat)
 
 /-- AI: An edition can select a checked child, an explicitly absent child, or no unique
 registered alternative. An unresolved child must never be treated as absent. -/
@@ -218,6 +221,27 @@ def ComposedPhrase.binary (kind : PhraseKind) (description : String)
   ⟨.phrase kind description [left.syntaxTree, right.syntaxTree],
     compose left.value right.value⟩
 
+/-- AI: The alternatives have equal syntactic status; the connective remains in source order. -/
+def ComposedPhrase.alternatives (description : String)
+    (left : ComposedPhrase Component Left) (connective : ClauseTree Component)
+    (right : ComposedPhrase Component Right) (join : Left → Right → Value) :
+    ComposedPhrase Component Value :=
+  ⟨.linked .disjunction .coordination description [left.syntaxTree, connective, right.syntaxTree]
+      none none,
+    join left.value right.value⟩
+
+/-- AI: Keep the condition and consequence in one tree. Indices are positions
+among the immediate children, including authored markers and punctuation. -/
+def ComposedPhrase.conditional (description : String)
+    (leading : List (ClauseTree Component)) (condition : ComposedPhrase Component Condition)
+    (separator : List (ClauseTree Component)) (consequence : ComposedPhrase Component Consequence)
+    (trailing : List (ClauseTree Component)) (assemble : Condition → Consequence → Value) :
+    ComposedPhrase Component Value :=
+  ⟨.linked .conditional .sentence description
+      (leading ++ [condition.syntaxTree] ++ separator ++ [consequence.syntaxTree] ++ trailing)
+      (some leading.length) (some (leading.length + 1 + separator.length)),
+    assemble condition.value consequence.value⟩
+
 mutual
   def ClauseTree.layout : ClauseTree Component → Layout
     | .word _ => .token
@@ -226,6 +250,8 @@ mutual
     | .editionReview node _ _ => node.layout
     | .phrase kind description children model examples scope =>
       .phrase kind (ClauseTree.layouts children) (some ⟨description, model, examples, scope⟩)
+    | .linked _ kind description children _ _ =>
+      .phrase kind (ClauseTree.layouts children) (some ⟨description, none, [], []⟩)
   def ClauseTree.layouts : List (ClauseTree Component) → List Layout
     | [] => []
     | first :: rest => first.layout :: ClauseTree.layouts rest
@@ -235,7 +261,7 @@ mutual
   def ClauseTree.components : ClauseTree Component → List (SourceComponent Component)
     | .word component | .named _ component _ | .projected _ component | .citing _ component _ => [component]
     | .editionReview node _ _ => node.components
-    | .phrase _ _ children _ _ _ => ClauseTree.componentsList children
+    | .phrase _ _ children _ _ _ | .linked _ _ _ children _ _ => ClauseTree.componentsList children
   def ClauseTree.componentsList : List (ClauseTree Component) → List (SourceComponent Component)
     | [] => []
     | first :: rest => first.components ++ ClauseTree.componentsList rest
@@ -245,7 +271,7 @@ mutual
   def ClauseTree.references (source : CnLaw.LawSource.SourceText) : ClauseTree Component → List ArticleFieldUse
     | .citing _ _ resolve => resolve source
     | .editionReview node _ _ => node.references source
-    | .phrase _ _ children _ _ _ => ClauseTree.referencesList source children
+    | .phrase _ _ children _ _ _ | .linked _ _ _ children _ _ => ClauseTree.referencesList source children
     | _ => []
   def ClauseTree.referencesList (source : CnLaw.LawSource.SourceText) :
       List (ClauseTree Component) → List ArticleFieldUse
@@ -270,7 +296,7 @@ mutual
     | .editionReview node policy retained =>
       let (last, inner) := node.indexedEditionReviews first
       (last, inner ++ [⟨first, last, policy, retained⟩])
-    | .phrase _ _ children _ _ _ => ClauseTree.indexedEditionReviewsList first children
+    | .phrase _ _ children _ _ _ | .linked _ _ _ children _ _ => ClauseTree.indexedEditionReviewsList first children
     | _ => (first + 1, [])
   private def ClauseTree.indexedEditionReviewsList {Component : Type u} (first : Nat) :
       List (ClauseTree Component) → Nat × List (IndexedEditionReview Component)
@@ -335,7 +361,7 @@ mutual
   private def ClauseTree.offersField (slot field : Lean.Name) : ClauseTree Component → Bool
     | .named anchor _ fields => anchor.slot == slot && fields.contains field
     | .editionReview node _ _ => node.offersField slot field
-    | .phrase _ _ children _ _ _ => ClauseTree.anyOffersField slot field children
+    | .phrase _ _ children _ _ _ | .linked _ _ _ children _ _ => ClauseTree.anyOffersField slot field children
     | _ => false
   private def ClauseTree.anyOffersField (slot field : Lean.Name) : List (ClauseTree Component) → Bool
     | [] => false

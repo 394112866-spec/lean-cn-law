@@ -1,3 +1,5 @@
+import CnLaw.Syntax.Article
+import CnLaw.Kernel.Norm
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Semantics.Shared.ActionVocabulary
 import CnLaw.Kernel.LegalModel.Attributes
@@ -261,13 +263,69 @@ example : electionAfterEmergency ⟨2024,2,29⟩ ⟨2024,2,29⟩ = some false �
 /-! ## 第61条第一款：临时会议（法源见上文共同机关职权） -/
 
 
-/-- 第61条第一、二款的两条临时召集路径。输入人数为已核定的全体代表数及提议人数。
-本谓词只确认召集条件，不断言会议已经召开。 -/
+/-- 两个触发条件是析取。比例以全国人大代表为分母而非常委会成员。 -/
+@[legal_model, legal_non_action] inductive ExtraSessionTrigger where
+  | committeeNecessity
+  | deputyRatio (numerator denominator : Nat)
+  deriving DecidableEq
+
+/-- AI: This is the authored complex clause. Linglib classifies the
+conditional and its disjunction; only the typed leaves supply the statutory fields. -/
+@[legal_auxiliary "AI: 正式句法树同时生成临时召集的触发事由和主句规范属性"]
+def extraordinaryClause :
+    CnLaw.Syntax.ComposedPhrase _root_.Unit (List ExtraSessionTrigger × (CnLaw.NKind × Shared.ActionVocabulary.Action)) :=
+  let token (word : String) : CnLaw.Syntax.ClauseTree _root_.Unit := .word ⟨word, "连接", "", (), [], []⟩
+  let necessity : CnLaw.Syntax.ComposedPhrase _root_.Unit ExtraSessionTrigger :=
+    .word .committeeNecessity (fun _ =>
+      ⟨"全国人民代表大会常务委员会认为必要", "条件", "常委会认为必要。", (), [], []⟩)
+  let proposal : CnLaw.Syntax.ComposedPhrase _root_.Unit ExtraSessionTrigger :=
+    .word (.deputyRatio 1 5) (fun _ =>
+      ⟨"五分之一以上的全国人民代表大会代表提议", "条件", "全体全国人大代表中的提议比例。", (), [], []⟩)
+  let condition := CnLaw.Syntax.ComposedPhrase.alternatives "任一条件成立即可。"
+    necessity (.phrase .coordination "并列连接" [token "，", token "或者", token "有"]) proposal
+    (fun left right => [left, right])
+  let permission : CnLaw.Syntax.ComposedPhrase _root_.Unit CnLaw.NKind :=
+    .word .permission (fun _ => ⟨"可以", "规范属性", "允许，不说明已经召集。", (), [], []⟩)
+  let action : CnLaw.Syntax.ComposedPhrase _root_.Unit Shared.ActionVocabulary.Action :=
+    .word .convene (fun _ => ⟨"临时召集全国人民代表大会会议", "动作", "临时召集。", (), [], []⟩)
+  let consequence := CnLaw.Syntax.ComposedPhrase.binary .predicate "允许临时召集。"
+    permission action Prod.mk
+  .conditional "从句限定主句授权的适用条件。" [token "如果"] condition [token "，"]
+    consequence [token "。"] Prod.mk
+
+@[legal_auxiliary "AI: 同一句原文由正式树的词位按原序生成"]
+def extraordinaryClauseText : String :=
+  String.join (extraordinaryClause.syntaxTree.components.map (·.text))
+
+/-- AI: The number and denominator come from the condition node, not a second literal. -/
+@[legal_auxiliary "AI: Apply the authored threshold to established facts."]
+def ExtraSessionTrigger.holdsAt (trigger : ExtraSessionTrigger)
+    (committeeDeemsNecessary : Bool) (proposers total : Nat) : Prop :=
+  match trigger with
+  | .committeeNecessity => committeeDeemsNecessary = true
+  | .deputyRatio numerator denominator =>
+      0 < total ∧ proposers ≤ total ∧ total * numerator ≤ denominator * proposers
+
+/-- 第61条第一款的两条临时召集路径。仅确认召集条件，不断言会议已经召开。 -/
 @[legal_model] def extraordinaryGround (committeeDeemsNecessary : Bool) (proposers total : Nat) : Prop :=
-  committeeDeemsNecessary = true ∨ (0 < total ∧ proposers ≤ total ∧ total ≤ 5 * proposers)
+  ∃ trigger ∈ extraordinaryClause.value.1, trigger.holdsAt committeeDeemsNecessary proposers total
+
+/-- AI: 未知事实不等于条件不成立。 -/
+@[legal_auxiliary "AI: 依正式树的析取结构合成现有三值证据"]
+def extraordinaryGroundStatus (committee : FactStatus) (proposal : Option (Nat × Nat)) : FactStatus :=
+  extraordinaryClause.value.1.foldr (fun trigger previous =>
+    let status := match trigger with
+      | .committeeNecessity => committee
+      | .deputyRatio _ _ => match proposal with
+        | none => .undetermined
+        | some (proposers, total) =>
+          letI : Decidable (trigger.holdsAt false proposers total) := by
+            cases trigger <;> unfold ExtraSessionTrigger.holdsAt <;> infer_instance
+          FactStatus.ofBool (decide (trigger.holdsAt false proposers total))
+    status.or previous) .negated
 
 def extraordinarySessionReading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
-  source := (constitutionFamily.source .amended2018 (.ordinary 61) "1" "全国人民代表大会会议每年举行一次，由全国人民代表大会常务委员会召集。如果全国人民代表大会常务委员会认为必要，或者有五分之一以上的全国人民代表大会代表提议，可以临时召集全国人民代表大会会议。")
+  source := (constitutionFamily.source .amended2018 (.ordinary 61) "1" ("全国人民代表大会会议每年举行一次，由全国人民代表大会常务委员会召集。" ++ extraordinaryClauseText))
   methods := [.literal]
   conclusion := "常委会认为必要或五分之一以上代表提议，任一路径均可触发临时召集。"
   scopeNote := "仅临时会议的召集依据。"
@@ -281,7 +339,9 @@ def extraordinarySessionReading : CnLaw.Interpretation.Reading CnLaw.LawSource.S
 theorem proposalGround_iff (proposers total : Nat) :
     extraordinaryGround false proposers total ↔
       0 < total ∧ proposers ≤ total ∧ total ≤ 5 * proposers := by
-  simp [extraordinaryGround]
+  change (∃ trigger ∈ [ExtraSessionTrigger.committeeNecessity, .deputyRatio 1 5],
+      trigger.holdsAt false proposers total) ↔ _
+  simp [ExtraSessionTrigger.holdsAt]
 
 /-! ### 模型回归 -/
 
@@ -289,6 +349,12 @@ theorem proposalGround_iff (proposers total : Nat) :
 example : extraordinaryGround false 2 10 := by rw [proposalGround_iff]; decide
 -- 十名中一人低于五分之一且没有常委会必要性路径。
 example : ¬ extraordinaryGround false 1 10 := by rw [proposalGround_iff]; decide
+
+-- AI: Either verified branch suffices; an unverified branch is not a rejection.
+example : extraordinaryGroundStatus .established none = .established ∧
+    extraordinaryGroundStatus .undetermined (some (2, 10)) = .established ∧
+    extraordinaryGroundStatus .negated (some (1, 10)) = .negated ∧
+    extraordinaryGroundStatus .negated none = .undetermined := by decide
 
 /-! ## 第61条第二款：主席团主持本次会议（法源见上文共同机关职权） -/
 
@@ -509,16 +575,10 @@ open CnLaw.Semantics.Shared.ActionVocabulary (Action)
       guard (text == "召集全国人民代表大会会议")
       annualSessionMapping.decode "全国人民代表大会会议每年举行一次，由全国人民代表大会常务委员会召集" }
 
-/-- 两个触发条件是析取。比例以全国人大代表为分母而非常委会成员。 -/
-@[legal_model, legal_non_action] inductive ExtraSessionTrigger where
-  | committeeNecessity
-  | deputyRatio (numerator denominator : Nat)
-  deriving DecidableEq
-
 @[legal_model] def extraordinaryTriggers : CnLaw.LegalModel (List ExtraSessionTrigger) :=
   ⟨{ (extraordinarySessionModelBinding.reading) with source :=
-       (constitutionFamily.source .amended2018 (.ordinary 61) "1" "如果全国人民代表大会常务委员会认为必要，或者有五分之一以上的全国人民代表大会代表提议，可以临时召集全国人民代表大会会议。") },
-    [.committeeNecessity,.deputyRatio 1 5]⟩
+       (constitutionFamily.source .amended2018 (.ordinary 61) "1" extraordinaryClauseText) },
+    extraordinaryClause.value.1⟩
 
 @[legal_model] def extraordinaryTriggerMapping : EnumerationMapping extraordinaryTriggers :=
   { entries := [("全国人民代表大会常务委员会认为必要",[.committeeNecessity]),
@@ -536,7 +596,7 @@ open CnLaw.Semantics.Shared.ActionVocabulary (Action)
 
 /-- 召集临时会议的权能与触发条件分列；并不因此证明已经召开。 -/
 @[legal_model] def extraordinaryConvening : CnLaw.LegalModel (List Action) :=
-  ⟨extraordinaryTriggers.reading,[.convene]⟩
+  ⟨extraordinaryTriggers.reading,[extraordinaryClause.value.2.2]⟩
 
 @[legal_model] def extraordinaryConveningMapping : EnumerationMapping extraordinaryConvening :=
   { entries := [("可以临时召集全国人民代表大会会议",[.convene])] }
