@@ -1,7 +1,10 @@
 """AI: The author lookup reads only the exported index."""
 import importlib.util
 from pathlib import Path
+import sys
 import unittest
+
+sys.path.insert(0, str(Path(__file__).parents[1]))
 
 SPEC = importlib.util.spec_from_file_location(
     "query_terminology", Path(__file__).parents[1] / "query_terminology.py"
@@ -105,6 +108,25 @@ class TerminologyLookup(unittest.TestCase):
                          [m["recordedSourceStatus"] for m in before["models"]])
         self.assertEqual(["outside-recorded-windows", "recorded-in-force"],
                          [m["recordedSourceStatus"] for m in after["models"]])
+
+    def test_combined_scope_uses_each_candidate_origin_and_keeps_date(self):
+        row = self.index["entries"][0]
+        row["source"] = "cn_01_001:2018:1:2"
+        row["models"][0]["source"] = "cn_03_001:2020:10:1"
+        row["models"][1]["source"] = "cn_01_001:2018:1:2"
+        result = MODULE.lookup(self.index, "同名", "2020-03-01", country="cn", department="民法商法")
+        hit, = result["matches"]
+        self.assertEqual(("CN", "CivilCommercial", "2020-03-01"),
+                         (result["country"], result["department"], result["effectiveOn"]))
+        self.assertEqual(["A"], [model["model"] for model in hit["models"]])
+        self.assertEqual((1, 2), (hit["candidateCount"], hit["totalCandidateCount"]))
+        self.assertFalse(MODULE.lookup(self.index, "同名", country="JP", department="03")["found"])
+
+    def test_pending_source_is_not_assigned_a_country_or_department(self):
+        row = self.index["entries"][0]
+        row["source"] = 'pending "cn_01_001":edition:1:1'
+        self.assertTrue(MODULE.lookup(self.index, "first.term")["found"])
+        self.assertFalse(MODULE.lookup(self.index, "first.term", country="CN")["found"])
 
     def test_missing_evidence_cannot_decide_invalidity(self):
         result = MODULE.lookup(self.index, "first.term", "2020-02-29")["matches"][0]

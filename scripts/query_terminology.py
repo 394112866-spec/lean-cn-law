@@ -9,6 +9,8 @@ import re
 import subprocess
 import sys
 
+from law_departments import DEPT_SPECS
+
 
 def git(*args: str) -> str:
     return subprocess.check_output(["git", *args], text=True, encoding="utf-8").strip()
@@ -71,10 +73,42 @@ def source_status(row: dict, day: int) -> str:
     return "unknown" if not windows or None in windows else "outside-recorded-windows"
 
 
-def lookup(index: dict, term: str, effective_on: str | None = None) -> dict:
+# AI: Decode only the registered PRC identifier format; pending sources stay unclassified.
+REGISTERED_CN_SOURCE = re.compile(r"cn_([0-9]{2})_[0-9]{3}:")
+DEPARTMENTS_BY_CODE = {code: english for _, english, code in DEPT_SPECS}
+DEPARTMENT_FILTERS = {name.casefold(): english for zh, english, code in DEPT_SPECS
+                      for name in (zh, english, code)}
+
+
+def source_scope(row: dict) -> tuple[str | None, str | None]:
+    match = REGISTERED_CN_SOURCE.match(row.get("source", ""))
+    return ("CN", DEPARTMENTS_BY_CODE.get(match[1])) if match else (None, None)
+
+
+def lookup(index: dict, term: str, effective_on: str | None = None, *,
+           country: str | None = None, department: str | None = None) -> dict:
     matches = [entry for entry in index["entries"] if entry["term"] == term or entry["id"] == term]
+    filters = {}
+    if country is not None:
+        country = country.upper()
+        filters["country"] = country
+    if department is not None:
+        department = DEPARTMENT_FILTERS.get(department.casefold(), department)
+        filters["department"] = department
+    if filters:
+        def matches_scope(row: dict) -> bool:
+            registered_country, registered_department = source_scope(row)
+            return ((country is None or country == registered_country)
+                    and (department is None or department == registered_department))
+
+        scoped = []
+        for row in matches:
+            models = [model for model in row["models"] if matches_scope(model)]
+            if matches_scope(row) or models:
+                scoped.append({**row, "models": models, "totalCandidateCount": len(row["models"])})
+        matches = scoped
     result = {"commit": index["commit"], "dirty": index["dirty"], "modules": index["modules"],
-              "query": term, "found": bool(matches)}
+              "query": term, "found": bool(matches), **filters}
     if effective_on is None:
         return {**result, "matches": [{**row, "candidateCount": len(row["models"])} for row in matches]}
     day = date_key(effective_on)
@@ -160,10 +194,12 @@ def main() -> None:
     parser.add_argument("--check-new-against", type=Path, help="check new models against a clean baseline index")
     parser.add_argument("--expected-base", help="reject a baseline with a different commit SHA")
     parser.add_argument("--at", help="legal date (YYYY-MM-DD); report recorded source validity")
+    parser.add_argument("--country", help="country code of the registered source, e.g. CN")
+    parser.add_argument("--department", help="legal department of the source, e.g. 宪法, Constitution or 01")
     parser.add_argument("term", nargs="?")
     args = parser.parse_args()
-    if args.at and args.term is None:
-        parser.error("--at requires a term")
+    if (args.at or args.country or args.department) and args.term is None:
+        parser.error("date and scope filters require a term")
     if args.at:
         try:
             date_key(args.at)
@@ -187,7 +223,8 @@ def main() -> None:
     if args.term is not None:
         if not args.index.is_file():
             parser.error("index not found; run once with --refresh")
-        print(json.dumps(lookup(json.loads(args.index.read_text(encoding="utf-8")), args.term, args.at),
+        print(json.dumps(lookup(json.loads(args.index.read_text(encoding="utf-8")), args.term, args.at,
+                                country=args.country, department=args.department),
                          ensure_ascii=False, indent=2))
     elif not args.refresh and not args.check_new_against:
         parser.error("provide a term or --refresh")
