@@ -339,16 +339,6 @@ def Versioned.EditionCase.retained [DecidableEq β] {family : CnLaw.Edition.Fami
     Versioned.EditionCase family δ :=
   ⟨editions,article,paragraph,quotation,describe,parameters,nonempty,registered⟩
 
-/-- AI: Resolve a single registered edition from the authored citation.
-The existence of a citation does not extend it to later editions. -/
-def Versioned.editionsAtCitation [DecidableEq β] (family : CnLaw.Edition.Family β)
-    (source : SourceText) : List β :=
-  if source.provision.law == .registered family.instrument then
-    match family.registered.filter (fun row => row.2.reference.key == source.provision.edition) with
-    | [row] => [row.1]
-    | _ => []
-  else []
-
 /-- AI: Retain the declared reading across the supplied evidenced editions.
 No dummy legal model or independently authored copy of the reading is needed. -/
 def Versioned.readingsForRetainedSource [DecidableEq β] (family : CnLaw.Edition.Family β)

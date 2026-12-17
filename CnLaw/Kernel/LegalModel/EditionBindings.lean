@@ -32,6 +32,23 @@ def RequiredEditionContext.admittedBy (context : RequiredEditionContext)
     (models : List (LegalModel Model)) (source : SourceText) : Bool :=
   context.admittedIn source (models.map (·.reading.source))
 
+/-- AI: Admit the required text in the source's own edition only if the history
+  has one exact retained counterpart. A same-number amendment is not enough. -/
+def RequiredEditionContext.admittedByRetained (context : RequiredEditionContext)
+    (models : List (LegalModel Model)) (source : SourceText) : Bool :=
+  let original := context.source
+  let found := models.filter fun model =>
+    let retained := model.reading.source
+    retained.provision.law == original.provision.law &&
+      retained.provision.law == source.provision.law &&
+      retained.provision.edition == source.provision.edition &&
+      retained.provision.article == original.provision.article &&
+      retained.provision.paragraph == original.provision.paragraph &&
+      retained.quotation == original.quotation
+  match found with
+  | [_] => models.any (fun model => model.reading.source == original)
+  | _ => false
+
 /-- AI: One named field and its actual typed projection. -/
 structure ClauseField (Model Value : Type) where
   name : Lean.Name

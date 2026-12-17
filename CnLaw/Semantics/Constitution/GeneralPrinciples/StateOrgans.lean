@@ -375,10 +375,10 @@ formalized_article article1Formalization
         key := (degree.id, essence.id)
         value := (leader.id, leading.id)
         period :=
-          let period := (partyLeadershipReading.editionContext).window
+          let period := partyLeadershipReading.retainedWindow
           PropertyPeriod.ofDays period.begins (period.ending.map Prod.fst)
         basis := .interpreted partyLeadershipReading }
-  only_cited_edition history_as article1LeadershipHistory :=
+  retained_from .amended2018 history_as article1LeadershipHistory :=
     let qualification : DegreeQualification :=
       ⟨⟨partyLeadershipStatement.expected.key.1, [partyLeadershipStatement.reading]⟩,
         ⟨partyLeadershipStatement.expected.key.2, [partyLeadershipStatement.reading]⟩⟩
@@ -433,7 +433,7 @@ formalized_article article1Formalization
   history_as article1ProhibitionHistory
  :=
     -- AI：限缩解释依赖同款新增中句；这里仅核实语境，不把前句结论强加给末句。
-    let context := (partyLeadershipReading.editionContext).admittedBy article1LeadershipHistory.rules
+    let context := (partyLeadershipReading.editionContext).admittedByRetained article1LeadershipHistory.rules
     let prohibitionScope (hasRestrictiveContext : Bool) : List ReviewScopeFacet := [
       ⟨"主体", "按所选主体解释核对行为时点的组织登记或个人国籍；一般读法不要求这两项。"⟩,
       ⟨"行为", "仅评价「破坏」；是否有具体破坏事实及法律责任须另核。"⟩,
@@ -619,7 +619,7 @@ formalized_article article1Formalization
       match reading with
       | .socialistClass => socialistSystemSetAt classification knownMembersAt choice instant members
       | .chineseSystemAtDate =>
-          (partyLeadershipReading.editionContext).activeOn (clock.legalDay instant) = true ∧
+          (partyLeadershipReading.retainedWindow).statusAtInstant clock instant = .inForce ∧
           chineseSystemMembersAt classification knownMembersAt choice chineseChoice systemFacts instant members
 
     @[legal_auxiliary "在同一时点，若首句明确选定的有据集合是单元素，则根本制度集合也只有该元素"]

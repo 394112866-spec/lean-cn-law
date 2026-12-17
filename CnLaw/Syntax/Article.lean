@@ -479,15 +479,6 @@ declare_syntax_cat articleSentenceSpec
 declare_syntax_cat articleStaticModelSpec
 syntax (name := articleNamedSource) "source_named " ident " := " term:max : term
 
-/-- AI: Read the author's named source, with or without its enclosing parentheses. -/
-private def namedSource? (reading : TSyntax `term) : Option (TSyntax `ident × TSyntax `term) :=
-  let source := match reading with
-    | `(($wrapped:term)) => wrapped
-    | _ => reading
-  match source with
-  | `(source_named $name:ident := $evidence:term) => some (name, evidence)
-  | _ => none
-
 /-- AI: A sentence may name the reading it declares for reuse by its own nodes
 and by a later sentence. A named reading also exposes its retained variants for
 the exact family and editions bound by this sentence. -/
@@ -495,7 +486,12 @@ private def bindNamedSource (reading : TSyntax `term) (family : TSyntax `ident) 
     (articleWindows : Option ((TSyntax `ident) × (TSyntax `term)))
     (commands : Array (TSyntax `command)) :
     MacroM (TSyntax `term × Array (TSyntax `command)) := do
-  if let some (name, evidence) := namedSource? reading then
+  let source := match reading with
+    | `(($wrapped:term)) => wrapped
+    | _ => reading
+  if source.raw.isOfKind `CnLaw.Syntax.articleNamedSource then
+    let `(source_named $name:ident := $evidence:term) := source
+      | Macro.throwErrorAt reading "invalid named sentence source"
     let declaration ← `(private def $name : CnLaw.LegalModel.ConceptReading := $evidence)
     let retained := mkIdentFrom name (name.getId.str "retained")
     let history ← `(@[legal_auxiliary "AI: apply the sentence's declared retention to its source reading"]
@@ -513,7 +509,13 @@ private def bindNamedSource (reading : TSyntax `term) (family : TSyntax `ident) 
               CnLaw.LegalModel.RequiredEditionContext :=
             ⟨($name).source, (CnLaw.LegalModel.editionWindowFor? $registeredFamily $windows
               ($name).source.provision).get witnessed⟩)
-        pure (commands.push context)
+        let retainedWindow := mkIdentFrom name (name.getId.str "retainedWindow")
+        let retainedWindow ← `(@[legal_auxiliary "AI: the window of the editions actually retained by this reading"]
+          private def $retainedWindow
+              (witnessed : (CnLaw.Edition.Family.retainedWindow? $family $windows $editions).isSome = true := by decide) :
+              CnLaw.TemporalValidity.ProvisionWindow :=
+            (CnLaw.Edition.Family.retainedWindow? $family $windows $editions).get witnessed)
+        pure ((commands.push context).push retainedWindow)
     return (⟨name.raw⟩, commands)
   pure (reading, commands)
 
@@ -606,7 +608,7 @@ private partial def bindModelPhrases (mapping : Name) (tree : Syntax) :
 syntax "syntax_clause " term (" subreadings_by " term)? (" syntax_bindings " term)? " => " command : articleSentenceSpec
 declare_syntax_cat articleEditionScope
 syntax " at " "." &"retained " term " in " ident : articleEditionScope
-syntax " only_cited_edition " : articleEditionScope
+syntax " retained_from " term:max (&" through " term:max)? : articleEditionScope
 syntax (name := articleTreeSpec) "syntax_tree " ident " : " term
   (" deriving_model " ident " (" ident " : " term ")" &" returns " term
     " source_reading " term " from_nodes " ident+ " with_value " term " review_at " term:max)?
@@ -619,8 +621,15 @@ syntax (name := articleTreeSpec) "syntax_tree " ident " : " term
   " := " term : articleSentenceSpec
 syntax "syntax_context " "{" command* "}" : articleSentenceSpec
 syntax (name := formalizedArticleCmd) "formalized_article " ident
-  (" retained_from " term (&" through " term)? (" in " ident " with_windows " term)?)?
+  (" retained_from " term:max (&" through " term:max)? (" in " ident " with_windows " term)?)?
   (" history_suffixes " term:max)? " where " articleSentenceSpec+ : command
+
+/-- AI: The same retained_from rule is used for an article and for a sentence override. -/
+private def retainedEditionsTerm (family : TSyntax `ident) (windows first : TSyntax `term)
+    (last : Option (TSyntax `term)) : MacroM (TSyntax `term) :=
+  match last with
+  | some last => `(CnLaw.Edition.Family.between $family $first $last)
+  | none => `(CnLaw.Edition.Family.recordedFrom $family $windows $first)
 
 /-- AI: Keep published clause names while assembling one authored article. Generated ordered
 mappings and the grouped query share the same history, components, and version adapter. -/
@@ -648,9 +657,7 @@ macro_rules
     let declared := mkIdentFrom name (name.getId.str "retainedEditions")
     if let (some first, some family, some evidence) := (first, retainedFamily, windows) then
       let window := mkIdentFrom name (name.getId.str "retainedWindow")
-      let retained ← match last.join with
-        | some last => `(CnLaw.Edition.Family.between $family $first $last)
-        | none => `(CnLaw.Edition.Family.recordedFrom $family $evidence $first)
+      let retained ← retainedEditionsTerm family evidence first last.join
       commands := commands.push (← `(def $declared := $retained))
       commands := commands.push (← `(def $window :=
         CnLaw.Edition.Family.retainedWindow $family $evidence $declared))
@@ -682,24 +689,10 @@ macro_rules
             match scope with
             | `(articleEditionScope| at .retained $editions:term in $family:ident) =>
               pure (editions, family)
-            | `(articleEditionScope| only_cited_edition) =>
-              let some family := retainedFamily |
-                Macro.throwErrorAt scope "only_cited_edition requires an article edition family"
-              let authoredReading := reading.orElse fun _ => staticSpec.bind fun spec =>
-                match spec with
-                | `(articleStaticModelSpec|
-                    defining_model $_:ident returns $_:term source_reading $source:term assembled_value $_:term) =>
-                  some source
-                | `(articleStaticModelSpec|
-                    compose_model $_:ident returns $_:term source_reading $source:term
-                      from_phrase $_:ident : $_:term := $_:term with_value $_:term) => some source
-                | `(articleStaticModelSpec|
-                    compose_model $_:ident returns $_:term source_reading $source:term
-                      from_nodes $_:ident* with_value $_:term) => some source
-                | _ => none
-              let some (source, _) := authoredReading.bind namedSource? |
-                Macro.throwErrorAt item "only_cited_edition requires a source_named on this sentence"
-              let editions ← `(CnLaw.LegalModel.Versioned.editionsAtCitation $family ($source).source)
+            | `(articleEditionScope| retained_from $first:term $[through $last:term]?) =>
+              let some (family, windows) := articleWindows |
+                Macro.throwErrorAt scope "a sentence's retained_from requires the article's registered edition family"
+              let editions ← retainedEditionsTerm family windows first last
               pure (editions, family)
             | _ => Macro.throwErrorAt scope "unsupported sentence edition scope"
           | none =>
