@@ -269,7 +269,7 @@ formalized_article article1Formalization
         ("政治制度与主义", "人民民主专政是政治制度性质；社会主义是主义性质。概念身份与按时点所采的具体解释分开。"),
         ("时间与边界", "法律日历只用于选用留存的规范文本，不据日期补造具体时刻、国家成立日、成员名单或机关职权。")])
 
-  syntax_tree fundamentalSystemComponents : Article1Paragraph2ReviewComponent
+  syntax_tree fundamentalSystemComponents : ReviewTypeBinding
     compose_model fundamentalSystemStatement returns StateSystemAttribute
       source_reading {
     aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
@@ -281,18 +281,15 @@ formalized_article article1Formalization
   history_as article1FundamentalSystemHistory :=
     .phrase .sentence "用「是」把社会主义制度与中华人民共和国的根本制度联系起来。" [
       .phrase .nominal "「社会主义」在左侧限定所指的制度范围。" [
-        .word ⟨"社会主义", "setCriterion", "词项表示时变概念对象；按实际时点另查既有通用解释，不把查询结果当作词项的类型。", .typed (.ideology constitutionalStateNatureComponents.ideology)
-          (.temporalConcept constitutionalStateNatureComponents.ideology), [⟨"概念范围", "指首句用于制度归类的时变社会主义概念，不是制度集合本身。"⟩], [.conclusion, .scopeFacets]⟩,
+        .word ⟨"社会主义", "setCriterion", "词项表示时变概念对象；按实际时点另查既有通用解释，不把查询结果当作词项的类型。", (.temporalConcept constitutionalStateNatureComponents.ideology), [⟨"概念范围", "指首句用于制度归类的时变社会主义概念，不是制度集合本身。"⟩], [.conclusion, .scopeFacets]⟩,
         (model_word classification : IdeologicalSystemClass := socialistSystemClass
           at_slot (⟨`fundamentalClass, .nominal⟩ : CnLaw.Syntax.Anchor)
           exposes StateSystemAttribute.admissibleClass as_value classified =>
-          ⟨"制度", "system", "指延续于该短语中的制度分类；整组制度的判定在「社会主义制度」短语核查。", .typed
-          (.classifiedSystemFamily classified) (.term classified),
+          ⟨"制度", "system", "指延续于该短语中的制度分类；整组制度的判定在「社会主义制度」短语核查。", (.term classified),
           [⟨"概念范围", "区分制度归类条件与按条件求得的制度集合。"⟩], [.conclusion, .scopeFacets]⟩)]
         (some ``socialistSystemSetAt),
       .phrase .predicate "述部把制度集合与中华人民共和国的根本制度属性相联系；不产生单个制度等同于集合的结论。" [
         .word ⟨"是", "relation", "在该句的沿用效力范围内按时点比较：按该时点所选解释得到的社会主义制度集合，与根本制度集合相等。",
-          .typed (.systemAttribution fundamentalSystemStatement.expected article1Formalization.retainedWindow)
           (.termWithExamples (fun (socialist fundamental : PoliticalSystemSet) => socialist = fundamental) [
           ⟨"若本句的集合等式成立，且所选解释在该时点只指有据识别的中国特色社会主义制度 S，两侧的制度集合都是 {S}。",
           _, @fundamentalSetIsDatedChineseSingleton⟩,
@@ -302,18 +299,15 @@ formalized_article article1Formalization
           .phrase .modifier "「的」把后面的制度属性归属于中华人民共和国。" [
             (model_word owner : TemporalOrganization := PRC as_value subject =>
               CnLaw.Syntax.classifiedComponent "中华人民共和国" "与第1款引用同一个共享国家对象。" subject
-          (fun organization => .typed (.stateOrganization organization) (.term organization)) [⟨"主体", "只指拥有根本制度属性的共享中华人民共和国对象。"⟩] [.conclusion, .scopeFacets]),
-            .word ⟨"的", "modification", "将根本制度属性归于中华人民共和国。", .typed
-              (.possessive ⟨PRC.id, fundamentalSystemStatement.expected⟩)
-              (.term (⟨PRC.id, fundamentalSystemStatement.expected⟩ : PropertyAttribution OrgId StateSystemAttribute)), [⟨"归属", "只把根本制度属性归给中华人民共和国，不在此处确定属性值。"⟩], [.conclusion, .scopeFacets]⟩],
-          (model_word role : SystemRole := SystemRole.fundamental as_value name =>
-            ⟨"根本", "qualifier", "限定中华人民共和国的制度属性为根本地位；按时点读取首句解释。", .typed (.fundamentalRole name) (.term (⟨.fundamental, (Versioned.EditionCase.fromModel (family := editionFamily)
+          .term [⟨"主体", "只指拥有根本制度属性的共享中华人民共和国对象。"⟩] [.conclusion, .scopeFacets]),
+            .word ⟨"的", "modification", "将根本制度属性归于中华人民共和国。", (.term (⟨PRC.id, fundamentalSystemStatement.expected⟩ : PropertyAttribution OrgId StateSystemAttribute)), [⟨"归属", "只把根本制度属性归给中华人民共和国，不在此处确定属性值。"⟩], [.conclusion, .scopeFacets]⟩],
+          (model_word role : SystemRole := SystemRole.fundamental as_value _systemRole =>
+            ⟨"根本", "qualifier", "限定中华人民共和国的制度属性为根本地位；按时点读取首句解释。", (.term (⟨.fundamental, (Versioned.EditionCase.fromModel (family := editionFamily)
             article1Formalization.retainedEditions fundamentalSystemStatement).readings⟩ : TemporalQualifier)), [⟨"限定范围", "只限定中华人民共和国的制度属性具有根本地位，不给一般社会主义制度划分类别。"⟩], [.conclusion, .scopeFacets]⟩),
-          .word ⟨"制度", "systemAttribute", "这里是制度属性，不是单一制度。具体集合由包含主体和限定词的短语读取。", .typed
-            (.systemAttribute fundamentalSystemStatement.expected) (.term fundamentalSystemStatement.expected),
+          .word ⟨"制度", "systemAttribute", "这里是制度属性，不是单一制度。具体集合由包含主体和限定词的短语读取。", (.term fundamentalSystemStatement.expected),
             [⟨"属性范围", "不能单从「制度」一词推定其值或成员数量。"⟩], [.conclusion, .scopeFacets]⟩]
           (some ``fundamentalSystemsAt)],
-      .word ⟨"。", "punctuation", "句号标记本句结束。", .typed .sentenceEnd (.term ("。" : String)), [⟨"句法范围", "只标记本句边界；法律适用范围见整句节点。"⟩], [.scopeFacets]⟩]
+      .word ⟨"。", "punctuation", "句号标记本句结束。", (.term ("。" : String)), [⟨"句法范围", "只标记本句边界；法律适用范围见整句节点。"⟩], [.scopeFacets]⟩]
       (some ``fundamentalSentenceAt) (scope := [
         ("主体", "中华人民共和国；只讨论该国的根本制度属性。"),
         ("制度范围", "按行为或查询时点明示选定社会主义的解释和归类判据，比较该集合与根本制度集合。"),
@@ -342,27 +336,6 @@ formalized_article article1Formalization
     abbrev IdeologyFeature :=
       TemporalProperty Day IdeologyId (DegreeAdverbKind × QualifierKind) (OrgId × Action) CnLaw.LawSource.SourceText
 
-    @[legal_model, legal_non_action] inductive Article1Paragraph2Component where
-      | classifiedSystemFamily (value : IdeologicalSystemClass)
-      | organization (id : OrgId)
-      | stateOrganization (state : TemporalOrganization)
-      | ideology (value : IdeologyId)
-      | action (value : TemporalAction)
-      | subjectClass (value : FundamentalSystemSubject)
-      | predication (feature : IdeologyFeature)
-      | possessive (attribution : PropertyAttribution OrgId StateSystemAttribute)
-      | fundamentalRole (role : SystemRole)
-      | systemAttribution (designation : StateSystemAttribute) (window : ProvisionWindow)
-      | systemAttribute (designation : StateSystemAttribute)
-      | ideologyFeature (value : IdeologyFeature)
-      | degreeAdverb (value : TemporalDegreeAdverb)
-      | essentialQualifier (value : TemporalQualifier)
-      | featureQualification (attribution : PropertyAttribution IdeologyFeature DegreeQualification)
-      | universalScope (window : ProvisionWindow)
-      | disjunction (left right : FundamentalSystemSubject)
-      | prohibitiveForce (rule : SystemProhibitionRule)
-      | sentenceEnd
-
     @[legal_model, legal_non_action] structure SystemProhibitionCase (Instant : Type) where
       conduct : ProhibitedSystemAct
       instant : Instant
@@ -382,16 +355,9 @@ formalized_article article1Formalization
       chineseChoice : Instant → Option FundamentalSystemReadingChoice
       systemFacts : Facts Instant OrgId SystemRole PoliticalSystemId
 
-    -- AI: Word display is independent of the law-source-backed competing readings.
-    @[legal_model, legal_non_action] inductive Article1Paragraph2ReviewComponent where
-      | ordinary (value : Article1Paragraph2Component)
-      | typed (value : Article1Paragraph2Component) (binding : ReviewTypeBinding)
-
-
-
   }
 
-  syntax_tree partyLeadershipComponents : Article1Paragraph2ReviewComponent
+  syntax_tree partyLeadershipComponents : ReviewTypeBinding
     compose_model partyLeadershipStatement returns IdeologyFeature
       source_reading (source_named partyLeadershipReading :=
       {
@@ -417,16 +383,16 @@ formalized_article article1Formalization
       .phrase .nominal "「中国共产党领导」整体是这一断定的左项；领导的主体是中国共产党。" [
         (model_word leader : TemporalOrganization := CPC as_value organization =>
           CnLaw.Syntax.classifiedComponent "中国共产党" "领导动作的主体是同一个共享时变组织；其身份与时点事实分开。" organization
-            (fun organization => .typed (.organization organization.id) (.term organization))
+            .term
             [⟨"主体", "只认定这句所指的领导主体，不从条文新增的日期推定组织成立，也不据此推定组织类别或具体职权。"⟩] [.conclusion, .scopeFacets]),
         (model_word leading : TemporalAction := ⟨.lead, [partyLeadershipReading]⟩ as_value action =>
-          ⟨"领导", "action", "党的领导动作，按该句法源核对解释；不推定具体职权。", .typed (.action action) (.term action),
+          ⟨"领导", "action", "党的领导动作，按该句法源核对解释；不推定具体职权。", (.term action),
             [⟨"动作范围", "指被第二句规定为最本质特征的党的领导，不推定某项具体职权。"⟩], [.conclusion, .scopeFacets]⟩)],
       .phrase .predicate "「是」连接左项与右项特征，不把组织本身等同于特征。" [
-        .word ⟨"是", "relation", "把中国共产党领导赋为该特征的值；本词项不承载整句的时效命题。", .typed (.predication partyLeadershipStatement.expected) (.term (fun (feature : Option (OrgId × Action)) (leader : OrgId) (act : Action) =>
+        .word ⟨"是", "relation", "把中国共产党领导赋为该特征的值；本词项不承载整句的时效命题。", (.term (fun (feature : Option (OrgId × Action)) (leader : OrgId) (act : Action) =>
           feature = some (leader, act))), [⟨"述谓", "把党的领导赋为该特征的值，不表示两个制度集合相等。"⟩], [.conclusion, .scopeFacets]⟩,
         .phrase .nominal "「中国特色社会主义」是右项特征所属的对象；「最本质」进一步限定该特征。" [
-          .word ⟨"中国特色社会主义", "referent", "与既有主义概念共用身份和解释；特征由同一时变对象按时点查询，不指某日实行的具体制度。", .typed (.ideology .socialismWithChineseCharacteristics) (.termAtType (fun Instant (readingsAt : Instant → IdeologyId → List ConceptReading)
+          .word ⟨"中国特色社会主义", "referent", "与既有主义概念共用身份和解释；特征由同一时变对象按时点查询，不指某日实行的具体制度。", (.termAtType (fun Instant (readingsAt : Instant → IdeologyId → List ConceptReading)
               (clock : CnLaw.TemporalValidity.EditionClock Instant) (instant : Instant) =>
               (⟨partyLeadershipStatement.expected.subject, readingsAt instant partyLeadershipStatement.expected.subject,
                 [partyLeadershipStatement.expected.reindex clock.legalDay]⟩ :
@@ -434,17 +400,17 @@ formalized_article article1Formalization
                   CnLaw.LawSource.SourceText))), [⟨"概念范围", "指时变中国特色社会主义这个主义概念，不指某时点实行的一项具体制度。"⟩], [.conclusion, .scopeFacets]⟩,
           .phrase .modifier "「最」限定「本质」的程度，「最本质」修饰「特征」。" [
             (model_word degree : TemporalDegreeAdverb := ⟨.superlative, [partyLeadershipReading]⟩ as_value value =>
-              ⟨"最", "degreeAdverb", "最高程度副词，修饰本质性，不规定数值门槛或唯一最高项。", .typed (.degreeAdverb value) (.term value), [⟨"程度范围", "只限定本质程度，不给出数值门槛，也不据此证明唯一。"⟩], [.conclusion, .scopeFacets]⟩),
+              ⟨"最", "degreeAdverb", "最高程度副词，修饰本质性，不规定数值门槛或唯一最高项。", (.term value), [⟨"程度范围", "只限定本质程度，不给出数值门槛，也不据此证明唯一。"⟩], [.conclusion, .scopeFacets]⟩),
             (model_word essence : TemporalQualifier := ⟨.essential, [partyLeadershipReading]⟩ as_value value =>
-              ⟨"本质", "qualifier", "本质性是对特征的定性限定；本句另由程度副词修饰它。", .typed (.essentialQualifier value) (.term value), [⟨"限定范围", "限定特征是否本质；程度由「最」另行限定。"⟩], [.conclusion, .scopeFacets]⟩),
-            .word ⟨"的", "modification", "把由最和本质组合成的限定接到特征上。", .typed (.featureQualification ⟨partyLeadershipStatement.expected, qualification⟩) (.termAtType (fun Instant (clock : CnLaw.TemporalValidity.EditionClock Instant) =>
+              ⟨"本质", "qualifier", "本质性是对特征的定性限定；本句另由程度副词修饰它。", (.term value), [⟨"限定范围", "限定特征是否本质；程度由「最」另行限定。"⟩], [.conclusion, .scopeFacets]⟩),
+            .word ⟨"的", "modification", "把由最和本质组合成的限定接到特征上。", (.termAtType (fun Instant (clock : CnLaw.TemporalValidity.EditionClock Instant) =>
               (⟨partyLeadershipStatement.expected.reindex clock.legalDay, qualification⟩ :
                 PropertyAttribution
                   (TemporalProperty Instant IdeologyId (DegreeAdverbKind × QualifierKind) (OrgId × Action)
                     CnLaw.LawSource.SourceText) DegreeQualification))), [⟨"修饰范围", "把「最本质」这一限定接到特征上，不改变主义对象的身份。"⟩], [.conclusion, .scopeFacets]⟩],
-          .word ⟨"特征", "property", "中国特色社会主义的时变属性；限定为最本质，属性值为中国共产党领导。", .typed (.ideologyFeature partyLeadershipStatement.expected) (.termAtType (fun Instant (clock : CnLaw.TemporalValidity.EditionClock Instant) =>
+          .word ⟨"特征", "property", "中国特色社会主义的时变属性；限定为最本质，属性值为中国共产党领导。", (.termAtType (fun Instant (clock : CnLaw.TemporalValidity.EditionClock Instant) =>
             partyLeadershipStatement.expected.reindex clock.legalDay)), [⟨"属性范围", "只指中国特色社会主义在相应时点的最本质特征，不将党的领导等同于该主义。"⟩], [.conclusion, .scopeFacets]⟩]],
-      .word ⟨"。", "punctuation", "句号标记本句结束。", .typed .sentenceEnd (.term ("。" : String)), [⟨"句法范围", "只标记本句边界；法律适用范围见整句节点。"⟩], [.scopeFacets]⟩]
+      .word ⟨"。", "punctuation", "句号标记本句结束。", (.term ("。" : String)), [⟨"句法范围", "只标记本句边界；法律适用范围见整句节点。"⟩], [.scopeFacets]⟩]
       (some ``leadershipSentenceAt) (scope := [
         ("对象", "同一时变的中国特色社会主义概念，不要求输入某一具体制度。"),
         ("性质", "中国共产党领导这一属性值，受「最本质」限定；不推定具体职权。"),
@@ -463,7 +429,7 @@ formalized_article article1Formalization
 
   }
 
-  syntax_tree fundamentalSystemProhibitionComponents : Article1Paragraph2ReviewComponent
+  syntax_tree fundamentalSystemProhibitionComponents : ReviewTypeBinding
     compose_model fundamentalSystemProhibition returns SystemProhibitionRule
       source_reading (source_named systemProhibitionReading :=
       {
@@ -516,15 +482,14 @@ formalized_article article1Formalization
       let second := subjectReading kind restriction restrictedId restrictedConclusion restrictedNote
       ClauseTree.retainedCandidates
         (.word ⟨text, "subject", meaning,
-          .typed (.subjectClass kind) (.alternativePolymorphicTerm ``ActorIdentityScope.conditionAtInstant),
+          (.alternativePolymorphicTerm ``ActorIdentityScope.conditionAtInstant),
           facets, [.conclusion, .scopeFacets]⟩)
         (fun source facts => article1Formalization.sourceInForceAt facts.clock facts.instant source) first second
     .phrase .sentence "整句禁止所述主体破坏所指的社会主义制度；主体条件与制度范围可以分别解释。" [
       .phrase .predicate "「禁止」作用于其后的行为描述，不是在枚举两类主体的处罚。" [
-        (ClauseTree.word ⟨"禁止", "modality", "这条禁令属于中华人民共和国宪法；针对后述行为，不把中华人民共和国当作破坏行为的主体。", .typed (.prohibitiveForce fundamentalSystemProhibition.expected) (.term fundamentalSystemProhibition.expected), (prohibitionScope true), [.conclusion, .scopeFacets]⟩).scopeInContext context (prohibitionScope false),
+        (ClauseTree.word ⟨"禁止", "modality", "这条禁令属于中华人民共和国宪法；针对后述行为，不把中华人民共和国当作破坏行为的主体。", (.term fundamentalSystemProhibition.expected), (prohibitionScope true), [.conclusion, .scopeFacets]⟩).scopeInContext context (prohibitionScope false),
         .phrase .nominal "「任何」限定其后的主体范围，不修饰制度。" [
           .word ⟨"任何", "quantifier", "Lean 以 ∀ 量化满足所选条件的每个具体组织或个人；该禁止属于中华人民共和国宪法，不预先选定制度的指称范围。",
-            .typed (.universalScope article1Formalization.retainedWindow)
             (.polymorphicTerm ``prohibitionThroughout),
             [⟨"量化", "逐一覆盖该解释下的具体组织或个人，而不是只比较两个主体类别。"⟩,
             ⟨"条件", "限缩时核对行为时点的组织登记或个人国籍；未核事实保留为具体条件。"⟩], [.conclusion, .scopeFacets]⟩,
@@ -534,7 +499,7 @@ formalized_article article1Formalization
               { registrationIn := some PRC.id } "art1.2.organization.china-registered" "在中国注册的组织"
               "按行为时点核对在中国的登记。找不到该时点的依据不等于未注册；登记不直接决定管辖权。"
               [⟨"主体类别", "指禁令中的组织主体；是否要求中国登记由所选候选解释决定。"⟩],
-            .word ⟨"或者", "coordination", "任一主体类别即落入范围，不要求同时属于两类。", .ordinary (.disjunction .organization .person), [⟨"并列范围", "组织或个人满足其一即可进入对应主体范围，不要求兼具两类身份。"⟩], [.conclusion, .scopeFacets]⟩,
+            .word ⟨"或者", "coordination", "任一主体类别即落入范围，不要求同时属于两类。", .term ((.organization, .person) : FundamentalSystemSubject × FundamentalSystemSubject), [⟨"并列范围", "组织或个人满足其一即可进入对应主体范围，不要求兼具两类身份。"⟩], [.conclusion, .scopeFacets]⟩,
             actorWord "个人" "与组织并列的主体类别。" .person
               "art1.2.person.all" "所有个人" "不要求中国国籍；也不单凭本款判断个案管辖。"
               { nationalityOf := some PRC.id } "art1.2.person.chinese-nationality" "具有中国国籍的个人"
@@ -543,11 +508,10 @@ formalized_article article1Formalization
         .phrase .predicate "「破坏」及其宾语构成被禁止的行为；不在这一层判定什么实际行为构成破坏。" [
           (model_word action : TemporalAction := ⟨.undermine, systemProhibitionReading.retained⟩ as_value act =>
             ⟨"破坏", "action", "禁令所指的动作；按时点和法源查询解释，具体事实是否构成破坏须另核。",
-              .typed (.action act) (.term act), [⟨"动作范围", "只指禁令中的破坏动作，个案是否构成破坏另须核对。"⟩],
+              (.term act), [⟨"动作范围", "只指禁令中的破坏动作，个案是否构成破坏另须核对。"⟩],
               [.conclusion, .scopeFacets]⟩),
           .phrase .nominal "「社会主义制度」整体是「破坏」的宾语；这一句法关系本身不决定它指哪些制度。" [
-            .word ⟨"社会主义", "setCriterion", "和首句复用同一时点的社会主义含义；不因处于末句而另造认识标准。", .typed (.ideology constitutionalStateNatureComponents.ideology)
-          (.temporalConcept constitutionalStateNatureComponents.ideology), [⟨"概念范围", "复用首句的时变社会主义概念，不单凭该词项确定禁令客体。"⟩], [.conclusion, .scopeFacets]⟩,
+            .word ⟨"社会主义", "setCriterion", "和首句复用同一时点的社会主义含义；不因处于末句而另造认识标准。", (.temporalConcept constitutionalStateNatureComponents.ideology), [⟨"概念范围", "复用首句的时变社会主义概念，不单凭该词项确定禁令客体。"⟩], [.conclusion, .scopeFacets]⟩,
             (
               let targetScope (reading : Article1ProtectionTarget) (c : Article1ProtectionTargetCase Int) : Prop :=
                 article1Formalization.retainedWindow.statusAtInstant c.clock c.instant = .inForce ∧
@@ -587,10 +551,9 @@ formalized_article article1Formalization
                   { candidate.2 with methods := [.systematic] }⟩
               let targetSourceValid (source : CnLaw.LawSource.SourceText) (facts : Article1ProtectionTargetCase Int) :=
                 article1Formalization.sourceInForceAt facts.clock facts.instant source
-              let word : ClauseTree Article1Paragraph2ReviewComponent :=
+              let word : ClauseTree ReviewTypeBinding :=
                 .citing ⟨`citedSystem, .nominal⟩ ⟨"制度", "system", "一般读法与首句共用同一时点所选解释下的社会主义制度集合；另可限于当时的中国特色社会主义制度。",
-                                     .typed (.classifiedSystemFamily socialistSystemClass)
-                     (.alternativePolymorphicTerm ``Article1ProtectionTarget.setsAtInstant),
+                                     (.alternativePolymorphicTerm ``Article1ProtectionTarget.setsAtInstant),
                    [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩
                 (fun citing =>
                       match candidateAtRetainedSource? targetSourceValid citing general,
@@ -601,8 +564,8 @@ formalized_article article1Formalization
                 general restricted (context := context) (withoutContext := fun c => { c with
                   explanation := "与款首共用同一时点所选解释下的社会主义制度集合；本版不登记依赖以后法源的限缩读法。"
                   scopeFacets := [⟨"客体范围", "只使用与款首共用的社会主义制度集合；本版不登记需由后版第二句支持的限缩读法。"⟩]
-                  value := Article1Paragraph2ReviewComponent.typed (.classifiedSystemFamily socialistSystemClass) (.polymorphicTerm ``socialistSystemSetAt) }))]]],
-      (ClauseTree.word ⟨"。", "punctuation", "句号标记本句结束。", .typed .sentenceEnd (.term ("。" : String)), [⟨"句法范围", "只标记本句边界；法律适用范围见整句节点。"⟩], [.scopeFacets]⟩).scopeInContext context (prohibitionScope false)]
+                  value := (.polymorphicTerm ``socialistSystemSetAt) }))]]],
+      (ClauseTree.word ⟨"。", "punctuation", "句号标记本句结束。", (.term ("。" : String)), [⟨"句法范围", "只标记本句边界；法律适用范围见整句节点。"⟩], [.scopeFacets]⟩).scopeInContext context (prohibitionScope false)]
       (some ``prohibitionSentenceAt) (scope := (prohibitionScope true |>.map fun facet => (facet.label, facet.description)))
 
   syntax_context {
@@ -852,7 +815,7 @@ example :
     let wrong : CnLaw.Syntax.Anchor := ⟨`wrongWord, .nominal⟩
     let field := clause_field StateSystemAttribute.admissibleClass
     let nodes := fundamentalSystemComponents.syntax.components
-    let fake : ClauseTree Article1Paragraph2ReviewComponent :=
+    let fake : ClauseTree ReviewTypeBinding :=
       .phrase .sentence "" (nodes.zipIdx.map fun (node, i) =>
         if i == 1 then .phrase .nominal "" [.named expected node [field.name]]
         else if i == 6 then .phrase .nominal "" [.named wrong node]
