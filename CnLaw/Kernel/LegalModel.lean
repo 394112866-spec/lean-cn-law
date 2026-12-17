@@ -726,6 +726,25 @@ def Result.unique? : Result Record → Option Record
   | .unique record => some record
   | _ => none
 
+/-- AI: Read the value of exactly one applicable record, even when values
+such as sets cannot be compared for equality. Missing or multiple records
+remain unresolved. -/
+def uniqueRecordedValueAt [DecidableEq Subject] [DecidableEq Key]
+    (facts : Facts Instant Subject Key Value) (sourceValid : SourceText → Instant → Bool)
+    (subject : Subject) (key : Key) (instant : Instant) : Option Value :=
+  ((facts.readAt sourceValid subject key instant).unique?).map (·.value)
+
+-- AI: A set-valued or other non-decidably comparable value does not require value equality.
+example (source : SourceText) :
+    let record : TemporalProperty Nat Nat Nat (Nat → Prop) SourceText :=
+      ⟨1, 2, (· = 3), ⟨(· == 4)⟩, .recorded source⟩
+    uniqueRecordedValueAt ([record] : Facts Nat Nat Nat (Nat → Prop))
+        (fun _ _ => true) 1 2 4 = some (· = 3) ∧
+      uniqueRecordedValueAt ([record, record] : Facts Nat Nat Nat (Nat → Prop))
+        (fun _ _ => true) 1 2 4 = none ∧
+      uniqueRecordedValueAt ([record] : Facts Nat Nat Nat (Nat → Prop))
+        (fun _ _ => false) 1 2 4 = none := ⟨rfl, rfl, rfl⟩
+
 example (source : SourceText) :
     let am : TemporalProperty (Nat × Nat) Nat Nat Bool SourceText :=
       ⟨1, 2, true, ⟨fun t => t.2 == 9⟩, .recorded source⟩

@@ -33,6 +33,19 @@ structure ClassificationEvidence (Instant Key : Type) (Criterion : ConceptReadin
   classificationsAt : Instant → (key : Key) → (reading : ConceptReading) → List (Criterion reading)
   sourceValid : SourceText → Instant → Bool
 
+/-- AI: Evidence for querying membership in a temporally classified set.
+The source clock and the actual instant stay separate; status is read from
+existing temporal property facts, not inferred from a missing record. -/
+structure TemporalMembershipQuery (Instant Concept Member Subject Property : Type)
+    (Criterion : ConceptReading → Type) where
+  instant : Instant
+  clock : TemporalValidity.EditionClock Instant
+  member : Member
+  classification : ClassificationEvidence Instant Concept Criterion
+  knownMembersAt : Instant → Option (Member → Prop)
+  selectedAt : Concept → Instant → Option (SelectedReading Criterion)
+  facts : Facts Instant Subject Property Member
+
 /-- 按实际时点和明确选择验证一个集合，不把未知全集充成空集。 -/
 def ClassificationEvidence.membersAt {Instant Key Member : Type} {Criterion : ConceptReading → Type}
     (evidence : ClassificationEvidence Instant Key Criterion)

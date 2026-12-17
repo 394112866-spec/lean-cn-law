@@ -9633,8 +9633,6 @@ DO NOT hand-edit; regenerate with:
 
 -- === CnLaw.Semantics.Constitution ===
 -- CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
-#print axioms CnLaw.Semantics.Constitution.StateInstitutions.fundamentalSetIsDatedChineseSingleton
-#print axioms CnLaw.Semantics.Constitution.StateInstitutions.historicalChineseSystemIsFundamental
 #print axioms CnLaw.Semantics.Constitution.StateInstitutions.organizationReadingsDiffer
 #print axioms CnLaw.Semantics.Constitution.StateInstitutions.personReadingsDiffer
 #print axioms CnLaw.Semantics.Constitution.StateInstitutions.socialistSystemReadingsDiffer

@@ -68,17 +68,20 @@ private def phenomenon : ClauseTree Unit :=
 -- AI: Both readings have a determined set at the same instant; a different
 -- known socialist system is included by the general reading but not by the singleton.
 open CnLaw.Semantics.Constitution.StateInstitutions CnLaw.Semantics.Shared.PoliticalConcepts in
-example (f : Article1ProtectionTargetCase Int)
+example (f : TemporalMembershipQuery Int IdeologyId PoliticalSystemId CnLaw.Organization.OrgId
+    SystemRole SystemClassification)
     (actual : PoliticalSystemId)
     (general restricted : PoliticalSystemSet)
     (_generalKnown : Article1ProtectionTarget.socialistClass.setsAtInstant
-      f.clock f.classification f.knownMembersAt f.choice f.chineseChoice f.systemFacts f.instant general)
+      f.clock f.classification f.knownMembersAt (f.selectedAt .socialism)
+      (f.selectedAt .socialismWithChineseCharacteristics) f.facts f.instant general)
     (restrictedKnown : Article1ProtectionTarget.chineseSystemAtDate.setsAtInstant
-      f.clock f.classification f.knownMembersAt f.choice f.chineseChoice f.systemFacts f.instant restricted)
-    (currentKnown : Facts.uniqueVerifiedValueAt f.systemFacts f.classification.sourceValid
+      f.clock f.classification f.knownMembersAt (f.selectedAt .socialism)
+      (f.selectedAt .socialismWithChineseCharacteristics) f.facts f.instant restricted)
+    (currentKnown : Facts.uniqueVerifiedValueAt f.facts f.classification.sourceValid
       fundamentalSystemStatement.expected.owner.id .inUse f.instant = some actual)
-    (included : general f.target) (distinctSystem : f.target ≠ actual) :
-    general f.target ∧ ¬ restricted f.target :=
+    (included : general f.member) (distinctSystem : f.member ≠ actual) :
+    general f.member ∧ ¬ restricted f.member :=
   socialistSystemReadingsDiffer f actual general restricted _generalKnown restrictedKnown
     currentKnown included distinctSystem
 
