@@ -9635,6 +9635,9 @@ DO NOT hand-edit; regenerate with:
 -- CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 #print axioms CnLaw.Semantics.Constitution.StateInstitutions.fundamentalSetIsDatedChineseSingleton
 #print axioms CnLaw.Semantics.Constitution.StateInstitutions.historicalChineseSystemIsFundamental
+#print axioms CnLaw.Semantics.Constitution.StateInstitutions.organizationReadingsDiffer
+#print axioms CnLaw.Semantics.Constitution.StateInstitutions.personReadingsDiffer
+#print axioms CnLaw.Semantics.Constitution.StateInstitutions.socialistSystemReadingsDiffer
 -- CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers
 #print axioms CnLaw.Semantics.Constitution.art89Grant_missing
 #print axioms CnLaw.Semantics.Constitution.art89Grant_wrongActor

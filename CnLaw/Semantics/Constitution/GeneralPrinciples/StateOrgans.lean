@@ -624,6 +624,25 @@ formalized_article article1Formalization
           (partyLeadershipReading.retainedWindow).inForceAt clock instant ∧
           chineseSystemMembersAt classification knownMembersAt choice chineseChoice systemFacts instant members
 
+    /-- AI：同一时点、同一制度事实。两种读法均有确定集合；
+    另一项已知属于一般集合的制度，不属于限缩所得的单元素集合。 -/
+    theorem socialistSystemReadingsDiffer (f : Article1ProtectionTargetCase Instant)
+        (actual : PoliticalSystemId) (general restricted : PoliticalSystemSet)
+        (_generalKnown : Article1ProtectionTarget.socialistClass.setsAtInstant
+          f.clock f.classification f.knownMembersAt f.choice f.chineseChoice f.systemFacts f.instant general)
+        (restrictedKnown : Article1ProtectionTarget.chineseSystemAtDate.setsAtInstant
+          f.clock f.classification f.knownMembersAt f.choice f.chineseChoice f.systemFacts f.instant restricted)
+        (currentKnown : Facts.uniqueVerifiedValueAt f.systemFacts f.classification.sourceValid
+          fundamentalSystemStatement.expected.owner.id .inUse f.instant = some actual)
+        (included : general f.target) (distinctSystem : f.target ≠ actual) :
+        general f.target ∧ ¬ restricted f.target := by
+      refine ⟨included, ?_⟩
+      rintro member
+      obtain ⟨_, system, _, _, current, _, _, _, _, rfl⟩ := restrictedKnown
+      have same : system = actual := Option.some.inj (current.symm.trans currentKnown)
+      exact distinctSystem (member.trans same)
+
+    -- AI：「是」的两个前端例证共用同一集合等式，不登记为竞争解释。
     @[legal_auxiliary "在同一时点，若首句明确选定的有据集合是单元素，则根本制度集合也只有该元素"]
     theorem fundamentalSetIsDatedChineseSingleton
         (clock : CnLaw.TemporalValidity.EditionClock Instant)
@@ -761,6 +780,28 @@ example (clock : CnLaw.TemporalValidity.EditionClock Instant)
   refine ⟨selected, ?_⟩
   simp [fundamentalSentenceAt, sourcedSetEqualityAt, fundamentalSystemsAt, Facts.readAt, Facts.verifiedAt,
     TemporalProperty.entriesAt, Facts.Result.unique?]
+
+/-- AI：同一组织、同一时点，有明确的否定登记记录。
+一般读法纳入该组织，登记限缩读法排除它。 -/
+theorem organizationReadingsDiffer :
+    let org : OrgId := ⟨"synthetic-organisation"⟩
+    let records : IdentityHistory Bool CnLaw.LawSource.SourceText :=
+      ⟨[], [⟨org, PRC.id, false, ⟨id⟩, .recorded systemProhibitionReading.source⟩]⟩
+    let check := fun (scope : ActorIdentityScope) =>
+      scope.conditionAtInstant records (fun _ _ => false) true (.inl org)
+    check {} = .established ∧ check { registrationIn := some PRC.id } = .excluded :=
+  ⟨rfl, rfl⟩
+
+/-- AI：同一个人、同一时点，有明确的否定国籍记录。
+一般读法纳入该人，国籍限缩读法排除该人。 -/
+theorem personReadingsDiffer :
+    let person : PersonId := ⟨"synthetic-person"⟩
+    let records : IdentityHistory Bool CnLaw.LawSource.SourceText :=
+      ⟨[⟨person, PRC.id, false, ⟨id⟩, .recorded systemProhibitionReading.source⟩], []⟩
+    let check := fun (scope : ActorIdentityScope) =>
+      scope.conditionAtInstant records (fun _ _ => false) true (.inr person)
+    check {} = .established ∧ check { nationalityOf := some PRC.id } = .excluded :=
+  ⟨rfl, rfl⟩
 
 -- 只在限制主体范围时要求国籍或登记；空的事实记录不足以肯定或否定。
 example (person : PersonId) (org : OrgId) (instant : Instant) :
