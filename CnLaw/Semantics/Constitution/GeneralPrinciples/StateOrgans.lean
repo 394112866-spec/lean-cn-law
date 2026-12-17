@@ -239,7 +239,7 @@ formalized_article article1Formalization
               (fun _ => ⟨.workerClass, stateNatureReading.retained, []⟩) =>
               ⟨"阶级", "collective", "这里是人的集合概念，不是组织。成员判据在「工人阶级」短语层核查。", .term (workers _root_.Unit).concept, [⟨"概念范围", "不凭这个词就判定任何人是否属于工人阶级。"⟩], [.conclusion, .scopeFacets]⟩)]
               (some ``constitutionalStateNatureComponents.workers),
-            (model_word leading : TemporalAction := ⟨.lead, stateNatureReading.retained⟩ =>
+            (model_word leading : TemporalAction := ⟨.lingDao, stateNatureReading.retained⟩ =>
                 CnLaw.Syntax.classifiedComponent "领导" "工人阶级的领导动作；保留同一动作标识并绑定本款解释。" leading
                   .term [⟨"动作范围", "限于工人阶级的领导，不直接认定某机关或个人有具体权限。"⟩] [.conclusion, .scopeFacets]),
             (CnLaw.Syntax.NodeProjection.modification sentence `leadership (·.leadership)).classifiedLeaf
@@ -365,7 +365,7 @@ formalized_article article1Formalization
           CnLaw.Syntax.classifiedComponent "中国共产党" "领导动作的主体是同一个共享时变组织；其身份与时点事实分开。" leader
             .term
             [⟨"主体", "只认定这句所指的领导主体，不从条文新增的日期推定组织成立，也不据此推定组织类别或具体职权。"⟩] [.conclusion, .scopeFacets]),
-        (model_word leading : TemporalAction := ⟨.lead, [partyLeadershipReading]⟩ =>
+        (model_word leading : TemporalAction := ⟨.lingDao, [partyLeadershipReading]⟩ =>
           ⟨"领导", "action", "党的领导动作，按该句法源核对解释；不推定具体职权。", (.term leading),
             [⟨"动作范围", "指被第二句规定为最本质特征的党的领导，不推定某项具体职权。"⟩], [.conclusion, .scopeFacets]⟩)],
       .phrase .predicate "「是」连接左项与右项特征，不把组织本身等同于特征。" [
@@ -484,7 +484,7 @@ formalized_article article1Formalization
               "按行为时点核对中国国籍。没有该时点的依据时保留条件，不按无国籍处理；候选未采纳。"
               [⟨"主体类别", "指禁令中的个人主体；是否要求中国国籍由所选候选解释决定。"⟩]]],
         .phrase .predicate "「破坏」及其宾语构成被禁止的行为；不在这一层判定什么实际行为构成破坏。" [
-          (model_word action : TemporalAction := ⟨.undermine, systemProhibitionReading.retained⟩ as_value act =>
+          (model_word action : TemporalAction := ⟨.poHuai, systemProhibitionReading.retained⟩ as_value act =>
             ⟨"破坏", "action", "禁令所指的动作；按时点和法源查询解释，具体事实是否构成破坏须另核。",
               (.term act), [⟨"动作范围", "只指禁令中的破坏动作，个案是否构成破坏另须核对。"⟩],
               [.conclusion, .scopeFacets]⟩),
@@ -774,7 +774,7 @@ example (instant : Instant) :
 example :
     let person : PersonId := ⟨"synthetic-review-subject"⟩
     let c : SystemProhibitionCase Bool :=
-      ⟨⟨.inr person, PRC.id, .undermine, socialistSystemClass⟩, true, ⟨fun _ => 20180311⟩,
+      ⟨⟨.inr person, PRC.id, .poHuai, socialistSystemClass⟩, true, ⟨fun _ => 20180311⟩,
         ⟨[⟨person, PRC.id, true, ⟨id⟩, .recorded systemProhibitionReading.source⟩], []⟩,
         fun _ _ => true⟩
     let admitted (facts : SystemProhibitionCase Bool) :=

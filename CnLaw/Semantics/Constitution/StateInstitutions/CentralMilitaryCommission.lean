@@ -193,10 +193,10 @@ example : expressDuties .premier npcOrgId = [] := by decide
 open CnLaw.Semantics.Shared.ActionVocabulary (Action)
 
 @[legal_model] def militaryLeadershipRelation : CnLaw.LegalModel (List (Action × OrgType)) :=
-  ⟨militaryLeadershipModelBinding.reading,[(.lead,StateInstitutions.armedForcesType)]⟩
+  ⟨militaryLeadershipModelBinding.reading,[(.lingDao,StateInstitutions.armedForcesType)]⟩
 
 @[legal_model] def militaryLeadershipRelationMapping : CnLaw.LegalModel.EnumerationMapping militaryLeadershipRelation :=
-  { entries := [("领导全国武装力量",[(.lead,StateInstitutions.armedForcesType)])] }
+  { entries := [("领导全国武装力量",[(.lingDao,StateInstitutions.armedForcesType)])] }
 
 @[norm_projection] def militaryLeadershipRelationProjection : CnLaw.LegalModel.EnumerationProjection militaryLeadershipRelation :=
   { relation := .authority, actor := "中华人民共和国中央军事委员会"

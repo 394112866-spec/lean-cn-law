@@ -498,10 +498,10 @@ open CnLaw.Semantics.ComparisonConditions (Comparison)
 @[legal_model] def premierLeadership : CnLaw.LegalModel (List (Office × Action × OrgId)) :=
   ⟨{ source := constitutionFamily.source .amended2018 88 "1" "总理领导国务院的工作。", methods := [.literal]
      conclusion := "总理领导国务院工作。"
-     scopeNote := "不是任意授权，具体事项另查。" },[(.premier,.lead,stateCouncilOrgId)]⟩
+     scopeNote := "不是任意授权，具体事项另查。" },[(.premier,.lingDao,stateCouncilOrgId)]⟩
 
 @[legal_model] def premierLeadershipMapping : CnLaw.LegalModel.EnumerationMapping premierLeadership :=
-  { entries := [("总理领导国务院的工作",[(.premier,.lead,stateCouncilOrgId)])] }
+  { entries := [("总理领导国务院的工作",[(.premier,.lingDao,stateCouncilOrgId)])] }
 
 @[norm_projection] def premierLeadershipProjection : CnLaw.LegalModel.EnumerationProjection premierLeadership :=
   { relation := .authority, actor := "总理"

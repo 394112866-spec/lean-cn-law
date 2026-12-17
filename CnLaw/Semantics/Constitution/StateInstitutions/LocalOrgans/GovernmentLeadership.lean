@@ -35,13 +35,13 @@ open CnLaw.Semantics.Shared.ActionVocabulary
 
 @[legal_model] def leadershipPowers : LegalModel (List (Action × Target)) :=
   ⟨localGovernmentDepartment.reading,
-   [(.lead,.work localGovernmentDepartmentType),(.lead,.work localGovernmentType),
+   [(.lingDao,.work localGovernmentDepartmentType),(.lingDao,.work localGovernmentType),
     (.change,.unsuitableDecision localGovernmentDepartmentType),(.change,.unsuitableDecision localGovernmentType),
     (.revoke,.unsuitableDecision localGovernmentDepartmentType),(.revoke,.unsuitableDecision localGovernmentType)]⟩
 
 @[legal_model] def leadershipPowersMapping : LegalModel.EnumerationMapping leadershipPowers :=
   { entries := [("领导所属各工作部门和下级人民政府的工作",
-    [(.lead,.work localGovernmentDepartmentType),(.lead,.work localGovernmentType)]),
+    [(.lingDao,.work localGovernmentDepartmentType),(.lingDao,.work localGovernmentType)]),
     ("有权改变或者撤销所属各工作部门和下级人民政府的不适当的决定",
      [(.change,.unsuitableDecision localGovernmentDepartmentType),(.change,.unsuitableDecision localGovernmentType),
       (.revoke,.unsuitableDecision localGovernmentDepartmentType),(.revoke,.unsuitableDecision localGovernmentType)])] }
@@ -91,7 +91,7 @@ open CnLaw.Semantics.Shared.ActionVocabulary
     LegalModel (OrgType → Option Level → Action × Target → FactStatus → FactStatus → FactStatus → FactStatus) :=
   ⟨leadershipPowers.reading,authorityAt⟩
 
-example : authorityAt localGovernmentType (some .county) (.lead,.work localGovernmentDepartmentType)
+example : authorityAt localGovernmentType (some .county) (.lingDao,.work localGovernmentDepartmentType)
       .established .undetermined .undetermined = .established ∧
     authorityAt localGovernmentType (some .county) (.revoke,.unsuitableDecision localGovernmentType)
       .established .established .undetermined = .undetermined := by decide

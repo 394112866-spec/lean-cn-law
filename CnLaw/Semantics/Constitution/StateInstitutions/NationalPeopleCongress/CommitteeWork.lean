@@ -342,11 +342,11 @@ abbrev Edition := CnLaw.Edition.Selection specialCommitteeModel.supported
       source := constitutionFamily.source .amended2018 70 "1"
         "在全国人民代表大会闭会期间，各专门委员会受全国人民代表大会常务委员会的领导。"
       conclusion := "闭会期间专门委员会受常委会领导。" },
-    [(CnLaw.Semantics.Shared.ActionVocabulary.Action.lead,npcscOrgId)].filter
+    [(CnLaw.Semantics.Shared.ActionVocabulary.Action.lingDao,npcscOrgId)].filter
       (fun p => recessLeadership p.2 .established == .established)⟩
 
 @[legal_model] def recessCommitteeLeadershipMapping : CnLaw.LegalModel.EnumerationMapping recessCommitteeLeadership :=
-  { entries := [("受全国人民代表大会常务委员会的领导",[(.lead,npcscOrgId)])] }
+  { entries := [("受全国人民代表大会常务委员会的领导",[(.lingDao,npcscOrgId)])] }
 
 @[norm_projection] def recessCommitteeLeadershipProjection : CnLaw.LegalModel.EnumerationProjection recessCommitteeLeadership :=
   { relation := .procedure, actor := "各专门委员会"

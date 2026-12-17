@@ -10,13 +10,16 @@ import CnLaw.Kernel.LegalModel.Attributes
 namespace CnLaw.Semantics.Shared.ActionVocabulary
 
 /-- 抽象动作概念。复合表达可记录有序的词义成分；不从成分名单推断合取、
-析取、执行顺序或实际授权。具体法律解释由调用方绑定。 -/
+析取、执行顺序或实际授权。具体法律解释由调用方绑定。
+AI：已核对的中文动作以词为单位使用汉语拼音，如 lingDao（领导）、
+zhiDao（指导）、poHuai（破坏）。同一英文旧名不是合并不同原词的理由；
+不根据单字的释义推断整词的法律含义。 -/
 @[legal_auxiliary "跨法抽象行为概念，不代表任何具体法定职权"]
 inductive Action where
   | examine | approve | change | revoke | decide | prescribe
   | invest | leaseOut | contractOut | distribute
   | elect | appoint | remove | nominate | submit | file | enact | amend | supplement
-  | publish | sign | issue | interpret | supervise | implement | lead | manage | assign
+  | publish | sign | issue | interpret | supervise | implement | lingDao | zhiDao | manage | assign
   | divide | prepare | execute | protect | guarantee | represent | conduct
   | receive | dispatch | recall | announce | mobilize | pardon | succeed | actTemporarily
   | preside | convene | assist | beResponsible | report | research | deliberate | draft
@@ -27,9 +30,19 @@ inductive Action where
   | conclude | takeMeasure | pass | request | mediate
   | exerciseAuthority | exerciseDelegatedAuthority | takeOffice
   | cooperate | constrain | divideResponsibility | exerciseLegislativePower | electReplacement | receiveDefense | translate | useLanguageInProceedings
-  | postpone | extend | undermine
+  | postpone | extend | poHuai
   | suspendPayment | withholdPayment | appropriate | divert
   deriving DecidableEq, Repr
+
+/-- AI: Old spelling of the Chinese action 破坏. This is not another constructor. -/
+@[match_pattern, deprecated Action.poHuai (since := "2026-12-17")]
+abbrev Action.undermine : Action := .poHuai
+
+/-- AI: The legacy tag remains available to callers, but its old uses must
+be disambiguated against the original source. -/
+@[match_pattern, deprecated "Use Action.lingDao for 领导 or Action.zhiDao for 指导, as written in the source."
+  (since := "2026-12-17")]
+abbrev Action.lead : Action := .lingDao
 
 @[legal_auxiliary "动作身份稳定；各条文绑定的解释可随适用时点变化"]
 abbrev TemporalAction := CnLaw.LegalModel.TemporalConcept Action
