@@ -33,19 +33,38 @@ class TerminologyLookup(unittest.TestCase):
         self.assertEqual(["CnLaw"], result["modules"])
         self.assertFalse(result["dirty"])
 
-    def test_a_new_model_can_cite_just_the_closest_candidate(self):
+    def test_one_case_can_support_separate_pairwise_proofs_without_manual_names(self):
         row = self.index["entries"][0]
-        model = {"model": "C", "comparedWith": ["A"], "distinction": "Different evidence requirement"}
+        model = {"model": "C", "distinction": "Different evidence requirement", "differenceProofs": [
+            {"baseline": baseline, "proposed": "C", "term": "first.term"} for baseline in ("A", "B")
+        ]}
         proposed = {**self.index, "entries": [{**row, "models": [*row["models"], model]}]}
-        self.assertEqual([], MODULE.check_new_models(self.index, proposed))
-        model["comparedWith"] = ["unregistered"]
-        self.assertEqual(["C: comparison refers to unknown candidates: unregistered"],
-                         MODULE.check_new_models(self.index, proposed))
-        model["comparedWith"] = []
         self.assertEqual([], MODULE.check_new_models(self.index, proposed))
         model["distinction"] = " "
         self.assertEqual(["C: explain why the existing models do not suffice"],
                          MODULE.check_new_models(self.index, proposed))
+
+    def test_competing_model_needs_a_proof_against_each_prior_candidate(self):
+        row = self.index["entries"][0]
+        model = {"model": "C", "distinction": "Different threshold", "differenceProofs": [
+            {"baseline": "A", "proposed": "C", "term": "first.term"}]}
+        proposed = {**self.index, "entries": [{**row, "models": [*row["models"], model]}]}
+        self.assertEqual(["C: missing typed counterexamples against: B"],
+                         MODULE.check_new_models(self.index, proposed))
+        model["differenceProofs"].append({"baseline": "B", "proposed": "C", "term": "wrong.term"})
+        self.assertEqual(["C: counterexample must name this term, this model and a real candidate",
+                          "C: missing typed counterexamples against: B"],
+                         MODULE.check_new_models(self.index, proposed))
+
+    def test_two_new_candidates_in_one_batch_need_one_pairwise_proof(self):
+        row = self.index["entries"][1]
+        first = {"model": "A"}
+        second = {"model": "B", "distinction": "Different threshold"}
+        proposed = {**self.index, "entries": [{**row, "models": [first, second]}]}
+        self.assertEqual(["second.term: missing typed counterexample between A and B"],
+                         MODULE.check_new_models(self.index, proposed))
+        second["differenceProofs"] = [{"baseline": "A", "proposed": "B", "term": "second.term"}]
+        self.assertEqual([], MODULE.check_new_models(self.index, proposed))
 
     def test_first_candidate_requires_no_imaginary_predecessor(self):
         row = self.index["entries"][1]

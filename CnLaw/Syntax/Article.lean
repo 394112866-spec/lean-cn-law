@@ -181,12 +181,86 @@ def querySelectedAt (term : TermId) (reading : ConceptReading)
       selected.map fun (key, model) => (key, query model.expected now)
   else none
 
+/-- AI: Witness a substantive difference with one shared fact situation and reading context.
+Both outcomes must be known; an unevaluated or unknown result is not a counterexample. -/
+structure DifferenceEvidence where
+  Value : Type
+  Facts : Type
+  Instant : Type
+  Answer : Type
+  baseline : Candidate Value
+  proposed : Candidate Value
+  reading : ConceptReading
+  facts : Facts
+  instant : Instant
+  applicable : ConceptReading → Instant → Facts → Bool
+  query : Value → Instant → Facts → Option Answer
+  before : Answer
+  after : Answer
+  sameTerm : baseline.term = proposed.term
+  distinctModels : baseline.key ≠ proposed.key
+  inScope : applicable reading instant facts = true
+  beforeKnown : query (baseline.bind reading).expected instant facts = some before
+  afterKnown : query (proposed.bind reading).expected instant facts = some after
+  different : before ≠ after
+
+/-- AI: Reuse the occurrence's evaluator and applicability conditions for every comparison. -/
+structure QueryContext (Value Facts Instant Answer : Type) where
+  reading : ConceptReading
+  applies : ConceptReading → Instant → Facts → Bool
+  evaluate : Value → Instant → Facts → Option Answer
+
+/-- AI: Unknown is not an alternative known answer. -/
+def knownDifference (left right : Option Answer) : Prop :=
+  match left, right with
+  | some a, some b => a ≠ b
+  | _, _ => False
+
+/-- AI: The author supplies a single fact witness and a proof about the existing two models. -/
+def QueryContext.distinguish {Value Factual Instant Answer : Type}
+    (context : QueryContext Value Factual Instant Answer)
+    (prior proposed : Candidate Value) (atTime : Instant) (facts : Factual)
+    (evidence : prior.term = proposed.term ∧ prior.key ≠ proposed.key ∧
+      context.applies context.reading atTime facts = true ∧
+      knownDifference
+        (context.evaluate (prior.bind context.reading).expected atTime facts)
+        (context.evaluate (proposed.bind context.reading).expected atTime facts)) :
+    DifferenceEvidence :=
+  match first : context.evaluate (prior.bind context.reading).expected atTime facts,
+      second : context.evaluate (proposed.bind context.reading).expected atTime facts with
+  | some a, some b =>
+    ⟨Value, Factual, Instant, Answer, prior, proposed, context.reading, facts, atTime,
+      context.applies, context.evaluate, a, b, evidence.1, evidence.2.1,
+      evidence.2.2.1, first, second, by simpa [first, second, knownDifference] using evidence.2.2.2⟩
+  | none, _ => False.elim (by simpa [first, knownDifference] using evidence.2.2.2)
+  | _, none => False.elim (by
+      have broken := evidence.2.2.2
+      simp [first, second, knownDifference] at broken)
+
+/-- AI: Only the provenance of a type-checked counterexample enters author discovery. -/
+structure DifferenceLink where
+  private mk ::
+  baseline : Lean.Name
+  proposed : Lean.Name
+  term : TermId
+  source : SourceText
+
+def DifferenceEvidence.link (proof : DifferenceEvidence) : DifferenceLink :=
+  ⟨proof.baseline.key, proof.proposed.key, proof.proposed.term, proof.reading.source⟩
+
 /-- AI: The catalogue carries the named model and its authored scope, not another model instance. -/
 structure Offer where
   declaration : Lean.Name
   proposal : String
   comparedWith : List Lean.Name := []
   distinction : String := ""
+  evidence : List DifferenceLink := []
+
+/-- AI: Register counterexamples with the model, deriving the comparison list from the proofs. -/
+def Offer.withDifferences (proposal distinction : String) (first : DifferenceEvidence)
+    (further : List DifferenceEvidence := []) : Offer :=
+  let proofs := first :: further
+  ⟨first.proposed.key, proposal, proofs.map (·.baseline.key), distinction, proofs.map DifferenceEvidence.link⟩
 
 /-- AI: One discovery record, retaining precise origin independently of its later uses. -/
 structure Entry where
@@ -229,6 +303,11 @@ def toJson (index : List Entry) : Lean.Json :=
     ("proposal", Lean.toJson offer.proposal),
     ("comparedWith", Lean.toJson (offer.comparedWith.map toString)),
     ("distinction", Lean.toJson offer.distinction),
+    ("differenceProofs", .arr (offer.evidence.map fun proof => Lean.Json.mkObj [
+      ("baseline", Lean.toJson (toString proof.baseline)),
+      ("proposed", Lean.toJson (toString proof.proposed)),
+      ("term", Lean.toJson (toString proof.term.declaration)),
+      ("source", Lean.toJson (formatLocation proof.source))]).toArray),
     ("source", Lean.toJson (formatLocation origin.source)),
     ("quotation", Lean.toJson origin.source.quotation),
     ("firstToken", Lean.toJson origin.firstToken), ("tokenCount", Lean.toJson origin.tokenCount)]

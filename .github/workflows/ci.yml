@@ -41,6 +41,9 @@ jobs:
           fi
 
   verify-core:
+    permissions:
+      contents: read
+      actions: read
     needs: scope
     runs-on: ubuntu-latest
     steps:
@@ -158,6 +161,60 @@ jobs:
       - name: Run full formal verification and axiom audit
         if: needs.scope.outputs.docs_only != 'true'
         run: python3 scripts/verify_all.py --stage core-proofs
+
+      - name: Generate and verify the terminology catalogue
+        id: terminology
+        if: needs.scope.outputs.docs_only != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          current="$RUNNER_TEMP/terminology-index.json"
+          git diff --quiet HEAD -- CnLaw CnLaw.lean lakefile.toml lake-manifest.json
+          env -u GH_TOKEN python3 scripts/query_terminology.py --index "$current" --refresh --from-compiled
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            exit 0
+          fi
+          base_sha="$(git rev-parse HEAD^1)"
+          base_dir="$RUNNER_TEMP/terminology-base"
+          mkdir -p "$base_dir"
+          baseline="$base_dir/terminology-index.json"
+          if git cat-file -e "$base_sha:scripts/query_terminology.py"; then
+            run_id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml \
+              --branch main --event push --commit "$base_sha" --status success \
+              --json databaseId --jq '.[0].databaseId // empty')"
+            if [ -z "$run_id" ]; then
+              echo "::error::No successful terminology baseline for $base_sha. Wait for main verification and rerun."
+              exit 1
+            fi
+            gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name terminology-index --dir "$base_dir"
+          else
+            # Only a commit before this catalogue existed can use an empty baseline.
+            if git grep -q -F -e 'register_term_models ' -e 'export_term ' "$base_sha" -- CnLaw; then
+              echo "::error::Terminology declarations exist at the base but the exporter is missing."
+              exit 1
+            fi
+            printf '{"commit":"%s","dirty":false,"modules":["CnLaw"],"entries":[]}\n' "$base_sha" > "$baseline"
+          fi
+          echo "report=true" >> "$GITHUB_OUTPUT"
+          env -u GH_TOKEN python3 scripts/query_terminology.py --index "$current" --expected-base "$base_sha" \
+            --check-new-against "$baseline" | tee "$RUNNER_TEMP/terminology-review.json"
+
+      - name: Upload terminology catalogue
+        if: needs.scope.outputs.docs_only != 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: terminology-index
+          path: ${{ runner.temp }}/terminology-index.json
+          if-no-files-found: error
+
+      - name: Upload terminology comparison
+        if: always() && steps.terminology.outputs.report == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: terminology-review
+          path: ${{ runner.temp }}/terminology-review.json
+          if-no-files-found: error
 
       - name: Require new Semantics architecture on changed files
         if: needs.scope.outputs.docs_only != 'true' && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')

@@ -30,6 +30,33 @@ example : Terminology.querySelectedAt shared source [accepted, localModel]
 example : Terminology.querySelectedAt shared source [omitted]
     (fun _ (_ : Nat) => false) (fun n _ => some n) 0 = none := by decide
 
+-- AI: Discover two distinct answers at the same facts and instant, without a separate model.
+private def fixtureQuery : Terminology.QueryContext Nat Nat Nat Bool :=
+  ⟨source, (fun _ _ facts => facts > 0), fun threshold _ facts => some (decide (threshold ≤ facts))⟩
+
+private def differingCase := fixtureQuery.distinguish accepted localModel 0 2 (by
+  refine ⟨rfl, by decide, rfl, ?_⟩
+  change true ≠ false
+  decide)
+
+private def differingFromOmitted := fixtureQuery.distinguish omitted localModel 0 2 (by
+  refine ⟨rfl, by decide, rfl, ?_⟩
+  change true ≠ false
+  decide)
+
+example : (Terminology.Offer.withDifferences "新模型" "门槛从一或二变为三"
+    differingCase [differingFromOmitted]).comparedWith = [`accepted, `omitted] := rfl
+
+private def phenomenon : ClauseTree Unit :=
+  register_term_models shared models
+    [Terminology.Offer.withDifferences "新模型" "门槛从一或二变为三"
+      differingCase [differingFromOmitted]] =>
+    .word { text := "甲", category := "term", explanation := "测试原文", value := () }
+
+#guard ((phenomenon.termEntries source.source 0).2.flatMap
+  (fun entry => entry.models.flatMap (fun offer => offer.evidence.map (·.baseline)))) ==
+  [`accepted, `omitted]
+
 #guard ((Terminology.lookup terminology_index "工农联盟").map fun (term, options) =>
   (term.tokenCount, options.length)) == [(3, 1)]
 

@@ -257,7 +257,7 @@ formalized_article article1Formalization
                 constitutionalStateNatureComponents.peasantStatus]⟩)
               using_name model =>
             export_term workerPeasantAllianceTerm models [CnLaw.Syntax.Terminology.Offer.mk ``constitutionalStateNatureComponents.constituencies
-                "工人与农民是联盟的构成方向；不把两类人的并集等同于联盟实际成员。" [] ""] =>
+                "工人与农民是联盟的构成方向；不把两类人的并集等同于联盟实际成员。" [] "" []] =>
             .phrase .nominal "「工农联盟」是一个整体；展开内部构词不等于把它认定为两个集合的并集。" [
               .phrase .coordination "「工」和「农」并列，分别指工人和农民。" [
                 .word (CnLaw.Syntax.classifiedComponent "工" "指工人，复用「工人阶级」中的同一个时变身份。"
@@ -286,7 +286,7 @@ formalized_article article1Formalization
               (Value := fun _ => PoliticalSystem) (·.politicalSystem)).classifiedFixedLeaf
               "的" "把人民民主专政制度标记为同一国家的性质。" .fromSyntax [⟨"修饰范围", "只把人民民主专政这一制度归为同一国家的性质。"⟩] [.conclusion, .scopeFacets]],
         (export_term socialismTerm models [CnLaw.Syntax.Terminology.Offer.mk ``constitutionalStateNatureComponents.socialistClassification
-            "用社会主义性质作制度归类条件，不由该条件推定任何具体制度在某时点实行。" [] ""] =>
+            "用社会主义性质作制度归类条件，不由该条件推定任何具体制度在某时点实行。" [] "" []] =>
         model_phrase socialistClassification : IdeologicalSystemClass := socialistSystemClass using_name _classification =>
         (model_word ideology : IdeologyId := IdeologyId.socialism =>
           ⟨"社会主义", "ideology", "此词项引用同一时变社会主义概念；具体含义按查询时点和法源取得。", .temporalConcept ideology, [⟨"概念范围", "指国家性质中的时变社会主义概念，具体含义按时点和法源核对，不指制度集合。"⟩], [.conclusion, .scopeFacets]⟩)),

@@ -13,12 +13,13 @@ def git(*args: str) -> str:
     return subprocess.check_output(["git", *args], text=True, encoding="utf-8").strip()
 
 
-def refresh(path: Path, modules: list[str]) -> None:
+def refresh(path: Path, modules: list[str], *, from_compiled: bool = False) -> None:
     if any(not re.fullmatch(r"CnLaw(?:\.[A-Za-z_][A-Za-z0-9_]*)*", m) for m in modules):
         raise ValueError("expected a CnLaw module name")
     revision = git("rev-parse", "HEAD")
     dirty = bool(git("status", "--porcelain", "--", "CnLaw", "CnLaw.lean", "lakefile.toml", "lake-manifest.json"))
-    subprocess.run(["lake", "build", *modules], check=True, stdout=sys.stderr)
+    if not from_compiled:
+        subprocess.run(["lake", "build", *modules], check=True, stdout=sys.stderr)
     source = "".join(f"import {m}\n" for m in modules) + (
         "import CnLaw.Syntax.Article\nopen CnLaw.Syntax\n"
         "#eval IO.println (Terminology.toJson terminology_index).compress\n"
@@ -68,19 +69,36 @@ def check_new_models(base: dict, proposed: dict) -> list[str]:
     problems = []
     for entry in proposed["entries"]:
         existing = prior.get(entry["id"], set())
-        seen = set()
+        names = [m["model"] for m in entry["models"]]
+        if len(names) != len(set(names)):
+            problems.append(f"{entry['id']}: duplicate candidate identity")
+        fresh = set(names) - existing
+        compared_pairs: set[frozenset[str]] = set()
         for model in entry["models"]:
             key = model["model"]
-            if key in seen:
-                problems.append(f"{entry['id']}: duplicate candidate {key}")
-            seen.add(key)
-            if key in existing or not existing:
+            if key not in fresh:
                 continue
-            compared = set(model.get("comparedWith", []))
-            if unknown := sorted(compared - existing):
+            proofs = model.get("differenceProofs", [])
+            available = existing | (fresh - {key})
+            if unknown := sorted(set(model.get("comparedWith", [])) - available):
                 problems.append(f"{key}: comparison refers to unknown candidates: {', '.join(unknown)}")
-            if not model.get("distinction", "").strip():
+            if (existing or proofs) and not model.get("distinction", "").strip():
                 problems.append(f"{key}: explain why the existing models do not suffice")
+            covered = set()
+            for proof in proofs:
+                older = proof.get("baseline")
+                if (older not in available or proof.get("proposed") != key
+                        or proof.get("term") != entry["id"]):
+                    problems.append(f"{key}: counterexample must name this term, this model and a real candidate")
+                else:
+                    covered.add(older)
+                    compared_pairs.add(frozenset((key, older)))
+            if missing := sorted(existing - covered):
+                problems.append(f"{key}: missing typed counterexamples against: {', '.join(missing)}")
+        for i, left in enumerate(sorted(fresh)):
+            for right in sorted(fresh)[i + 1:]:
+                if frozenset((left, right)) not in compared_pairs:
+                    problems.append(f"{entry['id']}: missing typed counterexample between {left} and {right}")
     return problems
 
 
@@ -106,12 +124,14 @@ def main() -> None:
     parser.add_argument("--index", type=Path, default=Path(".lake/terminology.json"))
     parser.add_argument("--refresh", action="store_true", help="rebuild and export an index")
     parser.add_argument("--module", action="append", help="limit the refresh to named modules")
+    parser.add_argument("--from-compiled", action="store_true",
+                        help="skip building only after verification has built this exact checkout")
     parser.add_argument("--check-new-against", type=Path, help="check new models against a clean baseline index")
     parser.add_argument("--expected-base", help="reject a baseline with a different commit SHA")
     parser.add_argument("term", nargs="?")
     args = parser.parse_args()
     if args.refresh:
-        refresh(args.index, args.module or ["CnLaw"])
+        refresh(args.index, args.module or ["CnLaw"], from_compiled=args.from_compiled)
     if args.expected_base and not args.check_new_against:
         parser.error("--expected-base requires --check-new-against")
     if args.check_new_against:
