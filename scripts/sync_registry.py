@@ -29,8 +29,9 @@ import re
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
+from generation import import_hierarchy
 import practice_portal
 from law_departments import DEPARTMENT_NAMES
 from topic_base import TopicBaseError, read_base_file as _git_show_optional
@@ -197,6 +198,26 @@ def render_cnlaw_root(root: Path = ROOT) -> str:
         "-/",
     ]
     return "\n".join(imports + footer) + "\n"
+
+
+
+def render_cnlaw_import_hierarchy(
+    root: Path = ROOT,
+    *,
+    group_directory: Callable[[tuple[str, ...]], bool] | None = None,
+) -> dict[Path, str]:
+    """Prepare import-only files for a directory registry, without writing anything."""
+    leaves = [
+        module
+        for module in discover_cnlaw_modules(root)
+        if not import_hierarchy.is_owned(import_hierarchy.module_path(root, module))
+    ]
+    graph = import_hierarchy.plan_imports(root, leaves, group_directory)
+    import_hierarchy.validate_imports(root, leaves, graph, strip_lean_comments_and_strings)
+    return {
+        import_hierarchy.module_path(root, module): import_hierarchy.render_imports(deps)
+        for module, deps in graph.items()
+    }
 
 
 def validate_semantics_reachability(
