@@ -105,6 +105,7 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
         (category == `articleStaticModelSpec && ["defining_model", "compose_model"].contains keyword) ||
         (category == `command && keyword == "formalized_article") ||
         (category == `term && ["model_word", "model_phrase", "source_named"].contains keyword))) ||
+      (articleGrammar && category == `articleEditionScope && ["at", "only_cited_edition"].contains keyword) ||
       (clauseGrammar && category == `command && keyword == "reviewed_clause") ||
       (editionGrammar && ((category == `editionIdentityRow && keyword == "|") ||
         (category == `editionHistoryAlias && keyword == "legacy_suffix") ||
@@ -112,7 +113,7 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
         (category == `editionDateGroup && keyword == "") ||
         (category == `command && ["edition_keys", "edition_family"].contains keyword))) then return #[]
   if kind == ``Parser.Command.syntaxCat &&
-      ((articleGrammar && [`articleSentenceSpec, `articleStaticModelSpec].contains cmd[2].getId) ||
+      ((articleGrammar && [`articleSentenceSpec, `articleStaticModelSpec, `articleEditionScope].contains cmd[2].getId) ||
        (editionGrammar && #[`editionIdentityRow, `editionHistoryAlias, `editionDatePair, `editionDateGroup].contains cmd[2].getId)) then return #[]
   if kind == `Lean.Parser.Command.macro_rules then
     let alternatives := cmd[5][0].getArgs

@@ -378,8 +378,7 @@ formalized_article article1Formalization
           let period := (partyLeadershipReading.editionContext).window
           PropertyPeriod.ofDays period.begins (period.ending.map Prod.fst)
         basis := .interpreted partyLeadershipReading }
-  at .retained (Versioned.editionsAtCitation editionFamily partyLeadershipReading.source)
-    in editionFamily history_as article1LeadershipHistory :=
+  only_cited_edition history_as article1LeadershipHistory :=
     let qualification : DegreeQualification :=
       ⟨⟨partyLeadershipStatement.expected.key.1, [partyLeadershipStatement.reading]⟩,
         ⟨partyLeadershipStatement.expected.key.2, [partyLeadershipStatement.reading]⟩⟩

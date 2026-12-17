@@ -479,6 +479,15 @@ declare_syntax_cat articleSentenceSpec
 declare_syntax_cat articleStaticModelSpec
 syntax (name := articleNamedSource) "source_named " ident " := " term:max : term
 
+/-- AI: Read the author's named source, with or without its enclosing parentheses. -/
+private def namedSource? (reading : TSyntax `term) : Option (TSyntax `ident × TSyntax `term) :=
+  let source := match reading with
+    | `(($wrapped:term)) => wrapped
+    | _ => reading
+  match source with
+  | `(source_named $name:ident := $evidence:term) => some (name, evidence)
+  | _ => none
+
 /-- AI: A sentence may name the reading it declares for reuse by its own nodes
 and by a later sentence. A named reading also exposes its retained variants for
 the exact family and editions bound by this sentence. -/
@@ -486,12 +495,7 @@ private def bindNamedSource (reading : TSyntax `term) (family : TSyntax `ident) 
     (articleWindows : Option ((TSyntax `ident) × (TSyntax `term)))
     (commands : Array (TSyntax `command)) :
     MacroM (TSyntax `term × Array (TSyntax `command)) := do
-  let source := match reading with
-    | `(($wrapped:term)) => wrapped
-    | _ => reading
-  if source.raw.isOfKind `CnLaw.Syntax.articleNamedSource then
-    let `(source_named $name:ident := $evidence:term) := source
-      | Macro.throwErrorAt reading "invalid named sentence source"
+  if let some (name, evidence) := namedSource? reading then
     let declaration ← `(private def $name : CnLaw.LegalModel.ConceptReading := $evidence)
     let retained := mkIdentFrom name (name.getId.str "retained")
     let history ← `(@[legal_auxiliary "AI: apply the sentence's declared retention to its source reading"]
@@ -600,11 +604,14 @@ private partial def bindModelPhrases (mapping : Name) (tree : Syntax) :
   | other => return (other, #[])
 
 syntax "syntax_clause " term (" subreadings_by " term)? (" syntax_bindings " term)? " => " command : articleSentenceSpec
+declare_syntax_cat articleEditionScope
+syntax " at " "." &"retained " term " in " ident : articleEditionScope
+syntax " only_cited_edition " : articleEditionScope
 syntax (name := articleTreeSpec) "syntax_tree " ident " : " term
   (" deriving_model " ident " (" ident " : " term ")" &" returns " term
     " source_reading " term " from_nodes " ident+ " with_value " term " review_at " term:max)?
   (articleStaticModelSpec)?
-  (" of " term:max)? (" at " "." &"retained " term " in " ident)?
+  (" of " term:max)? (articleEditionScope)?
   " history_as " ident (" aliases_by_edition " term)?
   (&" review_using " term:max)?
   (" with_review_adapter " ident)? (" subreadings_by " term)? (" syntax_bindings " term)?
@@ -664,16 +671,41 @@ macro_rules
           $[deriving_model $model:ident ($instant:ident : $index:term) returns $valueType:term
             source_reading $reading:term from_nodes $temporalSlots:ident* with_value $value:term review_at $reviewIndex:term]?
           $[$staticSpec:articleStaticModelSpec]?
-          $[of $existingBase:term]? $[at .retained $explicitEditions:term in $explicitFamily:ident]?
+          $[of $existingBase:term]? $[$editionScope:articleEditionScope]?
           history_as $history:ident $[aliases_by_edition $names:term]?
           $[review_using $inlineAdapter:term]?
           $[with_review_adapter $adapter:ident]? $[subreadings_by $extract:term]?
           $[syntax_bindings $put:term]? $[field_references $refs:term]?
           $[review_norm_structure $comparison:ident for $normModel:ident]? := $tree:term) =>
-        let (editions, family) ← match explicitEditions, explicitFamily, retainedFamily with
-          | some editions, some family, _ => pure (editions, family)
-          | none, none, some family => pure ((⟨declared.raw⟩ : TSyntax `term), family)
-          | _, _, _ => Macro.throwErrorAt item "specify the retained editions on the article or this sentence"
+        let (editions, family) ← match editionScope with
+          | some scope =>
+            match scope with
+            | `(articleEditionScope| at .retained $editions:term in $family:ident) =>
+              pure (editions, family)
+            | `(articleEditionScope| only_cited_edition) =>
+              let some family := retainedFamily |
+                Macro.throwErrorAt scope "only_cited_edition requires an article edition family"
+              let authoredReading := reading.orElse fun _ => staticSpec.bind fun spec =>
+                match spec with
+                | `(articleStaticModelSpec|
+                    defining_model $_:ident returns $_:term source_reading $source:term assembled_value $_:term) =>
+                  some source
+                | `(articleStaticModelSpec|
+                    compose_model $_:ident returns $_:term source_reading $source:term
+                      from_phrase $_:ident : $_:term := $_:term with_value $_:term) => some source
+                | `(articleStaticModelSpec|
+                    compose_model $_:ident returns $_:term source_reading $source:term
+                      from_nodes $_:ident* with_value $_:term) => some source
+                | _ => none
+              let some (source, _) := authoredReading.bind namedSource? |
+                Macro.throwErrorAt item "only_cited_edition requires a source_named on this sentence"
+              let editions ← `(CnLaw.LegalModel.Versioned.editionsAtCitation $family ($source).source)
+              pure (editions, family)
+            | _ => Macro.throwErrorAt scope "unsupported sentence edition scope"
+          | none =>
+            let some family := retainedFamily |
+              Macro.throwErrorAt item "specify the retained editions on the article or this sentence"
+            pure ((⟨declared.raw⟩ : TSyntax `term), family)
         if reviewFamily.isNone then reviewFamily := some family
         let names ← match names with
           | some explicit => pure explicit
