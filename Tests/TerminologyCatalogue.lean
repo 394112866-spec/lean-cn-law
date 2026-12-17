@@ -65,4 +65,43 @@ private def phenomenon : ClauseTree Unit :=
 #guard ((Terminology.lookup terminology_index "社会主义").map fun (term, options) =>
   (term.tokenCount, options.length)) == [(1, 1)]
 
+-- AI: Both readings have a determined set at the same instant; a different
+-- known socialist system is included by the general reading but not by the singleton.
+open CnLaw.Semantics.Constitution.StateInstitutions CnLaw.Semantics.Shared.PoliticalConcepts in
+example (f : Article1ProtectionTargetCase Int)
+    (actual : PoliticalSystemId)
+    (general restricted : PoliticalSystemSet)
+    (_generalKnown : Article1ProtectionTarget.socialistClass.setsAtInstant
+      f.clock f.classification f.knownMembersAt f.choice f.chineseChoice f.systemFacts f.instant general)
+    (restrictedKnown : Article1ProtectionTarget.chineseSystemAtDate.setsAtInstant
+      f.clock f.classification f.knownMembersAt f.choice f.chineseChoice f.systemFacts f.instant restricted)
+    (currentKnown : Facts.uniqueVerifiedValueAt f.systemFacts f.classification.sourceValid
+      fundamentalSystemStatement.expected.owner.id .inUse f.instant = some actual)
+    (included : general f.target) (distinctSystem : f.target ≠ actual) :
+    general f.target ∧ ¬ restricted f.target := by
+  refine ⟨included, ?_⟩
+  rintro member
+  obtain ⟨_, system, _, _, current, _, _, _, _, rfl⟩ := restrictedKnown
+  have same : system = actual := Option.some.inj (current.symm.trans currentKnown)
+  exact distinctSystem (member.trans same)
+
+-- AI: An explicit negative is required; missing data cannot witness a difference.
+open CnLaw.Organization CnLaw.Objects CnLaw.Semantics.Shared.LegalIdentityRelations in
+example :
+    let org : OrgId := ⟨"synthetic-organisation"⟩
+    let person : PersonId := ⟨"synthetic-person"⟩
+    let jurisdiction : OrgId := ⟨"synthetic-jurisdiction"⟩
+    let basis := PropertyBasis.recorded source.source
+    let records : IdentityHistory Bool CnLaw.LawSource.SourceText :=
+      ⟨[⟨person, jurisdiction, false, ⟨id⟩, basis⟩],
+       [⟨org, jurisdiction, false, ⟨id⟩, basis⟩]⟩
+    let classify := fun (scope : ActorIdentityScope) instant actor =>
+      scope.conditionAtInstant records (fun _ _ => false) instant actor
+    classify {} true (.inl org) = .established ∧
+      classify { registrationIn := some jurisdiction } true (.inl org) = .excluded ∧
+      classify {} true (.inr person) = .established ∧
+      classify { nationalityOf := some jurisdiction } true (.inr person) = .excluded ∧
+      classify { nationalityOf := some jurisdiction } false (.inr person) =
+        .requires (.nationality person jurisdiction) := ⟨rfl, rfl, rfl, rfl, rfl⟩
+
 end CnLaw.TerminologyCatalogueChecks

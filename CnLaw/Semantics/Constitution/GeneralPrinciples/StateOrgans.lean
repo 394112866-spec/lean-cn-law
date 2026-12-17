@@ -310,7 +310,15 @@ formalized_article article1Formalization
       from_nodes classification owner role
   history_as article1FundamentalSystemHistory :=
     .phrase .sentence "用「是」把社会主义制度与中华人民共和国的根本制度联系起来。" [
-      .phrase .nominal "「社会主义」在左侧限定所指的制度范围。" [
+      (model_phrase socialismInterpretations :
+          (CnLaw.Syntax.Terminology.Candidate Article1ProtectionTarget ×
+            CnLaw.Syntax.Terminology.Candidate Article1ProtectionTarget) :=
+          (⟨constitutionalStateNatureComponents.socialismTerm,
+              `article1SocialismGeneral, fun _ => .socialistClass⟩,
+           ⟨constitutionalStateNatureComponents.socialismTerm,
+              `article1SocialismAtDate, fun _ => .chineseSystemAtDate⟩)
+          using_name _interpretations =>
+        .phrase .nominal "「社会主义」在左侧限定所指的制度范围。" [
         (use_term constitutionalStateNatureComponents.socialismTerm =>
         .word ⟨"社会主义", "setCriterion", "词项表示时变概念对象；按实际时点另查既有通用解释，不把查询结果当作词项的类型。", (.temporalConcept constitutionalStateNatureComponents.ideology), [⟨"概念范围", "指首句用于制度归类的时变社会主义概念，不是制度集合本身。"⟩], [.conclusion, .scopeFacets]⟩),
         (model_word classification : IdeologicalSystemClass := socialistSystemClass
@@ -322,7 +330,7 @@ formalized_article article1Formalization
             (fun _ => constitutionalStateNatureComponents.socialistClassification)).bind fundamentalSystemReading
           ⟨"制度", "system", "指延续于该短语中的制度分类；整组制度的判定在「社会主义制度」短语核查。", (.term chosen.expected),
           [⟨"概念范围", "区分制度归类条件与按条件求得的制度集合。"⟩], [.conclusion, .scopeFacets]⟩)]
-        (some ``socialistSystemSetAt),
+        (some ``socialistSystemSetAt)),
       .phrase .predicate "述部把制度集合与中华人民共和国的根本制度属性相联系；不产生单个制度等同于集合的结论。" [
         .word ⟨"是", "relation", "在该句的沿用效力范围内按时点比较：按该时点所选解释得到的社会主义制度集合，与根本制度集合相等。",
           (.termWithExamples (fun (socialist fundamental : PoliticalSystemSet) => socialist = fundamental) [
@@ -508,7 +516,8 @@ formalized_article article1Formalization
                   reading.setsAtInstant c.clock c.classification c.knownMembersAt
                     c.choice c.chineseChoice c.systemFacts c.instant members ∧ members c.target
 
-              let protectionTargetCandidate (tag conclusion note : String) (reading : Article1ProtectionTarget) :
+              let protectionTargetCandidate (tag conclusion note : String)
+                  (model : CnLaw.Syntax.Terminology.Candidate Article1ProtectionTarget) :
                   ConceptReading × Candidate (Article1ProtectionTargetCase Int) :=
                 ⟨{ fundamentalSystemProhibition.reading with
                     conclusion := conclusion
@@ -520,18 +529,20 @@ formalized_article article1Formalization
                     methods := [.literal, .systematic]
                     basis := { kind := .statutoryText, sourceTitle := "中华人民共和国宪法第1条第2款" }
                     status := .unverified
-                    applies := targetScope reading
-                    holds := targetScope reading }⟩
+                    applies := targetScope (model.bind fundamentalSystemProhibition.reading).expected
+                    holds := targetScope (model.bind fundamentalSystemProhibition.reading).expected }⟩
 
               let general : LegalModel (Candidate (Article1ProtectionTargetCase Int)) :=
                 let c := protectionTargetCandidate "art1.2.system.general" "社会主义制度集合中的任何制度"
-                  "沿用首句同一个按时点选择的社会主义解释和归类判据；每个选择单独判断，不限定为中国当时的一项制度。" .socialistClass
+                  "沿用首句同一个按时点选择的社会主义解释和归类判据；每个选择单独判断，不限定为中国当时的一项制度。"
+                  fundamentalSystemComponents.socialismInterpretations.1
                 ⟨c.1, c.2⟩
 
               let restricted : LegalModel (Candidate (Article1ProtectionTargetCase Int)) :=
                 let candidate := protectionTargetCandidate "art1.2.system.chinese-characteristics-at-date"
                   "行为时点的中国特色社会主义制度"
-                  "把同款2018年新增中句作为此限缩读法的体系解释依据，不表示中句已明定限缩。须另证行为时点实行的制度及两项归类。" .chineseSystemAtDate
+                  "把同款2018年新增中句作为此限缩读法的体系解释依据，不表示中句已明定限缩。须另证行为时点实行的制度及两项归类。"
+                  fundamentalSystemComponents.socialismInterpretations.2
                 ⟨{ candidate.1 with
                     methods := [.systematic]
                     scopeEffect := some .restricted
