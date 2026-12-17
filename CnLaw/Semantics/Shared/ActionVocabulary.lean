@@ -35,7 +35,7 @@ inductive Action where
   deriving DecidableEq, Repr
 
 /-- AI: Old spelling of the Chinese action 破坏. This is not another constructor. -/
-@[match_pattern, deprecated Action.poHuai (since := "2026-12-17")]
+@[match_pattern]
 abbrev Action.undermine : Action := .poHuai
 
 /-- AI: The legacy tag remains available to callers, but its old uses must
@@ -44,12 +44,16 @@ be disambiguated against the original source. -/
   (since := "2026-12-17")]
 abbrev Action.lead : Action := .lingDao
 
-/-- AI: Old English name for 提名. -/
-@[match_pattern, deprecated Action.tiMing (since := "2026-12-17")]
+/-- AI: Alternate code spelling for the same 提名 action, not a second identity. -/
+@[match_pattern]
 abbrev Action.nominate : Action := .tiMing
 
-/-- AI: Old English name for 补选. -/
-@[match_pattern, deprecated Action.buXuan (since := "2026-12-17")]
+/-- AI: 提议 is distinct from submitting or filing a document. -/
+@[match_pattern]
+abbrev Action.propose : Action := .tiYi
+
+/-- AI: Alternate code spelling for the same 补选 action. -/
+@[match_pattern]
 abbrev Action.electReplacement : Action := .buXuan
 
 @[legal_auxiliary "动作身份稳定；各条文绑定的解释可随适用时点变化"]
