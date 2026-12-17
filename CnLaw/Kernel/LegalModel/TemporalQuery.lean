@@ -68,12 +68,38 @@ def sourcedSetEqualityAt {Instant Member : Type} (active : Instant → Prop) (le
     (right : Instant → Option (Member → Prop)) (instant : Instant) : Prop :=
   active instant ∧ ∃ l r : Member → Prop, left instant l ∧ right instant = some r ∧ l = r
 
+/-- AI: A scoped object quantifier. The domain is a resolved predicate,
+not missing evidence. Its body can bind another, possibly dependent, domain. -/
+inductive ScopeQuantifier where
+  | universal
+  | existential
+  deriving DecidableEq
+
+/-- AI: Universal quantification guards the body; existential quantification
+requires a witness satisfying both the domain and the body. -/
+def ScopeQuantifier.holds (quantifier : ScopeQuantifier) {α : Type u}
+    (domain body : α → Prop) : Prop :=
+  match quantifier with
+  | .universal => ∀ subject, domain subject → body subject
+  | .existential => ∃ subject, domain subject ∧ body subject
+
+/-- AI: A norm applies to a resolved target set, with the statutory subject
+scope inside that evidence boundary. Neither the witness for the target set
+nor the validity test is an authored statutory quantifier. -/
+def scopedConductAt {Instant Target Actor Action : Type}
+    (subjectQuantifier : ScopeQuantifier) (active : Instant → Prop)
+    (targets : Instant → (Target → Prop) → Prop) (eligible : Instant → Actor → Prop)
+    (action : Action) (normative : Instant → Actor → Action → Target → Prop)
+    (instant : Instant) : Prop :=
+  active instant ∧ ∃ members : Target → Prop, targets instant members ∧
+    subjectQuantifier.holds (eligible instant) (fun actor =>
+      ScopeQuantifier.universal.holds members (normative instant actor action))
+
 /-- 给定时间、对象和主体范围的全称禁止。内核不规定具体主体、行为或客体。 -/
 def scopedProhibitionAt {Instant Target Actor Action : Type} (active : Instant → Prop) (targets : Instant → (Target → Prop) → Prop)
     (eligible : Instant → Actor → Prop) (action : Action)
     (prohibited : Instant → Actor → Action → Target → Prop) (instant : Instant) : Prop :=
-  active instant ∧ ∃ members : Target → Prop, targets instant members ∧
-    ∀ actor, eligible instant actor → ∀ target, members target → prohibited instant actor action target
+  scopedConductAt .universal active targets eligible action prohibited instant
 
 /-- An individual prohibition query retains unresolved actor evidence as a typed condition.
 It does not invent a fact or decide whether the alleged conduct occurred. -/

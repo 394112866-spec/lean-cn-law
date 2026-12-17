@@ -1,6 +1,7 @@
 import CnLaw.Kernel.LegalModel.EditionBindings
 import CnLaw.Kernel.LegalModel.StructuredProjection
 import CnLaw.Kernel.LegalModel.TemporalQuery
+import CnLaw.Kernel.Norm
 import CnLaw.Kernel.TemporalPersonCollection
 import CnLaw.Syntax.Projection
 import CnLaw.Syntax.Continuity
@@ -152,13 +153,6 @@ structure Article1StateNatureAssertion (Group : Type) where
 
 @[legal_model, legal_non_action] inductive FundamentalSystemSubject where
   | organization | person deriving DecidableEq
-
-@[legal_model, legal_non_action] structure SystemProhibitionRule where
-  normState : OrgId
-  action : Action
-  systemKind : IdeologicalSystemClass
-  deriving DecidableEq
-
 
 /-- 行为主体是具体的组织或个人，不是两个类别标签。 -/
 @[legal_model] abbrev SystemProhibitionActor := OrgId ⊕ CnLaw.Objects.PersonId
@@ -403,7 +397,7 @@ formalized_article article1Formalization
         ("必要依据", "同款新增中句须在该时点有效；无有效属性记录不视为否定。")])
 
   syntax_tree fundamentalSystemProhibitionComponents : ReviewTypeBinding
-    compose_model fundamentalSystemProhibition returns SystemProhibitionRule
+    compose_model fundamentalSystemProhibition
       source_reading (source_named systemProhibitionReading :=
       {
         aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
@@ -411,8 +405,7 @@ formalized_article article1Formalization
         methods := [.literal],conclusion := "任何组织或者个人均不得破坏社会主义制度。"
         scopeNote := "是否构成具体破坏及法律责任须另依法源认定。"
         externalFacts := ["具体行为及适用法律的破坏行为认定。"] })
-      from_nodes action
-      with_value ⟨fundamentalSystemStatement.expected.owner.id, action.id, fundamentalSystemComponents.classification⟩
+      from_nodes modality subjectQuantifier action
   history_as article1ProhibitionHistory
  :=
     -- AI：限缩解释依赖同款新增中句；这里仅核实语境，不把前句结论强加给末句。
@@ -454,8 +447,9 @@ formalized_article article1Formalization
         (subjectMatches kind identity)
         (fun facts =>
           article1Formalization.retainedWindow.inForceAt facts.clock facts.instant ∧
-          facts.conduct.state = base.expected.normState ∧ facts.conduct.action = base.expected.action ∧
-          facts.conduct.target = base.expected.systemKind)
+          facts.conduct.state = fundamentalSystemStatement.expected.owner.id ∧
+          facts.conduct.action = base.expected.action.id ∧
+          facts.conduct.target = fundamentalSystemStatement.expected.classification)
     let actorWord (text meaning : String) (kind : FundamentalSystemSubject)
         (generalId generalConclusion generalNote : String) (restriction : ActorIdentityScope)
         (restrictedId restrictedConclusion restrictedNote : String) (facets : List ReviewScopeFacet) :=
@@ -468,12 +462,15 @@ formalized_article article1Formalization
         (fun source facts => article1Formalization.sourceInForceAt facts.clock facts.instant source = true) first second
     .phrase .sentence "整句禁止所述主体破坏所指的社会主义制度；主体条件与制度范围可以分别解释。" [
       .phrase .predicate "「禁止」作用于其后的行为描述，不是在枚举两类主体的处罚。" [
-        (ClauseTree.word ⟨"禁止", "modality", "这条禁令属于中华人民共和国宪法；针对后述行为，不把中华人民共和国当作破坏行为的主体。", (.term fundamentalSystemProhibition.expected), (prohibitionScope true), [.conclusion, .scopeFacets]⟩).scopeInContext context (prohibitionScope false),
+        (model_word modality : CnLaw.NKind := .prohibition =>
+          ⟨"禁止", "modality", "这条禁令属于中华人民共和国宪法；针对后述行为，不把中华人民共和国当作破坏行为的主体。",
+            (.term modality), (prohibitionScope true), [.conclusion, .scopeFacets]⟩).scopeInContext context (prohibitionScope false),
         .phrase .nominal "「任何」限定其后的主体范围，不修饰制度。" [
-          .word ⟨"任何", "quantifier", "Lean 以 ∀ 量化满足所选条件的每个具体组织或个人；该禁止属于中华人民共和国宪法，不预先选定制度的指称范围。",
-            (.polymorphicTerm ``prohibitionThroughout),
-            [⟨"量化", "逐一覆盖该解释下的具体组织或个人，而不是只比较两个主体类别。"⟩,
-            ⟨"条件", "限缩时核对行为时点的组织登记或个人国籍；未核事实保留为具体条件。"⟩], [.conclusion, .scopeFacets]⟩,
+          (model_word subjectQuantifier : ScopeQuantifier := .universal =>
+            ⟨"任何", "quantifier", "Lean 以 ∀ 量化满足所选条件的每个具体组织或个人；该禁止属于中华人民共和国宪法，不预先选定制度的指称范围。",
+              (.term (subjectQuantifier.holds (α := SystemProhibitionActor))),
+              [⟨"量化", "逐一覆盖该解释下的具体组织或个人，而不是只比较两个主体类别。"⟩,
+              ⟨"条件", "限缩时核对行为时点的组织登记或个人国籍；未核事实保留为具体条件。"⟩], [.conclusion, .scopeFacets]⟩),
           .phrase .coordination "「或者」把组织与个人连接为可分别满足的主体分支。" [
             actorWord "组织" "一种主体类别，不是某个具名组织。" .organization
               "art1.2.organization.all" "所有组织" "不以在中国注册为主体条件。"
@@ -585,7 +582,7 @@ formalized_article article1Formalization
         (instant : Instant) (members : PoliticalSystemSet) : Prop :=
       ∃ (system : PoliticalSystemId) (socialist chinese : PoliticalSystemSet),
         Facts.uniqueVerifiedValueAt systemFacts classification.sourceValid
-          fundamentalSystemProhibition.expected.normState .inUse instant = some system ∧
+          fundamentalSystemStatement.expected.owner.id .inUse instant = some system ∧
         socialistSystemSetAt classification knownMembersAt choice instant socialist ∧
         classification.membersAt knownMembersAt .socialismWithChineseCharacteristics chineseChoice
           (fun _ selected => selected.criterion) instant chinese ∧
@@ -620,7 +617,7 @@ formalized_article article1Formalization
         (systemFacts : Facts Instant OrgId SystemRole PoliticalSystemId)
         (verified : chineseSystemMembersAt classification knownMembersAt choice chineseChoice systemFacts instant members)
         (identity : Facts.uniqueVerifiedValueAt systemFacts classification.sourceValid
-          fundamentalSystemProhibition.expected.normState .inUse instant = some system) :
+          fundamentalSystemStatement.expected.owner.id .inUse instant = some system) :
         fundamentalSystemsAt facts classification.sourceValid instant = some (· = system) := by
       obtain ⟨actualSystem, socialist, chinese, recordedSystem, _, _, _, _, singleton⟩ := verified
       cases Option.some.inj (recordedSystem.symm.trans identity)
@@ -664,10 +661,14 @@ formalized_article article1Formalization
         (nationality : Instant → Nationality)
         (prohibited : Instant → SystemProhibitionActor → Action → PoliticalSystemId → Prop)
         (instant : Instant) : Prop :=
-      scopedProhibitionAt (article1Formalization.retainedWindow.inForceAt clock)
-        (reading.setsAtInstant clock classification knownMembersAt choice chineseChoice systemFacts)
-        (fun t => scope.eligible (registration t) (nationality t))
-        fundamentalSystemProhibition.expected.action prohibited instant
+      let rule := fundamentalSystemProhibition.expected
+      match rule.modality with
+      | .prohibition =>
+          scopedConductAt rule.subjectQuantifier (article1Formalization.retainedWindow.inForceAt clock)
+            (reading.setsAtInstant clock classification knownMembersAt choice chineseChoice systemFacts)
+            (fun t => scope.eligible (registration t) (nationality t))
+            rule.action.id prohibited instant
+      | _ => False
 
     @[legal_auxiliary "个案复用末句的客体字段，缺少身份事实时保留对应条件"]
     def prohibitionCaseAt
@@ -680,9 +681,13 @@ formalized_article article1Formalization
         (identitySourceValid : CnLaw.LawSource.SourceText → Instant → Bool)
         (instant : Instant) (actor : SystemProhibitionActor) (action : Action) (system : PoliticalSystemId) :
         ConditionalApplicability IdentityRequirement :=
-      scopedCaseAt (article1Formalization.retainedWindow.inForceAt clock)
+      let rule := fundamentalSystemProhibition.expected
+      scopedCaseAt (fun instant =>
+          match rule.modality with
+          | .prohibition => article1Formalization.retainedWindow.inForceAt clock instant
+          | _ => False)
         (reading.setsAtInstant clock classification knownMembersAt choice chineseChoice systemFacts)
-        fundamentalSystemProhibition.expected.action (scope.conditionAtInstant history (fun r t => identitySourceValid r.source t))
+        rule.action.id (scope.conditionAtInstant history (fun r t => identitySourceValid r.source t))
         instant actor action system
 
     @[legal_auxiliary "在已核对的沿用窗口内对任意时点量化"]
