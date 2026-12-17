@@ -211,6 +211,12 @@ def statusAtInstant (w : ProvisionWindow) (clock : EditionClock Instant)
     (instant : Instant) : ValidityStatus :=
   w.statusAt (clock.legalDay instant)
 
+/-- AI: The caller supplies the instant and its legal clock. An author uses the
+declared window without specifying how to convert an instant or compare dates. -/
+def inForceAt (w : ProvisionWindow) (clock : EditionClock Instant)
+    (instant : Instant) : Prop :=
+  w.statusAtInstant clock instant = .inForce
+
 @[simp] theorem statusAtInstant_dateClock (w : ProvisionWindow) (day : Day) :
     w.statusAtInstant dateClock day = w.statusAt day :=
   rfl

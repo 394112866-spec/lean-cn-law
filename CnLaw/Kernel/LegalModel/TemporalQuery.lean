@@ -4,6 +4,29 @@ import CnLaw.Kernel.LegalModel.EditionBindings
 namespace CnLaw.LegalModel
 open LawSource
 
+/-- AI: Only the law source is looked up by legal day; factual records keep the
+case's original instant and their own precision. -/
+def sourceEvidenceAt (validity : Provision → Option TemporalValidity.ProvisionWindow)
+    (clock : TemporalValidity.EditionClock Instant)
+    (source : SourceText) (instant : Instant) : Bool :=
+  sourceInForce validity (clock.legalDay instant) source
+
+/-- AI: A day-indexed legal property can be reviewed at the caller's real time.
+Transport the period, not the recorded facts, identity, value or citations. -/
+def TemporalProperty.withLegalClock
+    (property : TemporalProperty TemporalValidity.Day Subject Key Value Source)
+    (clock : TemporalValidity.EditionClock Instant) : TemporalProperty Instant Subject Key Value Source :=
+  property.reindex clock.legalDay
+
+/-- AI: Verify this exact day-indexed property and its source at the caller's instant. -/
+def TemporalProperty.recordedAtWithLegalClock [DecidableEq Subject] [DecidableEq Key] [DecidableEq Value]
+    (property : TemporalProperty TemporalValidity.Day Subject Key Value SourceText)
+    (validity : Provision → Option TemporalValidity.ProvisionWindow)
+    (clock : TemporalValidity.EditionClock Instant) (instant : Instant) : Prop :=
+  let recorded := property.withLegalClock clock
+  (Facts.verifiedAt [recorded] (sourceEvidenceAt validity clock) recorded.subject recorded.key instant).any
+    (·.value == recorded.value) = true
+
 /-- 只给某项归类查询提供解释、判据及其法源效力；不装入其他案件事实。 -/
 structure ClassificationEvidence (Instant Key : Type) (Criterion : ConceptReading → Type) where
   readingsAt : Instant → Key → List ConceptReading

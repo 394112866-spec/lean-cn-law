@@ -75,7 +75,7 @@ def TemporalOrganization.establishesClauseCategoryAt
     (instant : Instant) : Prop :=
   let period := fun a =>
     (⟨fun t => (validity a).statusAtInstant clock t = .inForce⟩ : PropertyPeriod Instant)
-  let current := fun source t => sourceInForce sourceWindow (clock.legalDay t) source
+  let current := sourceEvidenceAt sourceWindow clock
   let stated := subject assertion
   organization.id = stated.id ∧
     (Facts.recordedClausePropertyAt organization.id field instant

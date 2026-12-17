@@ -38,11 +38,13 @@ private def articleSourceCommands? (cmd : Syntax) : Option (Array Syntax) := do
       guard (item.getArgs.size == 19 && item[0].getAtomVal == "syntax_tree" && item[17].getAtomVal == ":=")
       let derivedModel := item[4]
       unless derivedModel.getArgs.isEmpty do
-        guard (derivedModel.getArgs.size == 17 &&
+        guard (derivedModel.getArgs.size == 16 &&
           derivedModel[0].getAtomVal == "deriving_model" &&
           derivedModel[11].getAtomVal == "from_nodes" &&
-          derivedModel[13].getAtomVal == "with_value" &&
-          derivedModel[15].getAtomVal == "review_at")
+          derivedModel[13].getAtomVal == "with_value")
+        let specialized := derivedModel[15]
+        unless specialized.getArgs.isEmpty do
+          guard (specialized.getArgs.size == 2 && specialized[0].getAtomVal == "review_at")
       let review := item[11]
       unless review.getArgs.isEmpty do
         guard (review.getArgs.size == 2 && review[0].getAtomVal == "review_using")

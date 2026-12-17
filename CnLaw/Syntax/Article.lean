@@ -691,7 +691,7 @@ syntax " at " "." &"retained " term " in " ident : articleEditionScope
 syntax " retained_from " term:max (&" through " term:max)? : articleEditionScope
 syntax (name := articleTreeSpec) "syntax_tree " ident " : " term
   (" deriving_model " ident " (" ident " : " term ")" &" returns " term
-    " source_reading " term " from_nodes " ident+ " with_value " term " review_at " term:max)?
+    " source_reading " term " from_nodes " ident+ " with_value " term (" review_at " term:max)?)?
   (articleStaticModelSpec)?
   (" of " term:max)? (articleEditionScope)?
   " history_as " ident (" aliases_by_edition " term)?
@@ -791,7 +791,7 @@ macro_rules
         views := views.push (← `($view))
       | `(articleSentenceSpec| syntax_tree $mapping:ident : $component:term
           $[deriving_model $model:ident ($instant:ident : $index:term) returns $valueType:term
-            source_reading $reading:term from_nodes $temporalSlots:ident* with_value $value:term review_at $reviewIndex:term]?
+            source_reading $reading:term from_nodes $temporalSlots:ident* with_value $value:term $[review_at $reviewIndex:term]?]?
           $[$staticSpec:articleStaticModelSpec]?
           $[of $existingBase:term]? $[$editionScope:articleEditionScope]?
           history_as $history:ident $[aliases_by_edition $names:term]?
@@ -863,10 +863,14 @@ macro_rules
                 value ← `(let $slot := $bound; $value)
               pure (some (model, ty, reading, value))
             | other => Macro.throwErrorAt other "expected a supported static model form"
-        let base ← match model, instant, index, valueType, reading, value, reviewIndex,
+        let base ← match model, instant, index, valueType, reading, value,
             staticBinding, existingBase with
           | some model, some instant, some index, some valueType, some reading, some value,
-              some reviewIndex, none, none =>
+              none, none =>
+            -- AI: This is only the exported representative type, not the runtime fact clock.
+            let reviewIndex ← match reviewIndex.join with
+              | some custom => pure custom
+              | none => `(CnLaw.TemporalValidity.Day)
             let (reading, withSource) ← bindNamedSource reading family editions articleWindows commands
             commands := withSource
             let mut value := value
@@ -886,12 +890,12 @@ macro_rules
             clauseCommands := clauseCommands.push (← `(@[legal_model] def $model ($instant : $index) :
               LegalModel $valueType := ⟨$reading, $value⟩))
             `(($model $reviewIndex))
-          | none, _, _, _, _, _, _, some (model, ty, reading, value), none =>
+          | none, _, _, _, _, _, some (model, ty, reading, value), none =>
             commands := commands.push (← `(@[legal_model] def $model : LegalModel $ty :=
               ⟨$reading, $value⟩))
             `($model)
-          | none, _, _, _, _, _, _, none, some chosen => pure chosen
-          | _, _, _, _, _, _, _, _, _ =>
+          | none, _, _, _, _, _, none, some chosen => pure chosen
+          | _, _, _, _, _, _, _, _ =>
             Macro.throwErrorAt item "use exactly one inline or existing clause model"
         for slot in remainingModelWords authoredTree.raw do
           let bound := mkIdentFrom slot (mapping.getId ++ slot.getId)

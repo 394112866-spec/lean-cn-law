@@ -224,7 +224,6 @@ formalized_article article1Formalization
       politicalSystem := regime.id
       ideology := ideology
       validity := article1Formalization.retainedWindow }
-    review_at Day
   history_as article1StateNatureHistory
     syntax_bindings (fun binding _ => binding)
     :=
@@ -389,7 +388,7 @@ formalized_article article1Formalization
           .word ⟨"中国特色社会主义", "referent", "与既有主义概念共用身份和解释；特征由同一时变对象按时点查询，不指某日实行的具体制度。", (.termAtType (fun Instant (readingsAt : Instant → IdeologyId → List ConceptReading)
               (clock : CnLaw.TemporalValidity.EditionClock Instant) (instant : Instant) =>
               (⟨partyLeadershipStatement.expected.subject, readingsAt instant partyLeadershipStatement.expected.subject,
-                [partyLeadershipStatement.expected.reindex clock.legalDay]⟩ :
+                [partyLeadershipStatement.expected.withLegalClock clock]⟩ :
                 TemporalObject Instant IdeologyId (DegreeAdverbKind × QualifierKind) (OrgId × Action)
                   CnLaw.LawSource.SourceText))), [⟨"概念范围", "指时变中国特色社会主义这个主义概念，不指某时点实行的一项具体制度。"⟩], [.conclusion, .scopeFacets]⟩,
           .phrase .modifier "「最」限定「本质」的程度，「最本质」修饰「特征」。" [
@@ -398,12 +397,12 @@ formalized_article article1Formalization
             (model_word essence : TemporalQualifier := ⟨.essential, [partyLeadershipReading]⟩ =>
               ⟨"本质", "qualifier", "本质性是对特征的定性限定；本句另由程度副词修饰它。", (.term essence), [⟨"限定范围", "限定特征是否本质；程度由「最」另行限定。"⟩], [.conclusion, .scopeFacets]⟩),
             .word ⟨"的", "modification", "把由最和本质组合成的限定接到特征上。", (.termAtType (fun Instant (clock : CnLaw.TemporalValidity.EditionClock Instant) =>
-              (⟨partyLeadershipStatement.expected.reindex clock.legalDay, qualification⟩ :
+              (⟨partyLeadershipStatement.expected.withLegalClock clock, qualification⟩ :
                 PropertyAttribution
                   (TemporalProperty Instant IdeologyId (DegreeAdverbKind × QualifierKind) (OrgId × Action)
                     CnLaw.LawSource.SourceText) DegreeQualification))), [⟨"修饰范围", "把「最本质」这一限定接到特征上，不改变主义对象的身份。"⟩], [.conclusion, .scopeFacets]⟩],
           .word ⟨"特征", "property", "中国特色社会主义的时变属性；限定为最本质，属性值为中国共产党领导。", (.termAtType (fun Instant (clock : CnLaw.TemporalValidity.EditionClock Instant) =>
-            partyLeadershipStatement.expected.reindex clock.legalDay)), [⟨"属性范围", "只指中国特色社会主义在相应时点的最本质特征，不将党的领导等同于该主义。"⟩], [.conclusion, .scopeFacets]⟩]],
+            partyLeadershipStatement.expected.withLegalClock clock)), [⟨"属性范围", "只指中国特色社会主义在相应时点的最本质特征，不将党的领导等同于该主义。"⟩], [.conclusion, .scopeFacets]⟩]],
       .word ⟨"。", "punctuation", "句号标记本句结束。", (.term ("。" : String)), [⟨"句法范围", "只标记本句边界；法律适用范围见整句节点。"⟩], [.scopeFacets]⟩]
       (some ``leadershipSentenceAt) (scope := [
         ("对象", "同一时变的中国特色社会主义概念，不要求输入某一具体制度。"),
@@ -461,7 +460,7 @@ formalized_article article1Formalization
           scopeNote := "此处仅据条文提出竞争读法，不作为有权解释。" }
         (subjectMatches kind identity)
         (fun facts =>
-          article1Formalization.retainedWindow.statusAtInstant facts.clock facts.instant = .inForce ∧
+          article1Formalization.retainedWindow.inForceAt facts.clock facts.instant ∧
           facts.conduct.state = base.expected.normState ∧ facts.conduct.action = base.expected.action ∧
           facts.conduct.target = base.expected.systemKind)
     let actorWord (text meaning : String) (kind : FundamentalSystemSubject)
@@ -503,7 +502,7 @@ formalized_article article1Formalization
             .word ⟨"社会主义", "setCriterion", "和首句复用同一时点的社会主义含义；不因处于末句而另造认识标准。", (.temporalConcept constitutionalStateNatureComponents.ideology), [⟨"概念范围", "复用首句的时变社会主义概念，不单凭该词项确定禁令客体。"⟩], [.conclusion, .scopeFacets]⟩,
             (
               let targetScope (reading : Article1ProtectionTarget) (c : Article1ProtectionTargetCase Int) : Prop :=
-                article1Formalization.retainedWindow.statusAtInstant c.clock c.instant = .inForce ∧
+                article1Formalization.retainedWindow.inForceAt c.clock c.instant ∧
                 ∃ members : PoliticalSystemSet,
                   reading.setsAtInstant c.clock c.classification c.knownMembersAt
                     c.choice c.chineseChoice c.systemFacts c.instant members ∧ members c.target
@@ -580,7 +579,7 @@ formalized_article article1Formalization
         (knownMembersAt : TemporalMemberSet Instant PoliticalSystemId)
         (choice : Instant → Option FundamentalSystemReadingChoice)
         (facts : Facts Instant OrgId SystemRole PoliticalSystemSet) (instant : Instant) : Prop :=
-      sourcedSetEqualityAt (fun t => article1Formalization.retainedWindow.statusAtInstant clock t = .inForce)
+      sourcedSetEqualityAt (article1Formalization.retainedWindow.inForceAt clock)
         (socialistSystemSetAt classification knownMembersAt choice)
         (fundamentalSystemsAt facts classification.sourceValid) instant
 
@@ -610,7 +609,7 @@ formalized_article article1Formalization
       match reading with
       | .socialistClass => socialistSystemSetAt classification knownMembersAt choice instant members
       | .chineseSystemAtDate =>
-          (partyLeadershipReading.retainedWindow).statusAtInstant clock instant = .inForce ∧
+          (partyLeadershipReading.retainedWindow).inForceAt clock instant ∧
           chineseSystemMembersAt classification knownMembersAt choice chineseChoice systemFacts instant members
 
     @[legal_auxiliary "在同一时点，若首句明确选定的有据集合是单元素，则根本制度集合也只有该元素"]
@@ -672,7 +671,7 @@ formalized_article article1Formalization
         (nationality : Instant → Nationality)
         (prohibited : Instant → SystemProhibitionActor → Action → PoliticalSystemId → Prop)
         (instant : Instant) : Prop :=
-      scopedProhibitionAt (fun t => article1Formalization.retainedWindow.statusAtInstant clock t = .inForce)
+      scopedProhibitionAt (article1Formalization.retainedWindow.inForceAt clock)
         (reading.setsAtInstant clock classification knownMembersAt choice chineseChoice systemFacts)
         (fun t => scope.eligible (registration t) (nationality t))
         fundamentalSystemProhibition.expected.action prohibited instant
@@ -688,7 +687,7 @@ formalized_article article1Formalization
         (identitySourceValid : CnLaw.LawSource.SourceText → Instant → Bool)
         (instant : Instant) (actor : SystemProhibitionActor) (action : Action) (system : PoliticalSystemId) :
         ConditionalApplicability IdentityRequirement :=
-      scopedCaseAt (fun t => article1Formalization.retainedWindow.statusAtInstant clock t = .inForce)
+      scopedCaseAt (article1Formalization.retainedWindow.inForceAt clock)
         (reading.setsAtInstant clock classification knownMembersAt choice chineseChoice systemFacts)
         fundamentalSystemProhibition.expected.action (scope.conditionAtInstant history (fun r t => identitySourceValid r.source t))
         instant actor action system
@@ -712,11 +711,8 @@ formalized_article article1Formalization
     @[legal_auxiliary "AI：第二句的时点查询复用同一属性记录和已绑定的法源"]
     def leadershipSentenceAt (clock : CnLaw.TemporalValidity.EditionClock Instant)
         (evidenceAt : Instant → ReadingEvidence IdeologyId) (instant : Instant) : Prop :=
-      let evidence := evidenceAt instant
-      let feature := partyLeadershipStatement.expected.reindex clock.legalDay
-      (Facts.verifiedAt [feature]
-        (fun source t => sourceInForce evidence.validity (clock.legalDay t) source)
-          feature.subject feature.key instant).any (·.value == feature.value) = true
+      partyLeadershipStatement.expected.recordedAtWithLegalClock
+        (evidenceAt instant).validity clock instant
 
 
 
@@ -768,7 +764,7 @@ example :
     leadershipSentenceAt clock evidence (20180311, true) ∧
       ¬ leadershipSentenceAt clock evidence (20180311, false) ∧
       ¬ leadershipSentenceAt clock evidence (20180310, true) := by
-  simp only [leadershipSentenceAt]
+  simp only [leadershipSentenceAt, TemporalProperty.recordedAtWithLegalClock]
   decide
 
 example : CPC.id = cpcOrgId ∧ CPC.id ≠ PRC.id := ⟨rfl, by decide⟩
