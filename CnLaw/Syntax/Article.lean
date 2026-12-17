@@ -600,10 +600,23 @@ private def bindNamedSource (reading : TSyntax `term) (family : TSyntax `ident) 
 
 syntax "defining_model " ident &" returns " term " source_reading " term:max
   " assembled_value " term : articleStaticModelSpec
+private partial def findGeneratedModelField (stx : Syntax) : Option Syntax :=
+  if stx.isOfKind `Lean.Parser.Command.structSimpleBinder then some stx
+  else stx.getArgs.findSome? findGeneratedModelField
+
+private partial def replaceGeneratedModelFields (fields : Array Syntax) : Syntax → Syntax
+  | .node info kind args =>
+    if args.size == 1 && args[0]!.isOfKind `Lean.Parser.Command.structSimpleBinder then
+      .node info kind fields
+    else .node info kind (args.map (replaceGeneratedModelFields fields))
+  | other => other
+
 syntax "compose_model " ident &" returns " term " source_reading " term:max
   &" from_phrase " ident " : " term " := " term " with_value " term : articleStaticModelSpec
 syntax "compose_model " ident &" returns " term " source_reading " term:max
   " from_nodes " ident+ " with_value " term : articleStaticModelSpec
+syntax "compose_model " ident " source_reading " term:max
+  " from_nodes " ident+ : articleStaticModelSpec
 syntax (name := articleModelWord) "model_word " ident " : " term:max " := " term:max
   (" at_slot " term:max (" exposes " ident)?)? (" as_value " ident)? " => " term : term
 
@@ -861,6 +874,39 @@ macro_rules
                 commands := commands.push (← `(@[legal_auxiliary "AI: typed value of the named syntax node"]
                   def $bound : $nodeType := $nodeValue))
                 value ← `(let $slot := $bound; $value)
+              pure (some (model, ty, reading, value))
+            | `(articleStaticModelSpec|
+                compose_model $model:ident source_reading $reading:term from_nodes $slots:ident*) =>
+              let (reading, withSource) ← bindNamedSource reading family editions articleWindows commands
+              commands := withSource
+              let shape := mkIdentFrom model (model.getId.str "Shape")
+              let mut fields : Array Syntax := #[]
+              let mut values : Array (TSyntax `term) := #[]
+              let mut boundNames : Array Name := #[]
+              for slot in slots do
+                if boundNames.contains slot.getId then
+                  Macro.throwErrorAt slot "duplicate model input name"
+                boundNames := boundNames.push slot.getId
+                let bound := mkIdentFrom slot (mapping.getId ++ slot.getId)
+                let (next, found) ← bindModelWord slot.getId bound authoredTree.raw
+                let [(nodeType, nodeValue)] := found |
+                  Macro.throwErrorAt slot "model input must name exactly one word in this syntax tree"
+                authoredTree := ⟨next⟩
+                let one ← `(structure $shape where
+                  $(slot):ident : $nodeType)
+                let some binder := findGeneratedModelField one.raw |
+                  Macro.throwErrorAt slot "internal error: cannot locate generated model field"
+                fields := fields.push binder
+                values := values.push (← `($bound))
+                commands := commands.push (← `(@[legal_auxiliary "AI: typed value of the named syntax node"]
+                  def $bound : $nodeType := $nodeValue))
+              let template ← `(@[legal_auxiliary "AI: fields generated from the typed syntax nodes"]
+                structure $shape where
+                  modelFieldPlaceholder : Unit)
+              commands := commands.push ⟨replaceGeneratedModelFields fields template.raw⟩
+              let ctor := mkIdentFrom model (shape.getId.str "mk")
+              let ty ← `($shape)
+              let value ← `($ctor $values*)
               pure (some (model, ty, reading, value))
             | other => Macro.throwErrorAt other "expected a supported static model form"
         let base ← match model, instant, index, valueType, reading, value,

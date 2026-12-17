@@ -153,12 +153,6 @@ structure Article1StateNatureAssertion (Group : Type) where
 @[legal_model, legal_non_action] inductive FundamentalSystemSubject where
   | organization | person deriving DecidableEq
 
-@[legal_model, legal_non_action] structure StateSystemAttribute where
-  state : OrgId
-  role : SystemRole
-  admissibleClass : IdeologicalSystemClass
-  deriving DecidableEq
-
 @[legal_model, legal_non_action] structure SystemProhibitionRule where
   normState : OrgId
   action : Action
@@ -308,21 +302,20 @@ formalized_article article1Formalization
         ("时间与边界", "法律日历只用于选用留存的规范文本，不据日期补造具体时刻、国家成立日、成员名单或机关职权。")])
 
   syntax_tree fundamentalSystemComponents : ReviewTypeBinding
-    compose_model fundamentalSystemStatement returns StateSystemAttribute
+    compose_model fundamentalSystemStatement
       source_reading {
     aiFields := [.conclusion, .scopeNote, .methods, .externalFacts]
     source := editionFamily.source .amended2018 1 "2" "社会主义制度是中华人民共和国的根本制度。"
     methods := [.literal],conclusion := "社会主义制度为国家根本制度。"
     scopeNote := "制度性质为宪法规范表述，不定义任何具体组织或制裁。" }
       from_nodes classification owner role
-      with_value ⟨owner.id, role, classification⟩
   history_as article1FundamentalSystemHistory :=
     .phrase .sentence "用「是」把社会主义制度与中华人民共和国的根本制度联系起来。" [
       .phrase .nominal "「社会主义」在左侧限定所指的制度范围。" [
         .word ⟨"社会主义", "setCriterion", "词项表示时变概念对象；按实际时点另查既有通用解释，不把查询结果当作词项的类型。", (.temporalConcept constitutionalStateNatureComponents.ideology), [⟨"概念范围", "指首句用于制度归类的时变社会主义概念，不是制度集合本身。"⟩], [.conclusion, .scopeFacets]⟩,
         (model_word classification : IdeologicalSystemClass := socialistSystemClass
           at_slot (⟨`fundamentalClass, .nominal⟩ : CnLaw.Syntax.Anchor)
-          exposes StateSystemAttribute.admissibleClass =>
+          exposes fundamentalSystemStatement.Shape.classification =>
           ⟨"制度", "system", "指延续于该短语中的制度分类；整组制度的判定在「社会主义制度」短语核查。", (.term classification),
           [⟨"概念范围", "区分制度归类条件与按条件求得的制度集合。"⟩], [.conclusion, .scopeFacets]⟩)]
         (some ``socialistSystemSetAt),
@@ -338,7 +331,7 @@ formalized_article article1Formalization
             (model_word owner : TemporalOrganization := PRC =>
               CnLaw.Syntax.classifiedComponent "中华人民共和国" "与第1款引用同一个共享国家对象。" owner
           .term [⟨"主体", "只指拥有根本制度属性的共享中华人民共和国对象。"⟩] [.conclusion, .scopeFacets]),
-            .word ⟨"的", "modification", "将根本制度属性归于中华人民共和国。", (.term (⟨PRC.id, fundamentalSystemStatement.expected⟩ : PropertyAttribution OrgId StateSystemAttribute)), [⟨"归属", "只把根本制度属性归给中华人民共和国，不在此处确定属性值。"⟩], [.conclusion, .scopeFacets]⟩],
+            .word ⟨"的", "modification", "将根本制度属性归于中华人民共和国。", (.term (⟨PRC.id, fundamentalSystemStatement.expected⟩ : PropertyAttribution OrgId fundamentalSystemStatement.Shape)), [⟨"归属", "只把根本制度属性归给中华人民共和国，不在此处确定属性值。"⟩], [.conclusion, .scopeFacets]⟩],
           (model_word role : SystemRole := SystemRole.fundamental as_value _systemRole =>
             ⟨"根本", "qualifier", "限定中华人民共和国的制度属性为根本地位；按时点读取首句解释。", (.term (⟨.fundamental, (Versioned.EditionCase.fromModel (family := editionFamily)
             article1Formalization.retainedEditions fundamentalSystemStatement).readings⟩ : TemporalQualifier)), [⟨"限定范围", "只限定中华人民共和国的制度属性具有根本地位，不给一般社会主义制度划分类别。"⟩], [.conclusion, .scopeFacets]⟩),
@@ -419,7 +412,7 @@ formalized_article article1Formalization
         scopeNote := "是否构成具体破坏及法律责任须另依法源认定。"
         externalFacts := ["具体行为及适用法律的破坏行为认定。"] })
       from_nodes action
-      with_value ⟨fundamentalSystemStatement.expected.state, action.id, fundamentalSystemComponents.classification⟩
+      with_value ⟨fundamentalSystemStatement.expected.owner.id, action.id, fundamentalSystemComponents.classification⟩
   history_as article1ProhibitionHistory
  :=
     -- AI：限缩解释依赖同款新增中句；这里仅核实语境，不把前句结论强加给末句。
@@ -563,14 +556,14 @@ formalized_article article1Formalization
         (sourceValid : CnLaw.LawSource.SourceText → Instant → Bool)
         (instant : Instant) : Option PoliticalSystemSet :=
       let field := fundamentalSystemStatement.expected
-      ((Facts.readAt facts sourceValid field.state field.role instant).unique?).map (·.value)
+      ((Facts.readAt facts sourceValid field.owner.id field.role instant).unique?).map (·.value)
 
     @[legal_auxiliary "首句归类字段指定所查制度集合，后句复用同一字段"]
     def socialistSystemSetAt (classification : ClassificationEvidence Instant IdeologyId SystemClassification)
         (knownMembersAt : TemporalMemberSet Instant PoliticalSystemId)
         (choice : Instant → Option FundamentalSystemReadingChoice)
         (instant : Instant) (members : PoliticalSystemSet) : Prop :=
-      classification.membersAt knownMembersAt fundamentalSystemStatement.expected.admissibleClass.requiredProperty
+      classification.membersAt knownMembersAt fundamentalSystemStatement.expected.classification.requiredProperty
         choice (fun _ selected => selected.criterion) instant members
 
     @[legal_auxiliary "真实时点比较两个独立有据的集合，只将法源窗口按法律日历投影"]
@@ -791,7 +784,7 @@ example :
     let citing := fundamentalSystemProhibition.reading.source
     let expected : CnLaw.Syntax.Anchor := ⟨`fundamentalClass, .nominal⟩
     let wrong : CnLaw.Syntax.Anchor := ⟨`wrongWord, .nominal⟩
-    let field := clause_field StateSystemAttribute.admissibleClass
+    let field := clause_field fundamentalSystemStatement.Shape.classification
     let nodes := fundamentalSystemComponents.syntax.components
     let fake : ClauseTree ReviewTypeBinding :=
       .phrase .sentence "" (nodes.zipIdx.map fun (node, i) =>
@@ -814,7 +807,7 @@ example : article1Formalization.retainedEditions.all (fun edition =>
       | [use] =>
         use.reference.citing.provision.edition == first.provision.edition &&
         use.reference.target == first.reading.source &&
-        use.reference.field == ``StateSystemAttribute.admissibleClass &&
+        use.reference.field == ``fundamentalSystemStatement.Shape.classification &&
         !use.readingId.isEmpty &&
         (last.tree.tree.uniqueSlotSpan? use.slot).any (fun (a,b) =>
           String.ofList (last.model.quotation.toList.drop a |>.take (b-a)) == "制度")
