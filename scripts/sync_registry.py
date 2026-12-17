@@ -162,6 +162,7 @@ def discover_cnlaw_modules(root: Path = ROOT) -> list[str]:
         if (
             path == cnlaw_dir / "AxiomAudit.lean"
             or is_advisory_norm_module(path)
+            or import_hierarchy.is_directory_exports(path)
             or (path.relative_to(root).as_posix() in IMPORT_AGGREGATES and import_hierarchy.is_owned(path))
         ):
             continue
@@ -224,7 +225,10 @@ def render_cnlaw_import_hierarchy(
         if not import_hierarchy.is_owned(import_hierarchy.module_path(root, module))
     ]
     graph = import_hierarchy.plan_imports(root, leaves, group_directory)
-    import_hierarchy.validate_imports(root, leaves, graph, strip_lean_comments_and_strings)
+    exports = import_hierarchy.directory_export_graph(root, leaves, strip_lean_comments_and_strings)
+    import_hierarchy.validate_imports(
+        root, leaves, graph, strip_lean_comments_and_strings, exports=exports
+    )
     return {
         import_hierarchy.module_path(root, module): import_hierarchy.render_imports(deps)
         for module, deps in graph.items()
@@ -235,6 +239,12 @@ def render_import_registry(root: Path = ROOT, *, grouped: bool = False) -> dict[
     """Render the active registry format; allow explicit one-time migration."""
     root_file = root / "CnLaw.lean"
     if not grouped and not import_hierarchy.has_marker(root_file):
+        leaves = discover_cnlaw_modules(root)
+        exports = import_hierarchy.directory_export_graph(root, leaves, strip_lean_comments_and_strings)
+        if exports:
+            import_hierarchy.validate_imports(
+                root, leaves, {"CnLaw": tuple(leaves)}, strip_lean_comments_and_strings, exports=exports
+            )
         return {root_file: render_cnlaw_root(root)}
     return render_cnlaw_import_hierarchy(root, group_directory=IMPORT_GROUPS.__contains__)
 
@@ -275,7 +285,7 @@ def validate_semantics_reachability(
                 f"expected one of {', '.join(SEMANTICS_DEPARTMENTS)})"
             )
             continue
-        if is_advisory_norm_module(path) or (
+        if is_advisory_norm_module(path) or import_hierarchy.is_directory_exports(path) or (
             path.relative_to(root).as_posix() in IMPORT_AGGREGATES and import_hierarchy.is_owned(path)
         ):
             continue
@@ -308,8 +318,9 @@ def validate_semantics_reachability(
 
     if check_on_disk:
         cnlaw_path = root / "CnLaw.lean"
+        registry = render_import_registry(root)
         if import_hierarchy.has_marker(cnlaw_path):
-            for path, expected in render_import_registry(root).items():
+            for path, expected in registry.items():
                 if not path.exists() or path.read_text(encoding="utf-8") != expected:
                     raise ValueError(
                         f"Missing or stale import registry {path.relative_to(root)} "

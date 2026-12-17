@@ -12,6 +12,8 @@ from typing import Callable
 
 MARKER = "-- @generated-cnlaw-import-aggregate"
 AGGREGATE_NAME = "All"
+EXPORT_NAME = "Exports"
+EXPORT_MARKER = "-- @cnlaw-directory-exports"
 _IMPORT = re.compile(r"(?:(?:public|meta|private)[ \t]+)*import[ \t]+(.+)")
 
 
@@ -28,6 +30,58 @@ def has_marker(path: Path) -> bool:
         return False
     with path.open(encoding="utf-8") as handle:
         return handle.readline().strip() == MARKER
+
+
+def is_directory_exports(path: Path) -> bool:
+    if path.name != f"{EXPORT_NAME}.lean" or not path.is_file():
+        return False
+    with path.open(encoding="utf-8") as handle:
+        return handle.readline().strip() == EXPORT_MARKER
+
+
+def directory_export_graph(
+    root: Path, leaves: list[str], strip_comments: Callable[[str], str]
+) -> dict[str, tuple[str, ...]]:
+    """Validate opt-in, native Lean facade modules without rewriting legacy entry points."""
+    specs = {
+        ".".join(path.relative_to(root).with_suffix("").parts): path
+        for path in sorted((root / "CnLaw").rglob(f"{EXPORT_NAME}.lean"))
+        if is_directory_exports(path)
+    }
+    available = set(leaves)
+    graph: dict[str, tuple[str, ...]] = {}
+    for module, path in specs.items():
+        prefix = module.rsplit(".", 1)[0] + "."
+        imports: dict[str, None] = {}
+        lines = [
+            line.strip()
+            for line in strip_comments(path.read_text(encoding="utf-8")).splitlines()
+            if line.strip()
+        ]
+        use_module = bool(lines and lines[0] == "module")
+        if use_module:
+            lines.pop(0)
+        import_keyword = "public import" if use_module else "import"
+        for line in lines:
+            match = re.fullmatch(import_keyword + r"[ \t]+([A-Za-z_][A-Za-z_0-9.]*)", line)
+            if not match or not match[1].startswith(prefix):
+                raise ValueError(f"{path}: expected '{import_keyword}' of a direct child, got {line!r}")
+            dependency = match[1]
+            child = dependency[len(prefix):]
+            if "." not in child and dependency in available:
+                pass
+            elif not (
+                child.count(".") == 1
+                and child.endswith(f".{EXPORT_NAME}")
+                and dependency in specs
+            ):
+                raise ValueError(f"{path}: {dependency} is not a direct module or a child directory's export entry")
+            if dependency in imports:
+                raise ValueError(f"{path}: duplicate directory export {dependency}")
+            imports[dependency] = None
+        graph[module] = tuple(imports)
+
+    return graph
 
 
 def direct_imports(clean_header: str) -> tuple[str, ...]:
@@ -99,8 +153,11 @@ def validate_imports(
     leaves: list[str],
     graph: dict[str, tuple[str, ...]],
     strip_comments: Callable[[str], str],
+    *,
+    exports: dict[str, tuple[str, ...]] | None = None,
 ) -> None:
     """Require the exact legacy leaf coverage and reject all reachable import cycles."""
+    exports = exports or {}
     visited: set[str] = set()
     active: list[str] = []
     active_set: set[str] = set()
@@ -117,6 +174,8 @@ def validate_imports(
         if module in graph:
             edges = graph[module]
             explicit.update(dep for dep in edges if dep not in graph)
+        elif module in exports:
+            edges = exports[module]
         elif path.is_file():
             edges = direct_imports(strip_comments(path.read_text(encoding="utf-8")))
         elif module.startswith("CnLaw."):
@@ -142,3 +201,6 @@ def validate_imports(
             f"Changed CnLaw registry coverage: missing={missing}, extra={extra}, "
             f"unreachable aggregates={unreachable}"
         )
+
+    for module in exports:
+        walk(module)
