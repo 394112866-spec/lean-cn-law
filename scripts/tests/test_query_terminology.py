@@ -88,3 +88,27 @@ class TerminologyLookup(unittest.TestCase):
         added, = report["newModels"]
         self.assertEqual(["A", "B"], [candidate["model"] for candidate in added["priorCandidates"]])
         self.assertEqual("C", added["newCandidate"]["model"])
+
+    def test_lookup_uses_half_open_windows_and_keeps_historical_candidates(self):
+        row = self.index["entries"][0]
+        row["models"][0]["recordedWindows"] = [
+            {"edition": "2004", "window": {"from": 20040314, "until": 20180311}}
+        ]
+        row["models"][1]["recordedWindows"] = [
+            {"edition": "2018", "window": {"from": 20180311, "until": None}}
+        ]
+        before = MODULE.lookup(self.index, "first.term", "2018-03-10")["matches"][0]
+        after = MODULE.lookup(self.index, "first.term", "2018-03-11")["matches"][0]
+        self.assertEqual(2, after["candidateCount"])
+        self.assertEqual(1, after["inForceSourceCandidateCount"])
+        self.assertEqual(["recorded-in-force", "outside-recorded-windows"],
+                         [m["recordedSourceStatus"] for m in before["models"]])
+        self.assertEqual(["outside-recorded-windows", "recorded-in-force"],
+                         [m["recordedSourceStatus"] for m in after["models"]])
+
+    def test_missing_evidence_cannot_decide_invalidity(self):
+        result = MODULE.lookup(self.index, "first.term", "2020-02-29")["matches"][0]
+        self.assertEqual("unknown", result["recordedSourceStatus"])
+        self.assertEqual(["unknown", "unknown"], [m["recordedSourceStatus"] for m in result["models"]])
+        with self.assertRaises(ValueError):
+            MODULE.date_key("2019-02-29")

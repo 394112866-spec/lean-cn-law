@@ -24,22 +24,24 @@ example : (Terminology.select shared source [accepted, accepted]).isNone = true 
 example : (Terminology.select shared source [accepted, otherModel]).isNone = true := by decide
 
 example : Terminology.querySelectedAt shared source [accepted, localModel]
-    (fun _ (_ : Nat) => true) (fun n _ => if n == 1 then some true else none) 0 =
+    (fun _ (_ : Nat) => true) (fun _ _ _ => true) (fun n _ => if n == 1 then some true else none) 0 =
     some [(`accepted, some true), (`localModel, none)] := by decide
 
 example : Terminology.querySelectedAt shared source [omitted]
-    (fun _ (_ : Nat) => false) (fun n _ => some n) 0 = none := by decide
+    (fun _ (_ : Nat) => false) (fun _ _ _ => true) (fun n _ => some n) 0 = none := by decide
 
 -- AI: Discover two distinct answers at the same facts and instant, without a separate model.
 private def fixtureQuery : Terminology.QueryContext Nat Nat Nat Bool :=
-  ⟨source, (fun _ _ facts => facts > 0), fun threshold _ facts => some (decide (threshold ≤ facts))⟩
+  ⟨source, (fun _ _ facts => facts > 0), (fun candidate _ atTime _ => candidate.key != `localModel || atTime >= 20180311), fun threshold _ facts => some (decide (threshold ≤ facts))⟩
 
-private def differingCase := fixtureQuery.distinguish accepted localModel 0 2 (by
+example : fixtureQuery.candidateApplies localModel source 20040314 2 = false := by decide
+
+private def differingCase := fixtureQuery.distinguish accepted localModel 20180311 2 (by
   refine ⟨rfl, by decide, rfl, ?_⟩
   change true ≠ false
   decide)
 
-private def differingFromOmitted := fixtureQuery.distinguish omitted localModel 0 2 (by
+private def differingFromOmitted := fixtureQuery.distinguish omitted localModel 20180311 2 (by
   refine ⟨rfl, by decide, rfl, ?_⟩
   change true ≠ false
   decide)

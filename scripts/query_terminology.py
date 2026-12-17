@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import date
 import json
 from pathlib import Path
 import re
@@ -52,11 +53,41 @@ def refresh(path: Path, modules: list[str], *, from_compiled: bool = False) -> N
     tmp.replace(path)
 
 
-def lookup(index: dict, term: str) -> dict:
+def date_key(value: str) -> int:
+    day = date.fromisoformat(value)
+    if day.isoformat() != value:
+        raise ValueError("date must be in YYYY-MM-DD format")
+    return day.year * 10000 + day.month * 100 + day.day
+
+
+def source_status(row: dict, day: int) -> str:
+    windows = [record["window"] for record in row.get("recordedWindows", [])]
+    active = [window for window in windows if window is not None
+              and window["from"] <= day and (window["until"] is None or day < window["until"])]
+    if len(active) > 1:
+        return "ambiguous"
+    if len(active) == 1:
+        return "recorded-in-force"
+    return "unknown" if not windows or None in windows else "outside-recorded-windows"
+
+
+def lookup(index: dict, term: str, effective_on: str | None = None) -> dict:
     matches = [entry for entry in index["entries"] if entry["term"] == term or entry["id"] == term]
-    return {"commit": index["commit"], "dirty": index["dirty"], "modules": index["modules"],
-            "query": term, "found": bool(matches),
-            "matches": [{**entry, "candidateCount": len(entry["models"])} for entry in matches]}
+    result = {"commit": index["commit"], "dirty": index["dirty"], "modules": index["modules"],
+              "query": term, "found": bool(matches)}
+    if effective_on is None:
+        return {**result, "matches": [{**row, "candidateCount": len(row["models"])} for row in matches]}
+    day = date_key(effective_on)
+    dated = []
+    for row in matches:
+        models = [{**m, "recordedSourceStatus": source_status(m, day)} for m in row["models"]]
+        # Keep the full catalogue, including unknowns and inactive origins. Publication
+        # provenance is not an applicability decision at a different occurrence.
+        dated.append({**row, "recordedSourceStatus": source_status(row, day), "models": models,
+                      "candidateCount": len(models),
+                      "inForceSourceCandidateCount": sum(
+                          m["recordedSourceStatus"] == "recorded-in-force" for m in models)})
+    return {**result, "effectiveOn": effective_on, "matches": dated}
 
 
 def check_new_models(base: dict, proposed: dict) -> list[str]:
@@ -128,8 +159,16 @@ def main() -> None:
                         help="skip building only after verification has built this exact checkout")
     parser.add_argument("--check-new-against", type=Path, help="check new models against a clean baseline index")
     parser.add_argument("--expected-base", help="reject a baseline with a different commit SHA")
+    parser.add_argument("--at", help="legal date (YYYY-MM-DD); report recorded source validity")
     parser.add_argument("term", nargs="?")
     args = parser.parse_args()
+    if args.at and args.term is None:
+        parser.error("--at requires a term")
+    if args.at:
+        try:
+            date_key(args.at)
+        except ValueError as error:
+            parser.error(str(error))
     if args.refresh:
         refresh(args.index, args.module or ["CnLaw"], from_compiled=args.from_compiled)
     if args.expected_base and not args.check_new_against:
@@ -148,7 +187,7 @@ def main() -> None:
     if args.term is not None:
         if not args.index.is_file():
             parser.error("index not found; run once with --refresh")
-        print(json.dumps(lookup(json.loads(args.index.read_text(encoding="utf-8")), args.term),
+        print(json.dumps(lookup(json.loads(args.index.read_text(encoding="utf-8")), args.term, args.at),
                          ensure_ascii=False, indent=2))
     elif not args.refresh and not args.check_new_against:
         parser.error("provide a term or --refresh")

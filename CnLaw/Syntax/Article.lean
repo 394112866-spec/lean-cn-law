@@ -174,11 +174,13 @@ def select (term : TermId) (reading : ConceptReading)
 or turn unresolved evidence into a negative answer. -/
 def querySelectedAt (term : TermId) (reading : ConceptReading)
     (candidates : List (Candidate Value)) (valid : ConceptReading → Instant → Bool)
+    (candidateApplies : Candidate Value → ConceptReading → Instant → Bool)
     (query : Value → Instant → Option Answer) (now : Instant) :
     Option (List (Lean.Name × Option Answer)) :=
   if valid reading now then
     (select term reading candidates).map fun selected =>
-      selected.map fun (key, model) => (key, query model.expected now)
+      (candidates.zip selected).map fun (candidate, key, model) =>
+        (key, if candidateApplies candidate reading now then query model.expected now else none)
   else none
 
 /-- AI: Witness a substantive difference with one shared fact situation and reading context.
@@ -208,6 +210,7 @@ structure DifferenceEvidence where
 structure QueryContext (Value Facts Instant Answer : Type) where
   reading : ConceptReading
   applies : ConceptReading → Instant → Facts → Bool
+  candidateApplies : Candidate Value → ConceptReading → Instant → Facts → Bool
   evaluate : Value → Instant → Facts → Option Answer
 
 /-- AI: Unknown is not an alternative known answer. -/
@@ -221,7 +224,9 @@ def QueryContext.distinguish {Value Factual Instant Answer : Type}
     (context : QueryContext Value Factual Instant Answer)
     (prior proposed : Candidate Value) (atTime : Instant) (facts : Factual)
     (evidence : prior.term = proposed.term ∧ prior.key ≠ proposed.key ∧
-      context.applies context.reading atTime facts = true ∧
+      (context.applies context.reading atTime facts &&
+        context.candidateApplies prior context.reading atTime facts &&
+        context.candidateApplies proposed context.reading atTime facts) = true ∧
       knownDifference
         (context.evaluate (prior.bind context.reading).expected atTime facts)
         (context.evaluate (proposed.bind context.reading).expected atTime facts)) :
@@ -230,7 +235,10 @@ def QueryContext.distinguish {Value Factual Instant Answer : Type}
       second : context.evaluate (proposed.bind context.reading).expected atTime facts with
   | some a, some b =>
     ⟨Value, Factual, Instant, Answer, prior, proposed, context.reading, facts, atTime,
-      context.applies, context.evaluate, a, b, evidence.1, evidence.2.1,
+      (fun reading instant facts => context.applies reading instant facts &&
+        context.candidateApplies prior reading instant facts &&
+        context.candidateApplies proposed reading instant facts),
+      context.evaluate, a, b, evidence.1, evidence.2.1,
       evidence.2.2.1, first, second, by simpa [first, second, knownDifference] using evidence.2.2.2⟩
   | none, _ => False.elim (by simpa [first, knownDifference] using evidence.2.2.2)
   | _, none => False.elim (by
@@ -271,6 +279,18 @@ structure Entry where
   tokenCount : Nat
   declaresTerm : Bool
   models : List Offer
+  recordedWindows : List (String × Option CnLaw.TemporalValidity.ProvisionWindow) := []
+
+/-- AI: Entry dates come from the editions actually retained by the authored sentence.
+Missing or invalid edition evidence remains unknown. The window is textual validity,
+not proof that a competing reading is legally applicable. -/
+def Entry.withRetainedWindows [DecidableEq Edition] (family : CnLaw.Edition.Family Edition)
+    (evidence : List (CnLaw.Edition.WindowEvidence Edition)) (retained : List Edition)
+    (entry : Entry) : Entry :=
+  { entry with recordedWindows := retained.map fun edition =>
+      match family.reference? edition with
+      | none => ("", none)
+      | some ref => (ref.key, (family.windowFor? evidence ref).filter (·.validInterval)) }
 
 /-- AI: Discovery does not filter on adoption; source validity belongs to each use. -/
 def candidates (index : List Entry) (term : TermId) : List (Offer × Entry) :=
@@ -296,6 +316,14 @@ def describe (index : List Entry) (spelling : String) : String :=
       s!"  {offer.declaration} · {formatLocation origin.source} · {offer.proposal}"
     String.intercalate "\n" (s!"{heading} · {offers.length} 个候选" :: listing)
 
+private def windowJson (item : String × Option CnLaw.TemporalValidity.ProvisionWindow) : Lean.Json :=
+  Lean.Json.mkObj [("edition", Lean.toJson item.1),
+    ("window", match item.2 with
+      | none => .null
+      | some window => Lean.Json.mkObj [
+        ("from", Lean.toJson window.begins),
+        ("until", Lean.toJson (window.ending.map Prod.fst))])]
+
 /-- AI: The editor-side index is data, not a Lean import required by any formalized article. -/
 def toJson (index : List Entry) : Lean.Json :=
   let offerJson (offer : Offer) (origin : Entry) := Lean.Json.mkObj [
@@ -309,11 +337,13 @@ def toJson (index : List Entry) : Lean.Json :=
       ("term", Lean.toJson (toString proof.term.declaration)),
       ("source", Lean.toJson (formatLocation proof.source))]).toArray),
     ("source", Lean.toJson (formatLocation origin.source)),
+    ("recordedWindows", .arr (origin.recordedWindows.map windowJson).toArray),
     ("quotation", Lean.toJson origin.source.quotation),
     ("firstToken", Lean.toJson origin.firstToken), ("tokenCount", Lean.toJson origin.tokenCount)]
   Lean.Json.arr <| ((index.filter (·.declaresTerm)).map fun entry => Lean.Json.mkObj [
     ("id", Lean.toJson (toString entry.term.declaration)), ("term", Lean.toJson entry.spelling),
     ("source", Lean.toJson (formatLocation entry.source)),
+    ("recordedWindows", .arr (entry.recordedWindows.map windowJson).toArray),
     ("quotation", Lean.toJson entry.source.quotation),
     ("firstToken", Lean.toJson entry.firstToken), ("tokenCount", Lean.toJson entry.tokenCount),
     ("models", .arr ((candidates index entry.term).map fun (offer, origin) => offerJson offer origin).toArray)
@@ -467,7 +497,7 @@ mutual
     | .terminology node term declares models =>
       let (last, inner) := node.termEntries source first
       let spelling := String.join (node.components.map SourceComponent.text)
-      (last, ⟨term, spelling, source, first, last - first, declares, models⟩ :: inner)
+      (last, ⟨term, spelling, source, first, last - first, declares, models, []⟩ :: inner)
     | .editionReview node _ _ => node.termEntries source first
     | .phrase _ _ children _ _ _ | .linked _ _ _ children _ _ =>
       ClauseTree.termEntriesList source first children
@@ -1247,10 +1277,12 @@ macro_rules
           def $authored : ClauseTree $component := $authoredTree))
         if !termCommands.isEmpty || registersTermModels authoredTree.raw then
           let registered := mkIdentFrom mapping (mapping.getId.str "termEntries")
+          let evidence ← match windows with | some known => pure known | none => `([])
           clauseCommands := clauseCommands.push (← `(@[terminology_projection,
               legal_auxiliary "AI: term and model discovery derived from the authored syntax node"]
             def $registered : List Terminology.Entry :=
-              (ClauseTree.termEntries ($base).reading.source 0 $authored).2))
+              ((ClauseTree.termEntries ($base).reading.source 0 $authored).2).map
+                (Terminology.Entry.withRetainedWindows $family $evidence $editions)))
         let legacyAdapter ← match inlineAdapter, adapter with
           | some fn, none => pure fn
           | none, some fn => pure (⟨fn.raw⟩ : TSyntax `term)
