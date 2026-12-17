@@ -901,12 +901,11 @@ def classify_backlog_triage(
             or LABEL_LEGAL_REVIEW in labels
             or "legal-review" in labels
         )
-        threads_ok = pr.get("review_threads_complete") is not False and (
-            "unresolved_review_threads" not in pr
-            or (
-                type(pr["unresolved_review_threads"]) is int
-                and pr["unresolved_review_threads"] == 0
-            )
+        # Unknown or partial evidence cannot establish that only an old review blocks this PR.
+        threads_ok = (
+            pr.get("review_threads_complete") is True
+            and type(pr.get("unresolved_review_threads")) is int
+            and pr["unresolved_review_threads"] == 0
         )
         has_head_positive = (
             pr.get("approved_head") is True
@@ -916,7 +915,7 @@ def classify_backlog_triage(
         stale_cr_only = (
             pr.get("changes_requested") is True
             and pr.get("stale_changes_requested_only") is True
-            and pr.get("has_current_head_objection") is not True
+            and pr.get("has_current_head_objection") is False
         )
 
         if (
@@ -933,7 +932,8 @@ def classify_backlog_triage(
             stale_cr_only
             and not has_head_positive
             and head_revised_dt is not None
-            and (latest_cr_dt is None or head_revised_dt > latest_cr_dt)
+            and latest_cr_dt is not None
+            and head_revised_dt > latest_cr_dt
             and (ref_now - head_revised_dt) > timedelta(hours=REREVIEW_WAIT_HOURS)
         ):
             author_revised_waiting_rereview.append(num)
@@ -1979,7 +1979,9 @@ def _evaluate_head_reviews(
     head = node.get("headRefOid")
     if (
         not author or not isinstance(head, str) or not _AUDIT_HEAD_SHA.fullmatch(head)
-        or reviews.get("pageInfo", {}).get("hasPreviousPage") is not False
+        or (reviews.get("pageInfo") or {}).get("hasPreviousPage") is not False
+        or not isinstance(reviews.get("nodes"), list)
+        or not all(isinstance(r, dict) and r.get("state") for r in reviews["nodes"])
     ):
         return (False, False, None, False, "NOT_APPLICABLE", True)
 
@@ -2088,7 +2090,7 @@ def _review_metadata(
         c["name"] for c in context_nodes
         if c.get("status") == "COMPLETED" and c.get("conclusion") == "SUCCESS" and "name" in c
     }
-    complete = isinstance(rollup, dict) and not contexts.get("pageInfo", {}).get("hasNextPage")
+    complete = isinstance(rollup, dict) and (contexts.get("pageInfo") or {}).get("hasNextPage") is False
     passed = complete and {"verify", "verify-national"} <= checks and rollup.get("state") == "SUCCESS"
 
     has_action_required = isinstance(rollup, dict) and (
@@ -2142,18 +2144,23 @@ def _review_metadata(
         and bool(all_cr_reviews)
         and all(
             isinstance((r.get("commit") or {}).get("oid"), str)
-            and bool((r.get("commit") or {}).get("oid"))
+            and _AUDIT_HEAD_SHA.fullmatch(r["commit"]["oid"])
             and (r.get("commit") or {}).get("oid") != head_oid
             for r in all_cr_reviews
         )
     )
-    stale_changes_requested_only = bool(changes_requested and cr_all_stale_sha and not head_has_objection)
+    # Bind the new triage buckets to the commit supplying both the CI rollup and
+    # revision time, without changing the existing review_stage contract.
+    commit_matches_head = valid_head_oid and commit_obj.get("oid") == head_oid
+    stale_changes_requested_only = bool(
+        changes_requested and cr_all_stale_sha and not head_has_objection and commit_matches_head
+    )
 
     cr_times: list[datetime] = []
     cr_times_complete = bool(all_cr_reviews)
     for r in all_cr_reviews:
         dt = _parse_iso_dt(r.get("submittedAt"))
-        if dt is None:
+        if dt is None or dt.tzinfo is None:
             cr_times_complete = False
             break
         cr_times.append(dt.astimezone(timezone.utc))
@@ -2163,8 +2170,6 @@ def _review_metadata(
         else None
     )
 
-    commit_oid = commit_obj.get("oid")
-    commit_matches_head = commit_oid is None or (valid_head_oid and commit_oid == head_oid)
     head_commit_times = (
         [
             dt.astimezone(timezone.utc)
@@ -2172,7 +2177,7 @@ def _review_metadata(
                 _parse_iso_dt(commit_obj.get("pushedDate")),
                 _parse_iso_dt(commit_obj.get("committedDate")),
             )
-            if dt is not None
+            if dt is not None and dt.tzinfo is not None
         ]
         if commit_matches_head
         else []
@@ -2214,11 +2219,12 @@ def _review_metadata(
         rt = node.get("reviewThreads")
         if (
             isinstance(rt, dict)
-            and rt.get("pageInfo", {}).get("hasNextPage") is False
+            and (rt.get("pageInfo") or {}).get("hasNextPage") is False
             and isinstance(rt.get("nodes"), list)
+            and all(isinstance(t, dict) and type(t.get("isResolved")) is bool for t in rt["nodes"])
         ):
             meta["unresolved_review_threads"] = sum(
-                1 for t in rt["nodes"] if isinstance(t, dict) and t.get("isResolved") is not True
+                1 for t in rt["nodes"] if not t["isResolved"]
             )
             meta["review_threads_complete"] = True
         else:

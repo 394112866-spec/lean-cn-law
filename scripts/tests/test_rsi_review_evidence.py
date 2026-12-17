@@ -684,6 +684,52 @@ class ReviewEvidenceV2Tests(unittest.TestCase):
             ("Truncated reviewThreads", make_node(self.review(login="r2", body=AUDIT), opinions=[stale_cr], threads_truncated=True)),
             ("Self-authored VERDICT: CONVERGED", make_node(self.review(login="Sample-Author", body=AUDIT), opinions=[stale_cr])),
         ]
+        for key in ("review_threads_complete", "unresolved_review_threads", "has_current_head_objection"):
+            with self.subTest(missing=key):
+                row = dict(snap["open_prs"][0])
+                row.pop(key)
+                partial = rsi.compute_rsi_metrics({**snap, "open_prs": [row]})
+                self.assertEqual(partial.backlog_triage["converged_blocked_by_stale_cr"], [])
+
+        missing_time = dict(stale_cr)
+        missing_time.pop("submittedAt")
+        for opinion in (missing_time, dict(stale_cr, submittedAt="invalid"), dict(stale_cr, submittedAt="2026-12-14")):
+            with self.subTest(cr=opinion):
+                unknown = rsi._review_metadata(make_node(opinions=[stale_cr, dict(
+                    opinion, author={"__typename": "User", "login": "other-reviewer"}
+                )]))
+                partial = rsi.compute_rsi_metrics({**snap, "open_prs": [{"number": 6, **unknown}]})
+                self.assertEqual(partial.backlog_triage["author_revised_waiting_rereview"], [])
+                self.assertEqual(rsi.review_stage(unknown), "Changes requested")
+
+        neg_nodes.append(("Unknown review thread", make_node(opinions=[stale_cr, head_approval], threads=[None])))
+        no_threads = make_node(opinions=[stale_cr, head_approval])
+        no_threads.pop("reviewThreads")
+        neg_nodes.append(("Missing reviewThreads", no_threads))
+
+        for oid in (OLD, None):
+            wrong_ci = make_node(opinions=[stale_cr, head_approval])
+            wrong_ci["commits"]["nodes"][0]["commit"]["oid"] = oid
+            neg_nodes.append((f"CI not bound to HEAD: {oid}", wrong_ci))
+
+        abbreviated = dict(stale_cr, commit={"oid": HEAD[:8]})
+        neg_nodes.append(("Abbreviated CR commit", make_node(opinions=[abbreviated, head_approval])))
+        unknown_page = make_node(opinions=[stale_cr, head_approval])
+        unknown_page["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"].pop("pageInfo")
+        neg_nodes.append(("Unknown CI pagination", unknown_page))
+
+        for nodes in (None, [None]):
+            incomplete = make_node(opinions=[stale_cr, head_approval])
+            if nodes is None:
+                incomplete["reviews"].pop("nodes")
+            else:
+                incomplete["reviews"]["nodes"] = nodes
+            neg_nodes.append((f"Incomplete review history: {nodes}", incomplete))
+
+        with self.subTest(case="Local date is not a revision timestamp"):
+            undated = rsi._review_metadata(make_node(opinions=[stale_cr], head_date="2026-12-15"))
+            self.assertNotIn("head_revised_at", undated)
+
         # Also test truncated latestOpinionatedReviews and truncated reviews
         trunc_op = make_node(self.review(login="r2", body=AUDIT), opinions=[stale_cr])
         trunc_op["latestOpinionatedReviews"]["pageInfo"]["hasNextPage"] = True
