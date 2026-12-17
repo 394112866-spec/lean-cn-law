@@ -1,0 +1,138 @@
+"""AI: Refresh the terminology index explicitly; querying it never starts Lean."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+
+def git(*args: str) -> str:
+    return subprocess.check_output(["git", *args], text=True, encoding="utf-8").strip()
+
+
+def refresh(path: Path, modules: list[str]) -> None:
+    if any(not re.fullmatch(r"CnLaw(?:\.[A-Za-z_][A-Za-z0-9_]*)*", m) for m in modules):
+        raise ValueError("expected a CnLaw module name")
+    revision = git("rev-parse", "HEAD")
+    dirty = bool(git("status", "--porcelain", "--", "CnLaw", "CnLaw.lean", "lakefile.toml", "lake-manifest.json"))
+    subprocess.run(["lake", "build", *modules], check=True, stdout=sys.stderr)
+    source = "".join(f"import {m}\n" for m in modules) + (
+        "import CnLaw.Syntax.Article\nopen CnLaw.Syntax\n"
+        "#eval IO.println (Terminology.toJson terminology_index).compress\n"
+    )
+    output = subprocess.check_output(
+        ["lake", "env", "lean", "-Dlinter.deprecated.module=false", "--stdin"],
+        input=source, encoding="utf-8",
+    )
+    entries = json.loads(output)
+    if not isinstance(entries, list):
+        raise ValueError("Lean returned an invalid terminology index")
+    ids = [entry["id"] for entry in entries]
+    if len(ids) != len(set(ids)):
+        raise ValueError("duplicate terminology identity")
+    for entry in entries:
+        names = [model["model"] for model in entry["models"]]
+        if len(names) != len(set(names)):
+            raise ValueError(f"{entry['id']}: duplicate candidate identity")
+        if any(not model["proposal"].strip() for model in entry["models"]):
+            raise ValueError(f"{entry['id']}: candidate without a proposal")
+    if git("rev-parse", "HEAD") != revision:
+        raise ValueError("HEAD changed while exporting")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(
+        json.dumps({"commit": revision, "dirty": dirty, "modules": modules, "entries": entries},
+                   ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    tmp.replace(path)
+
+
+def lookup(index: dict, term: str) -> dict:
+    matches = [entry for entry in index["entries"] if entry["term"] == term or entry["id"] == term]
+    return {"commit": index["commit"], "dirty": index["dirty"], "modules": index["modules"],
+            "query": term, "found": bool(matches),
+            "matches": [{**entry, "candidateCount": len(entry["models"])} for entry in matches]}
+
+
+def check_new_models(base: dict, proposed: dict) -> list[str]:
+    """Require comparison only for newly published models, not historical registrations."""
+    if base["modules"] != proposed["modules"]:
+        raise ValueError("compare indexes exported from the same module set")
+    if base["dirty"]:
+        raise ValueError("the comparison baseline must be a clean commit")
+    prior = {entry["id"]: {m["model"] for m in entry["models"]} for entry in base["entries"]}
+    problems = []
+    for entry in proposed["entries"]:
+        existing = prior.get(entry["id"], set())
+        seen = set()
+        for model in entry["models"]:
+            key = model["model"]
+            if key in seen:
+                problems.append(f"{entry['id']}: duplicate candidate {key}")
+            seen.add(key)
+            if key in existing or not existing:
+                continue
+            compared = set(model.get("comparedWith", []))
+            if unknown := sorted(compared - existing):
+                problems.append(f"{key}: comparison refers to unknown candidates: {', '.join(unknown)}")
+            if not model.get("distinction", "").strip():
+                problems.append(f"{key}: explain why the existing models do not suffice")
+    return problems
+
+
+def review_new_models(base: dict, proposed: dict) -> dict:
+    """Build the independent review packet from the baseline, not an author's checklist."""
+    prior = {row["id"]: row["models"] for row in base["entries"]}
+    rows = []
+    for row in proposed["entries"]:
+        earlier = prior.get(row["id"], [])
+        known_ids = {model["model"] for model in earlier}
+        for model in row["models"]:
+            if model["model"] not in known_ids:
+                rows.append({
+                    "term": row["term"], "termId": row["id"],
+                    "priorCandidates": earlier, "newCandidate": model,
+                })
+    return {"baseCommit": base["commit"], "proposedCommit": proposed["commit"],
+            "proposedDirty": proposed["dirty"], "modules": proposed["modules"], "newModels": rows}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--index", type=Path, default=Path(".lake/terminology.json"))
+    parser.add_argument("--refresh", action="store_true", help="rebuild and export an index")
+    parser.add_argument("--module", action="append", help="limit the refresh to named modules")
+    parser.add_argument("--check-new-against", type=Path, help="check new models against a clean baseline index")
+    parser.add_argument("--expected-base", help="reject a baseline with a different commit SHA")
+    parser.add_argument("term", nargs="?")
+    args = parser.parse_args()
+    if args.refresh:
+        refresh(args.index, args.module or ["CnLaw"])
+    if args.expected_base and not args.check_new_against:
+        parser.error("--expected-base requires --check-new-against")
+    if args.check_new_against:
+        if args.term:
+            parser.error("run the review comparison separately from a term lookup")
+        base = json.loads(args.check_new_against.read_text(encoding="utf-8"))
+        proposed = json.loads(args.index.read_text(encoding="utf-8"))
+        if args.expected_base and base["commit"] != args.expected_base:
+            parser.error("the baseline index does not match the expected commit")
+        errors = check_new_models(base, proposed)
+        print(json.dumps(review_new_models(base, proposed), ensure_ascii=False, indent=2))
+        if errors:
+            parser.exit(1, "\n".join(errors) + "\n")
+    if args.term is not None:
+        if not args.index.is_file():
+            parser.error("index not found; run once with --refresh")
+        print(json.dumps(lookup(json.loads(args.index.read_text(encoding="utf-8")), args.term),
+                         ensure_ascii=False, indent=2))
+    elif not args.refresh and not args.check_new_against:
+        parser.error("provide a term or --refresh")
+
+
+if __name__ == "__main__":
+    main()

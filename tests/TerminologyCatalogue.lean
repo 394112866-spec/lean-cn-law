@@ -1,0 +1,39 @@
+import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
+
+/-! AI: Source-node discovery and occurrence-bound interpretation models. -/
+namespace CnLaw.TerminologyCatalogueChecks
+open CnLaw.Syntax
+open CnLaw.LegalModel
+
+private def source : ConceptReading :=
+  { source := ⟨⟨.registered "fixture", "review", .ordinary 1, "1"⟩, "甲"⟩
+    methods := [.literal], conclusion := "解释", scopeNote := "测试适用地" }
+
+private def shared : Terminology.TermId := ⟨`fixtureTerm⟩
+private def other : Terminology.TermId := ⟨`otherTerm⟩
+
+private def accepted : Terminology.Candidate Nat := ⟨shared, `accepted, fun _ => 1⟩
+private def omitted : Terminology.Candidate Nat := ⟨shared, `omitted, fun _ => 2⟩
+private def localModel : Terminology.Candidate Nat := ⟨shared, `localModel, fun _ => 3⟩
+private def otherModel : Terminology.Candidate Nat := ⟨other, `otherModel, fun _ => 4⟩
+
+example : (Terminology.select shared source [accepted, localModel]).map (·.map (·.1)) =
+    some [`accepted, `localModel] := by decide
+
+example : (Terminology.select shared source [accepted, accepted]).isNone = true := by decide
+example : (Terminology.select shared source [accepted, otherModel]).isNone = true := by decide
+
+example : Terminology.querySelectedAt shared source [accepted, localModel]
+    (fun _ (_ : Nat) => true) (fun n _ => if n == 1 then some true else none) 0 =
+    some [(`accepted, some true), (`localModel, none)] := by decide
+
+example : Terminology.querySelectedAt shared source [omitted]
+    (fun _ (_ : Nat) => false) (fun n _ => some n) 0 = none := by decide
+
+#guard ((Terminology.lookup terminology_index "工农联盟").map fun (term, options) =>
+  (term.tokenCount, options.length)) == [(3, 1)]
+
+#guard ((Terminology.lookup terminology_index "社会主义").map fun (term, options) =>
+  (term.tokenCount, options.length)) == [(1, 1)]
+
+end CnLaw.TerminologyCatalogueChecks

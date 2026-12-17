@@ -145,6 +145,106 @@ structure ArticleSubreading where
 def ArticleSubreading.ofCandidate (model : LegalModel (CnLaw.Interpretation.Candidate Case)) :
     ArticleSubreading := ⟨model.expected.id, _, model⟩
 
+namespace Terminology
+open CnLaw.LawSource
+
+/-- AI: Identity belongs to the declaration, not to the spelling of the word. -/
+structure TermId where
+  declaration : Lean.Name
+  deriving DecidableEq, Repr
+
+/-- AI: A candidate has an identity independently of each occurrence that uses it. -/
+structure Candidate (Value : Type u) where
+  term : TermId
+  key : Lean.Name
+  interpret : ConceptReading → Value
+
+/-- AI: Bind a chosen reusable model to the current occurrence's legal reading. -/
+def Candidate.bind (candidate : Candidate Value) (reading : ConceptReading) : LegalModel Value :=
+  ⟨reading, candidate.interpret reading⟩
+
+/-- AI: Bind selected models to the current source rather than importing a prior reading object. -/
+def select (term : TermId) (reading : ConceptReading)
+    (candidates : List (Candidate Value)) : Option (List (Lean.Name × LegalModel Value)) :=
+  if candidates.any (fun candidate => candidate.term != term) ||
+      (candidates.map (·.key)).eraseDups.length != candidates.length then none
+  else some (candidates.map fun candidate => (candidate.key, candidate.bind reading))
+
+/-- AI: Evaluate only the chosen models at an applicable occurrence. Never combine the results
+or turn unresolved evidence into a negative answer. -/
+def querySelectedAt (term : TermId) (reading : ConceptReading)
+    (candidates : List (Candidate Value)) (valid : ConceptReading → Instant → Bool)
+    (query : Value → Instant → Option Answer) (now : Instant) :
+    Option (List (Lean.Name × Option Answer)) :=
+  if valid reading now then
+    (select term reading candidates).map fun selected =>
+      selected.map fun (key, model) => (key, query model.expected now)
+  else none
+
+/-- AI: The catalogue carries the named model and its authored scope, not another model instance. -/
+structure Offer where
+  declaration : Lean.Name
+  proposal : String
+  comparedWith : List Lean.Name := []
+  distinction : String := ""
+
+/-- AI: One discovery record, retaining precise origin independently of its later uses. -/
+structure Entry where
+  term : TermId
+  spelling : String
+  source : SourceText
+  firstToken : Nat
+  tokenCount : Nat
+  declaresTerm : Bool
+  models : List Offer
+
+/-- AI: Discovery does not filter on adoption; source validity belongs to each use. -/
+def candidates (index : List Entry) (term : TermId) : List (Offer × Entry) :=
+  index.flatMap fun entry =>
+    if entry.term == term then entry.models.map (·, entry) else []
+
+/-- AI: Exact spellings locate distinct owning terms; shared text does not merge legal identities. -/
+def lookup (index : List Entry) (spelling : String) : List (Entry × List (Offer × Entry)) :=
+  (index.filter fun entry => entry.declaresTerm && entry.spelling == spelling).map fun entry =>
+    (entry, candidates index entry.term)
+
+private def formatLocation (source : SourceText) : String :=
+  let p := source.provision
+  p.registeredKey?.getD (s!"{repr p.law}:{p.edition}:{p.article.key}:{p.paragraph}")
+
+/-- AI: An author sees the number of candidates, qualified names and their exact law-source position. -/
+def describe (index : List Entry) (spelling : String) : String :=
+  match lookup index spelling with
+  | [] => s!"未登记术语：{spelling}"
+  | meanings => String.intercalate "\n\n" <| meanings.map fun (entry, offers) =>
+    let heading := s!"{entry.spelling} · {entry.term.declaration} · {formatLocation entry.source}"
+    let listing := offers.map fun (offer, origin) =>
+      s!"  {offer.declaration} · {formatLocation origin.source} · {offer.proposal}"
+    String.intercalate "\n" (s!"{heading} · {offers.length} 个候选" :: listing)
+
+/-- AI: The editor-side index is data, not a Lean import required by any formalized article. -/
+def toJson (index : List Entry) : Lean.Json :=
+  let offerJson (offer : Offer) (origin : Entry) := Lean.Json.mkObj [
+    ("model", toString offer.declaration |> Lean.toJson),
+    ("proposal", Lean.toJson offer.proposal),
+    ("comparedWith", Lean.toJson (offer.comparedWith.map toString)),
+    ("distinction", Lean.toJson offer.distinction),
+    ("source", Lean.toJson (formatLocation origin.source)),
+    ("quotation", Lean.toJson origin.source.quotation),
+    ("firstToken", Lean.toJson origin.firstToken), ("tokenCount", Lean.toJson origin.tokenCount)]
+  Lean.Json.arr <| ((index.filter (·.declaresTerm)).map fun entry => Lean.Json.mkObj [
+    ("id", Lean.toJson (toString entry.term.declaration)), ("term", Lean.toJson entry.spelling),
+    ("source", Lean.toJson (formatLocation entry.source)),
+    ("quotation", Lean.toJson entry.source.quotation),
+    ("firstToken", Lean.toJson entry.firstToken), ("tokenCount", Lean.toJson entry.tokenCount),
+    ("models", .arr ((candidates index entry.term).map fun (offer, origin) => offerJson offer origin).toArray)
+  ]).toArray
+
+initialize indexTag : Lean.TagAttribute ←
+  Lean.registerTagAttribute `terminology_projection "Index a clause's declared terms and candidate models"
+
+end Terminology
+
 /-- AI: The single authored tree carries each token, typed object or projection,
 and its human review annotation exactly once. The flat review order is derived. -/
 inductive ClauseTree (Component : Type u) where
@@ -153,6 +253,8 @@ inductive ClauseTree (Component : Type u) where
   | citing (anchor : Anchor) (component : SourceComponent Component)
       (resolve : CnLaw.LawSource.SourceText → List ArticleFieldUse)
   | projected (projection : Layout) (component : SourceComponent Component)
+  | terminology (node : ClauseTree Component) (term : Terminology.TermId)
+      (declaresTerm : Bool) (models : List Terminology.Offer)
   | editionReview (node : ClauseTree Component)
       (choose : CnLaw.LawSource.SourceText → SourceComponent Component → Option (SourceComponent Component))
       (retained : CnLaw.LawSource.SourceText → List ArticleSubreading := fun _ => [])
@@ -247,7 +349,7 @@ mutual
     | .word _ => .token
     | .named anchor _ _ | .citing anchor _ _ => .anchored anchor
     | .projected projection _ => projection
-    | .editionReview node _ _ => node.layout
+    | .editionReview node _ _ | .terminology node _ _ _ => node.layout
     | .phrase kind description children model examples scope =>
       .phrase kind (ClauseTree.layouts children) (some ⟨description, model, examples, scope⟩)
     | .linked _ kind description children _ _ =>
@@ -260,7 +362,7 @@ end
 mutual
   def ClauseTree.components : ClauseTree Component → List (SourceComponent Component)
     | .word component | .named _ component _ | .projected _ component | .citing _ component _ => [component]
-    | .editionReview node _ _ => node.components
+    | .editionReview node _ _ | .terminology node _ _ _ => node.components
     | .phrase _ _ children _ _ _ | .linked _ _ _ children _ _ => ClauseTree.componentsList children
   def ClauseTree.componentsList : List (ClauseTree Component) → List (SourceComponent Component)
     | [] => []
@@ -270,13 +372,34 @@ end
 mutual
   def ClauseTree.references (source : CnLaw.LawSource.SourceText) : ClauseTree Component → List ArticleFieldUse
     | .citing _ _ resolve => resolve source
-    | .editionReview node _ _ => node.references source
+    | .editionReview node _ _ | .terminology node _ _ _ => node.references source
     | .phrase _ _ children _ _ _ | .linked _ _ _ children _ _ => ClauseTree.referencesList source children
     | _ => []
   def ClauseTree.referencesList (source : CnLaw.LawSource.SourceText) :
       List (ClauseTree Component) → List ArticleFieldUse
     | [] => []
     | first :: rest => first.references source ++ ClauseTree.referencesList source rest
+end
+
+mutual
+  /-- AI: Traverse the actual source tree so a phrase exports its own text and span. -/
+  def ClauseTree.termEntries (source : CnLaw.LawSource.SourceText) (first : Nat) :
+      ClauseTree Component → Nat × List Terminology.Entry
+    | .terminology node term declares models =>
+      let (last, inner) := node.termEntries source first
+      let spelling := String.join (node.components.map SourceComponent.text)
+      (last, ⟨term, spelling, source, first, last - first, declares, models⟩ :: inner)
+    | .editionReview node _ _ => node.termEntries source first
+    | .phrase _ _ children _ _ _ | .linked _ _ _ children _ _ =>
+      ClauseTree.termEntriesList source first children
+    | _ => (first + 1, [])
+  def ClauseTree.termEntriesList (source : CnLaw.LawSource.SourceText) (first : Nat) :
+      List (ClauseTree Component) → Nat × List Terminology.Entry
+    | [] => (first, [])
+    | node :: rest =>
+      let (next, entries) := node.termEntries source first
+      let (last, tail) := ClauseTree.termEntriesList source next rest
+      (last, entries ++ tail)
 end
 
 /-- AI: Edition-specific presentation is placed at the node that supplies it.
@@ -293,6 +416,7 @@ private structure IndexedEditionReview (Component : Type u) where
 mutual
   private def ClauseTree.indexedEditionReviews {Component : Type u} (first : Nat) :
       ClauseTree Component → Nat × List (IndexedEditionReview Component)
+    | .terminology node _ _ _ => node.indexedEditionReviews first
     | .editionReview node policy retained =>
       let (last, inner) := node.indexedEditionReviews first
       (last, inner ++ [⟨first, last, policy, retained⟩])
@@ -360,7 +484,7 @@ def ClauseTree.scopeInContext {Component : Type u} (node : ClauseTree Component)
 mutual
   private def ClauseTree.offersField (slot field : Lean.Name) : ClauseTree Component → Bool
     | .named anchor _ fields => anchor.slot == slot && fields.contains field
-    | .editionReview node _ _ => node.offersField slot field
+    | .editionReview node _ _ | .terminology node _ _ _ => node.offersField slot field
     | .phrase _ _ children _ _ _ | .linked _ _ _ children _ _ => ClauseTree.anyOffersField slot field children
     | _ => false
   private def ClauseTree.anyOffersField (slot field : Lean.Name) : List (ClauseTree Component) → Bool
@@ -579,6 +703,62 @@ end CnLaw.Syntax
 
 namespace CnLaw.Syntax
 open Lean
+
+open Elab Term in
+elab "term_declaration_id%" : term => do
+  let some name ← getDeclName? | throwError "terminology identity requires a named declaration"
+  return mkApp (mkConst ``Terminology.TermId.mk) (toExpr name)
+
+open Elab Term in
+/-- AI: Aggregate only when the catalogue is queried; contributing articles never import it. -/
+elab "terminology_index" : term => do
+  let env ← getEnv
+  let names := (env.constants.toList.filterMap fun (name, _) =>
+    if Terminology.indexTag.hasTag env name then some name else none).mergeSort Name.quickLt
+  let refs := names.toArray.map mkIdent
+  elabTerm (← `(List.flatten [$refs,*])) (some (mkApp (mkConst ``List [.zero])
+    (mkConst ``Terminology.Entry)))
+
+/-- AI: Run from a scratch module importing the full library, never from a contributing article. -/
+macro "#lookup_terminology " word:str : command =>
+  `(#eval Terminology.describe terminology_index $word)
+syntax (name := articleExportTerm) "export_term " ident &" models " term:max " => " term : term
+syntax (name := articleRegisterTermModels)
+  "register_term_models " term:max &" models " term:max " => " term : term
+syntax "use_term " term:max " => " term : term
+macro_rules
+  | `(use_term $termId:term => $node:term) => `(ClauseTree.terminology $node $termId false [])
+
+private partial def registersTermModels (tree : Syntax) : Bool :=
+  tree.isOfKind `CnLaw.Syntax.articleRegisterTermModels ||
+    (match tree with | .node _ _ args => args.any registersTermModels | _ => false)
+
+macro_rules
+  | `(register_term_models $termId:term models $catalogue:term => $node:term) =>
+    `(ClauseTree.terminology $node $termId false $catalogue)
+
+private partial def bindTermExports (mapping : Name) (tree : Syntax) :
+    MacroM (Syntax × Array (TSyntax `command)) := do
+  if tree.isOfKind `CnLaw.Syntax.articleExportTerm then
+    let `(export_term $name:ident models $catalogue:term => $body:term) := (⟨tree⟩ : TSyntax `term)
+      | Macro.throwErrorAt tree "invalid terminology export"
+    let declaration := mkIdentFrom name (mapping ++ name.getId)
+    let entry ← `(@[legal_auxiliary "AI: stable identity of this exported syntax term"]
+      def $declaration : Terminology.TermId := term_declaration_id%)
+    let (lowered, nested) ← bindTermExports mapping body.raw
+    let lowered : TSyntax `term := ⟨lowered⟩
+    let rendered ← `(ClauseTree.terminology $lowered $declaration true $catalogue)
+    return (rendered.raw, #[entry] ++ nested)
+  match tree with
+  | .node info kind args =>
+    let mut children := #[]
+    let mut commands := #[]
+    for child in args do
+      let (lowered, nested) ← bindTermExports mapping child
+      children := children.push lowered
+      commands := commands ++ nested
+    return (.node info kind children, commands)
+  | other => return (other, #[])
 
 declare_syntax_cat articleSentenceSpec
 declare_syntax_cat articleStaticModelSpec
@@ -980,9 +1160,18 @@ macro_rules
         let (loweredTree, phraseCommands) ← bindModelPhrases mapping.getId authoredTree.raw
         authoredTree := ⟨loweredTree⟩
         clauseCommands := clauseCommands ++ phraseCommands
+        let (lowered, termCommands) ← bindTermExports mapping.getId authoredTree.raw
+        authoredTree := ⟨lowered⟩
+        clauseCommands := clauseCommands ++ termCommands
         let authored := mkIdentFrom mapping (mapping.getId.str "syntax")
         clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "定稿句法树的机器生成引用"]
           def $authored : ClauseTree $component := $authoredTree))
+        if !termCommands.isEmpty || registersTermModels authoredTree.raw then
+          let registered := mkIdentFrom mapping (mapping.getId.str "termEntries")
+          clauseCommands := clauseCommands.push (← `(@[terminology_projection,
+              legal_auxiliary "AI: term and model discovery derived from the authored syntax node"]
+            def $registered : List Terminology.Entry :=
+              (ClauseTree.termEntries ($base).reading.source 0 $authored).2))
         let legacyAdapter ← match inlineAdapter, adapter with
           | some fn, none => pure fn
           | none, some fn => pure (⟨fn.raw⟩ : TSyntax `term)
