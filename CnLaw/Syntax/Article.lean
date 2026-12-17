@@ -583,6 +583,23 @@ def ClauseTree.retainedCandidates {Component : Type u} {Case : Type}
       | some (a, b) => [.ofCandidate a, .ofCandidate b]
       | none => [])
 
+/-- AI: Bind a reference to the particular retained reading that uses it,
+without making the author reconstruct the candidate or its citation object. -/
+def ClauseTree.retainedCitingCandidates {Component : Type u} {Case Value : Type}
+    (anchor : Anchor) (word : SourceComponent Component)
+    (inForce : CnLaw.LawSource.SourceText → Case → Prop)
+    (resolve : CnLaw.LawSource.SourceText → Option (ClauseFieldUse Value))
+    (first second : LegalModel (CnLaw.Interpretation.Candidate Case))
+    (context : CnLaw.LawSource.SourceText → Bool := fun _ => true)
+    (withoutContext : SourceComponent Component → SourceComponent Component := id) :
+    ClauseTree Component :=
+  ClauseTree.retainedCandidates
+    (.citing anchor word (fun source =>
+      match candidateAtRetainedSource? inForce source first, resolve source with
+      | some reading, some reference => [ArticleFieldUse.of anchor.slot reading reference]
+      | _, _ => []))
+    inForce first second context withoutContext
+
 /-- AI: Edition-dependent explanation scope is attached to the relevant node. -/
 def ClauseTree.scopeInContext {Component : Type u} (node : ClauseTree Component)
     (context : CnLaw.LawSource.SourceText → Bool)
@@ -971,52 +988,22 @@ private partial def bindModelWord (slot : Name) (bound : TSyntax `ident) (tree :
     return (.node info kind children, declarations)
   | other => return (other, [])
 
-/-- AI: A root field is declared at its own node; only explicitly marked
-nodes enter the generated sentence model. -/
-private partial def rootModelFields (tree : Syntax) :
-    MacroM (Array (TSyntax `articleComposedField)) := do
+/-- AI: Read the named node's model role and citation together. -/
+private structure NamedModelWord where
+  name : TSyntax `ident
+  role : Option (TSyntax `articleNodeRole)
+  anchor : Option (TSyntax `term)
+  field : Option (TSyntax `ident)
+
+private partial def namedModelWords (tree : Syntax) : List NamedModelWord :=
   if tree.isOfKind `CnLaw.Syntax.articleModelWord then
     match (⟨tree⟩ : TSyntax `term) with
     | `(model_word $[$role:articleNodeRole]? $name:ident : $_ty:term := $_value:term
-        $[at_slot $_anchor:term $[exposes $_field:ident]?]? $[as_value $_arg:ident]? => $_render:term) =>
-      match role with
-      | some marker =>
-        match marker with
-        | `(articleNodeRole| root_field) => return #[← `(articleComposedField| $name:ident)]
-        | `(articleNodeRole| root_time_field) => return #[← `(articleComposedField| ($name:ident at_time))]
-        | _ => return #[]
-      | none => return #[]
-    | _ => return #[]
-  else match tree with
-    | .node _ _ args =>
-      let mut result := #[]
-      for arg in args do
-        result := result ++ (← rootModelFields arg)
-      return result
-    | _ => return #[]
-
-/-- AI: Named words can also feed another node in the same sentence without
-becoming inputs to the sentence's root model. Lower them in source order. -/
-private partial def remainingModelWords (tree : Syntax) : List (TSyntax `ident) :=
-  if tree.isOfKind `CnLaw.Syntax.articleModelWord then
-    match (⟨tree⟩ : TSyntax `term) with
-    | `(model_word $[$role:articleNodeRole]? $name:ident : $_ty:term := $_value:term $[at_slot $_anchor:term $[exposes $_field:ident]?]?
-        $[as_value $_arg:ident]? => $_render:term) => [name]
+        $[at_slot $anchor:term $[exposes $field:ident]?]? $[as_value $_arg:ident]? => $_render:term) =>
+      [⟨name, role, anchor, field.join⟩]
     | _ => []
   else match tree with
-    | .node _ _ args => args.toList.flatMap remainingModelWords
-    | _ => []
-
-/-- AI: The target word's projection produces one referable handle at its sentence. -/
-private partial def modelWordFields (tree : Syntax) :
-    List (TSyntax `ident × TSyntax `term × TSyntax `ident) :=
-  if tree.isOfKind `CnLaw.Syntax.articleModelWord then
-    match (⟨tree⟩ : TSyntax `term) with
-    | `(model_word $[$role:articleNodeRole]? $name:ident : $_ty:term := $_value:term at_slot $anchor:term exposes $field:ident
-        $[as_value $_arg:ident]? => $_render:term) => [(name, anchor, field)]
-    | _ => []
-  else match tree with
-    | .node _ _ args => args.toList.flatMap modelWordFields
+    | .node _ _ args => args.toList.flatMap namedModelWords
     | _ => []
 
 syntax (name := articleModelPhrase) "model_phrase " ident " : " term:max " := " term:max
@@ -1186,6 +1173,8 @@ macro_rules
             let stem := quote history.getId.getString!
             `(CnLaw.Edition.Family.historyAliases $family $editions $stem $suffixes)
         let mut authoredTree := tree
+        let words := namedModelWords tree.raw
+        let mut boundWords : Array Name := #[]
         let mut indexedRepresentative : Option (TSyntax `term) := none
         let staticBinding ← match staticSpec with
           | none => pure none
@@ -1221,6 +1210,7 @@ macro_rules
                 let [(nodeType, nodeValue)] := found |
                   Macro.throwErrorAt slot "model input must name exactly one word in this syntax tree"
                 authoredTree := ⟨next⟩
+                boundWords := boundWords.push slot.getId
                 commands := commands.push (← `(@[legal_auxiliary "AI: typed value of the named syntax node"]
                   def $bound : $nodeType := $nodeValue))
                 value ← `(let $slot := $bound; $value)
@@ -1228,7 +1218,16 @@ macro_rules
             | `(articleStaticModelSpec|
                 compose_model $model:ident $[indexed_by $time:ident]? source_reading $reading:term
                   $[from_nodes $slots:articleComposedField*]?) =>
-              let marked ← rootModelFields authoredTree.raw
+              let mut marked : Array (TSyntax `articleComposedField) := #[]
+              for word in words do
+                if let some marker := word.role then
+                  let name := word.name
+                  match marker with
+                  | `(articleNodeRole| root_field) =>
+                    marked := marked.push (← `(articleComposedField| $name:ident))
+                  | `(articleNodeRole| root_time_field) =>
+                    marked := marked.push (← `(articleComposedField| ($name:ident at_time)))
+                  | _ => pure ()
               let slots ← match slots with
                 | some explicit =>
                   if !marked.isEmpty then
@@ -1257,6 +1256,7 @@ macro_rules
                 let [(nodeType, nodeValue)] := found |
                   Macro.throwErrorAt slot "model input must name exactly one word in this syntax tree"
                 authoredTree := ⟨next⟩
+                boundWords := boundWords.push slot.getId
                 let (fieldType, fieldValue) ← if temporal then
                   match time with
                   | some t => pure (← `(composedFieldAt $bound $t), ← `($bound $t))
@@ -1310,6 +1310,7 @@ macro_rules
               let [(nodeType, nodeValue)] := found |
                 Macro.throwErrorAt slot "model input must name exactly one word in this syntax tree"
               authoredTree := ⟨next⟩
+              boundWords := boundWords.push slot.getId
               clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "AI: typed value of the named syntax node"]
                 def $bound : $nodeType := $nodeValue))
               value ← `(let $slot := $bound; $value)
@@ -1327,7 +1328,9 @@ macro_rules
             pure representative
           | _, _, _, _, _, _, _, _ =>
             Macro.throwErrorAt item "use exactly one inline or existing clause model"
-        for slot in remainingModelWords authoredTree.raw do
+        for word in words do
+          let slot := word.name
+          if boundWords.contains slot.getId then continue
           let bound := mkIdentFrom slot (mapping.getId ++ slot.getId)
           let (next, found) ← bindModelWord slot.getId bound authoredTree.raw
           let [(nodeType, nodeValue)] := found |
@@ -1372,7 +1375,9 @@ macro_rules
         clauseCommands := clauseCommands.push (← `(reviewed_clause $mapping : $component of $base at .retained
           $editions in $family as $history aliases_by_edition $names with_review_adapter $adapter :=
           ClauseTree.review $authored $setter $base))
-        for (word, anchor, field) in modelWordFields tree.raw do
+        for input in words do
+          let (some anchor, some field) := (input.anchor, input.field) | continue
+          let word := input.name
           let reference := mkIdentFrom word (mapping.getId.str (word.getId.getString! ++ "Ref"))
           let node := mkIdentFrom word (mapping.getId ++ word.getId)
           clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "AI: typed citation generated by the target word"]

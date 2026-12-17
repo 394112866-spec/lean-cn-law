@@ -164,24 +164,23 @@ formalized_article article1Formalization
     :=
     let sentence : BoundSentenceSyntax stateNatureStatement.Shape OrgId :=
       ⟨stateNatureStatement, (·.subject.id)⟩
-    let attribution := ReviewTypeBinding.organizationCategoryFrom stateNatureStatement
-      (·.subject) ⟨``stateNatureStatement.Shape.category, (·.category.id)⟩
-      constitutionalStateNatureComponents.category (fun _ => article1Formalization.retainedWindow)
-      stateNatureReading.retained article1Formalization.sourceWindow
-    let leadership {Time : Type} (shape : stateNatureStatement.Shape Time) := (shape.workers, shape.leading)
-    let basis {Time : Type} (shape : stateNatureStatement.Shape Time) : FoundationRelation OrgId _ :=
-      ⟨shape.subject.id, shape.alliance⟩
-    let foundation := CnLaw.Syntax.NodeProjection.field sentence `foundationIntro .modifier @basis
     .phrase .sentence "用一个判断把五项属性归于中华人民共和国。" [
       .phrase .nominal "句子的主语是中华人民共和国。" [
       (model_word root_field subject : TemporalOrganization := PRC =>
         CnLaw.Syntax.classifiedComponent "中华人民共和国" "引用共享国家对象。五项属性（含国家类别）由本款绑定；本款不认定国家成立日期。" subject
           .term [⟨"主体", "仅指共享的中华人民共和国组织身份，不据本款认定成立日期。"⟩] [.conclusion, .scopeFacets])],
       .phrase .predicate "述部由「是」与后续名词短语组成，说明主语的类别及性质。" [
-      .word ⟨"是", "relation", "把五项属性（含国家类别）归于同一个可按时点查询的组织。", attribution, [⟨"述谓", "给同一组织标记类别和性质，不表示两个机构相同，也不授予职权。"⟩], [.conclusion, .scopeFacets]⟩,
+      .word ⟨"是", "relation", "把五项属性（含国家类别）归于同一个可按时点查询的组织。", (ReviewTypeBinding.organizationCategoryFrom stateNatureStatement
+      (·.subject) ⟨``stateNatureStatement.Shape.category, (·.category.id)⟩
+      constitutionalStateNatureComponents.category (fun _ => article1Formalization.retainedWindow)
+      stateNatureReading.retained article1Formalization.sourceWindow), [⟨"述谓", "给同一组织标记类别和性质，不表示两个机构相同，也不授予职权。"⟩], [.conclusion, .scopeFacets]⟩,
       .phrase .nominal "所述国家类别和性质共同修饰同一个组织，不是五个不同主体。" [
         .phrase .coordination "并列连接两项性质：由工人阶级领导、以工农联盟为基础。" [
-          .phrase .modifier "由「工人」限定「阶级」，「领导」及其后的「的」把这一性质接到同一国家。" [
+          (model_phrase leadershipRelation :
+              ((Time : Type) → stateNatureStatement.Shape Time →
+                TemporalPersonCollection Time CollectiveConcept × TemporalAction) :=
+              (fun _ shape => (shape.workers, shape.leading)) using_name _leadership =>
+            .phrase .modifier "由「工人」限定「阶级」，「领导」及其后的「的」把这一性质接到同一国家。" [
             .phrase .nominal "「工人阶级」是整体所指的人的集合；工人身份限定阶级的范围，并非直接给出所有成员。" [
             (model_word workerStatus : TemporalPersonStatus := ⟨.worker, stateNatureReading.retained⟩ =>
             ⟨"工人", "qualifier", "以工人身份限定此处所指的阶级。第一款不把工人身份直接等同于阶级成员资格。", .term (⟨(.workerClass : CollectiveConcept), workerStatus⟩ :
@@ -193,13 +192,20 @@ formalized_article article1Formalization
             (model_word root_field leading : TemporalAction := ⟨.lingDao, stateNatureReading.retained⟩ =>
                 CnLaw.Syntax.classifiedComponent "领导" "工人阶级的领导动作；保留同一动作标识并绑定本款解释。" leading
                   .term [⟨"动作范围", "限于工人阶级的领导，不直接认定某机关或个人有具体权限。"⟩] [.conclusion, .scopeFacets]),
-            (CnLaw.Syntax.NodeProjection.modification sentence `leadership @leadership).classifiedLeaf
-              "的" "把工人阶级领导标记为同一国家的性质。" .fromSyntax [⟨"修饰范围", "只把工人阶级领导归为同一国家的性质。"⟩] [.conclusion, .scopeFacets]],
+            (CnLaw.Syntax.NodeProjection.modification sentence `leadership (fun {Time} => constitutionalStateNatureComponents.leadershipRelation Time)).classifiedLeaf
+              "的" "把工人阶级领导标记为同一国家的性质。" .fromSyntax [⟨"修饰范围", "只把工人阶级领导归为同一国家的性质。"⟩] [.conclusion, .scopeFacets]]),
           (CnLaw.Syntax.NodeProjection.coordinationGroup (Rest := fun _ => []) sentence
-              `coordination @leadership @basis (fun _ => ())).classifiedLeaf
+              `coordination (fun {Time} => constitutionalStateNatureComponents.leadershipRelation Time)
+              (fun {Time} => constitutionalStateNatureComponents.foundationRelation Time) (fun _ => ())).classifiedLeaf
               "、" "标记同一并列组；此处已识别的成员是领导性质和基础性质。" .fromSyntax
               [⟨"并列范围", "这一处的范围由句法节点确定；顿号本身不限制组的成员数，也不表示互为条件。"⟩] [.conclusion, .scopeFacets],
-          .phrase .modifier "「以……为基础」以工农联盟为宾语，整个短语修饰同一国家。" [
+          (model_phrase foundationRelation :
+              ((Time : Type) → stateNatureStatement.Shape Time →
+                FoundationRelation OrgId (TemporalPersonCollection Time CollectiveConcept)) :=
+              (fun _ shape => ⟨shape.subject.id, shape.alliance⟩) using_name _foundation =>
+            let foundation := CnLaw.Syntax.NodeProjection.field sentence `foundationIntro .modifier
+              (fun {Time} => constitutionalStateNatureComponents.foundationRelation Time)
+            .phrase .modifier "「以……为基础」以工农联盟为宾语，整个短语修饰同一国家。" [
             .projected foundation.leaf
               ⟨"以", "relation", "引出「以……为基础」的关系，后接作为基础的对象。", .fromSyntax, [⟨"关系起点", "仅在「以……为基础」结构中引出作为基础的工农联盟。"⟩], [.conclusion, .scopeFacets]⟩,
             (model_phrase constituencies : ((Time : Type) →
@@ -227,8 +233,8 @@ formalized_article article1Formalization
             .projected (foundation.atSlot `foundationLink).leaf
               ⟨"为", "relation", "与「以」配对，连接工农联盟和基础限定。", .fromSyntax, [⟨"关系连接", "与「以」配对，把工农联盟接到基础限定，不是独立的等同判断。"⟩], [.conclusion, .scopeFacets]⟩,
             .word ⟨"基础", "qualifier", "限定工农联盟与国家的基础关系；按时点读取本款解释。", .term (⟨.foundation, stateNatureReading.retained⟩ : TemporalQualifier), [⟨"限定范围", "只限定工农联盟相对于国家的基础关系，不是第二款的根本制度。"⟩], [.conclusion, .scopeFacets]⟩,
-            (CnLaw.Syntax.NodeProjection.modification sentence `foundation @basis).classifiedLeaf
-              "的" "把工农联盟为基础标记为同一国家的性质。" .fromSyntax [⟨"修饰范围", "只把以工农联盟为基础归为同一国家的性质。"⟩] [.conclusion, .scopeFacets]]],
+            (CnLaw.Syntax.NodeProjection.modification sentence `foundation (fun {Time} => constitutionalStateNatureComponents.foundationRelation Time)).classifiedLeaf
+              "的" "把工农联盟为基础标记为同一国家的性质。" .fromSyntax [⟨"修饰范围", "只把以工农联盟为基础归为同一国家的性质。"⟩] [.conclusion, .scopeFacets]])],
         .phrase .modifier "「人民民主专政」整体经「的」修饰国家，不拆成若干独立性质。" [
           (model_word root_field regime : PoliticalSystemConcept := ⟨.peoplesDemocraticDictatorship, stateNatureReading.retained⟩ =>
             CnLaw.Syntax.classifiedComponent "人民民主专政" "对象类别是政治制度。" regime
@@ -274,12 +280,8 @@ formalized_article article1Formalization
         .word ⟨"社会主义", "setCriterion", "词项表示时变概念对象；按实际时点另查既有通用解释，不把查询结果当作词项的类型。", (.temporalConcept constitutionalStateNatureComponents.ideology), [⟨"概念范围", "指首句用于制度归类的时变社会主义概念，不是制度集合本身。"⟩], [.conclusion, .scopeFacets]⟩),
         (model_word classification : IdeologicalSystemClass := socialistSystemClass
           at_slot (⟨`fundamentalClass, .nominal⟩ : CnLaw.Syntax.Anchor)
-          exposes fundamentalSystemStatement.Shape.classification as_value _classification =>
-          let chosen := (CnLaw.Syntax.Terminology.Candidate.mk
-            constitutionalStateNatureComponents.socialismTerm
-            ``constitutionalStateNatureComponents.socialistClassification
-            (fun _ => constitutionalStateNatureComponents.socialistClassification)).bind fundamentalSystemReading
-          ⟨"制度", "system", "指延续于该短语中的制度分类；整组制度的判定在「社会主义制度」短语核查。", (.term chosen.expected),
+          exposes fundamentalSystemStatement.Shape.classification =>
+          ⟨"制度", "system", "指延续于该短语中的制度分类；整组制度的判定在「社会主义制度」短语核查。", (.term classification),
           [⟨"概念范围", "区分制度归类条件与按条件求得的制度集合。"⟩], [.conclusion, .scopeFacets]⟩)]
         (some ``socialistSystemSetAt)),
       .phrase .predicate "述部把制度集合与中华人民共和国的根本制度属性相联系；不产生单个制度等同于集合的结论。" [
@@ -474,52 +476,35 @@ formalized_article article1Formalization
                     (c.selectedAt .socialism) (c.selectedAt .socialismWithChineseCharacteristics)
                     c.facts c.instant members ∧ members c.member
 
-              let protectionTargetCandidate (tag conclusion note : String)
-                  (model : CnLaw.Syntax.Terminology.Candidate Article1ProtectionTarget) :
-                  ConceptReading × Candidate (TemporalMembershipQuery Int IdeologyId PoliticalSystemId OrgId SystemRole SystemClassification) :=
-                ⟨{ fundamentalSystemProhibition.reading with
-                    conclusion := conclusion
+              ClauseTree.retainedCitingCandidates ⟨`citedSystem, .nominal⟩
+                ⟨"制度", "system", "一般读法与首句共用同一时点所选解释下的社会主义制度集合；另可限于当时的中国特色社会主义制度。",
+                 (.alternativePolymorphicTerm ``Article1ProtectionTarget.setsAtInstant),
+                 [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩],
+                 [.conclusion, .scopeFacets]⟩
+                (fun source facts => article1Formalization.sourceInForceAt facts.clock facts.instant source = true)
+                fundamentalSystemComponents.classificationRef.resolve?
+                (unverifiedRangeReading
+                  { fundamentalSystemProhibition.reading with
+                    conclusion := "社会主义制度集合中的任何制度"
+                    scopeNote := "沿用首句同一个按时点选择的社会主义解释和归类判据；每个选择单独判断，不限定为中国当时的一项制度。"
                     aiFields := [.conclusion, .scopeNote, .methods, .scopeEffect, .assumptions]
-                    scopeNote := note
-                    assumptions := ["竞争解释，未由有权解释确认；只改变行为对象的指代。"] },
-                  { id := tag
-                    provisionId := candidateProvisionId
-                    methods := [.literal, .systematic]
-                    basis := { kind := .statutoryText, sourceTitle := "中华人民共和国宪法第1条第2款" }
-                    status := .unverified
-                    applies := targetScope (model.bind fundamentalSystemProhibition.reading).expected
-                    holds := targetScope (model.bind fundamentalSystemProhibition.reading).expected }⟩
-
-              let general : LegalModel (Candidate (TemporalMembershipQuery Int IdeologyId PoliticalSystemId OrgId SystemRole SystemClassification)) :=
-                let c := protectionTargetCandidate "art1.2.system.general" "社会主义制度集合中的任何制度"
-                  "沿用首句同一个按时点选择的社会主义解释和归类判据；每个选择单独判断，不限定为中国当时的一项制度。"
-                  fundamentalSystemComponents.socialismInterpretations.1
-                ⟨c.1, c.2⟩
-
-              let restricted : LegalModel (Candidate (TemporalMembershipQuery Int IdeologyId PoliticalSystemId OrgId SystemRole SystemClassification)) :=
-                let candidate := protectionTargetCandidate "art1.2.system.chinese-characteristics-at-date"
-                  "行为时点的中国特色社会主义制度"
-                  "把同款2018年新增中句作为此限缩读法的体系解释依据，不表示中句已明定限缩。须另证行为时点实行的制度及两项归类。"
-                  fundamentalSystemComponents.socialismInterpretations.2
-                ⟨{ candidate.1 with
+                    assumptions := ["竞争解释，未由有权解释确认；只改变行为对象的指代。"] }
+                  "art1.2.system.general" candidateProvisionId "中华人民共和国宪法第1条第2款" [.literal, .systematic]
+                  (targetScope (fundamentalSystemComponents.socialismInterpretations.1.bind
+                    fundamentalSystemProhibition.reading).expected))
+                (unverifiedRangeReading
+                  { fundamentalSystemProhibition.reading with
+                    conclusion := "行为时点的中国特色社会主义制度"
+                    scopeNote := "把同款2018年新增中句作为此限缩读法的体系解释依据，不表示中句已明定限缩。须另证行为时点实行的制度及两项归类。"
+                    aiFields := [.conclusion, .scopeNote, .methods, .scopeEffect, .assumptions]
+                    assumptions := ["竞争解释，未由有权解释确认；只改变行为对象的指代。"]
                     methods := [.systematic]
                     scopeEffect := some .restricted
                     supporting := [⟨(partyLeadershipReading.editionContext).source, .relatedProvision,
-                      "2018年新增中句提供同款解释语境；不独立证明末句应当限缩。"⟩] },
-                  { candidate.2 with methods := [.systematic] }⟩
-              let targetSourceValid (source : CnLaw.LawSource.SourceText) (facts : TemporalMembershipQuery Int IdeologyId PoliticalSystemId OrgId SystemRole SystemClassification) :=
-                article1Formalization.sourceInForceAt facts.clock facts.instant source = true
-              let word : ClauseTree ReviewTypeBinding :=
-                .citing ⟨`citedSystem, .nominal⟩ ⟨"制度", "system", "一般读法与首句共用同一时点所选解释下的社会主义制度集合；另可限于当时的中国特色社会主义制度。",
-                                     (.alternativePolymorphicTerm ``Article1ProtectionTarget.setsAtInstant),
-                   [⟨"客体范围", "一般读法复用首句的社会主义制度集合；限缩读法须有同版第二句的依据。"⟩], [.conclusion, .scopeFacets]⟩
-                (fun citing =>
-                      match candidateAtRetainedSource? targetSourceValid citing general,
-                        fundamentalSystemComponents.classificationRef.resolve? citing with
-                      | some reading, some use => [CnLaw.Syntax.ArticleFieldUse.of `citedSystem reading use]
-                      | _, _ => [])
-              ClauseTree.retainedCandidates word targetSourceValid
-                general restricted (context := context) (withoutContext := fun c => { c with
+                      "2018年新增中句提供同款解释语境；不独立证明末句应当限缩。"⟩] }
+                  "art1.2.system.chinese-characteristics-at-date" candidateProvisionId "中华人民共和国宪法第1条第2款" [.systematic]
+                  (targetScope (fundamentalSystemComponents.socialismInterpretations.2.bind
+                    fundamentalSystemProhibition.reading).expected)) (context := context) (withoutContext := fun c => { c with
                   explanation := "与款首共用同一时点所选解释下的社会主义制度集合；本版不登记依赖以后法源的限缩读法。"
                   scopeFacets := [⟨"客体范围", "只使用与款首共用的社会主义制度集合；本版不登记需由后版第二句支持的限缩读法。"⟩]
                   value := (.polymorphicTerm ``socialistSystemSetAt) }))]]],

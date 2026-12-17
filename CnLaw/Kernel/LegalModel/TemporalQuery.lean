@@ -151,4 +151,12 @@ def unverifiedScopeReading (reading : ConceptReading) (id provisionId : String)
     (domain condition : Case → Prop) : LegalModel (CnLaw.Interpretation.Candidate Case) :=
   ⟨reading, ⟨id, provisionId, methods, basis, .unverified, domain, fun facts => domain facts ∧ condition facts⟩⟩
 
+/-- AI: Review a difference in the scope of one existing model. Both
+applicability and its conclusion are evaluated from the same predicate. -/
+def unverifiedRangeReading (reading : ConceptReading) (id provisionId sourceTitle : String)
+    (methods : List CnLaw.Interpretation.Method) (range : Case → Prop) :
+    LegalModel (CnLaw.Interpretation.Candidate Case) :=
+  ⟨reading, ⟨id, provisionId, methods,
+    { kind := .statutoryText, sourceTitle }, .unverified, range, range⟩⟩
+
 end CnLaw.LegalModel
