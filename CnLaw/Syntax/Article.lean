@@ -483,6 +483,7 @@ syntax (name := articleNamedSource) "source_named " ident " := " term:max : term
 and by a later sentence. A named reading also exposes its retained variants for
 the exact family and editions bound by this sentence. -/
 private def bindNamedSource (reading : TSyntax `term) (family : TSyntax `ident) (editions : TSyntax `term)
+    (articleWindows : Option ((TSyntax `ident) × (TSyntax `term)))
     (commands : Array (TSyntax `command)) :
     MacroM (TSyntax `term × Array (TSyntax `command)) := do
   let source := match reading with
@@ -496,7 +497,20 @@ private def bindNamedSource (reading : TSyntax `term) (family : TSyntax `ident) 
     let history ← `(@[legal_auxiliary "AI: apply the sentence's declared retention to its source reading"]
       private def $retained : List CnLaw.LegalModel.ConceptReading :=
         CnLaw.LegalModel.Versioned.readingsForRetainedSource $family $editions $name)
-    return (⟨name.raw⟩, (commands.push declaration).push history)
+    let commands := (commands.push declaration).push history
+    let commands ← match articleWindows with
+      | none => pure commands
+      | some (registeredFamily, windows) =>
+        let context := mkIdentFrom name (name.getId.str "editionContext")
+        let context ← `(@[legal_auxiliary "AI: cite this named reading with its exact registered edition window"]
+          private def $context
+              (witnessed : (CnLaw.LegalModel.editionWindowFor? $registeredFamily $windows
+                ($name).source.provision).isSome = true := by decide) :
+              CnLaw.LegalModel.RequiredEditionContext :=
+            ⟨($name).source, (CnLaw.LegalModel.editionWindowFor? $registeredFamily $windows
+              ($name).source.provision).get witnessed⟩)
+        pure (commands.push context)
+    return (⟨name.raw⟩, commands)
   pure (reading, commands)
 
 syntax "defining_model " ident &" returns " term " source_reading " term:max
@@ -622,6 +636,7 @@ macro_rules
         let suffixes ← `(CnLaw.Edition.ArticleDefaults.historySuffixes $defaults)
         pure (some family, some windows, some suffixes)
       | _, family, windows => pure (family, windows, none)
+    let articleWindows := retainedFamily.bind fun family => windows.map (family, ·)
     let suffixes := suffixes.orElse fun _ => defaultSuffixes
     let declared := mkIdentFrom name (name.getId.str "retainedEditions")
     if let (some first, some family, some evidence) := (first, retainedFamily, windows) then
@@ -675,13 +690,13 @@ macro_rules
             match spec with
             | `(articleStaticModelSpec|
                 defining_model $model:ident returns $ty:term source_reading $reading:term assembled_value $value:term) =>
-              let (reading, withSource) ← bindNamedSource reading family editions commands
+              let (reading, withSource) ← bindNamedSource reading family editions articleWindows commands
               commands := withSource
               pure (some (model, ty, reading, value))
             | `(articleStaticModelSpec|
                 compose_model $model:ident returns $ty:term source_reading $reading:term
                   from_phrase $phrase:ident : $phraseType:term := $tree:term with_value $finish:term) =>
-              let (reading, withSource) ← bindNamedSource reading family editions commands
+              let (reading, withSource) ← bindNamedSource reading family editions articleWindows commands
               commands := withSource
               commands := commands.push (← `(@[legal_auxiliary "AI: typed phrase declared at its sentence entry"]
                 def $phrase : ComposedPhrase $component $phraseType := $tree))
@@ -690,7 +705,7 @@ macro_rules
             | `(articleStaticModelSpec|
                 compose_model $model:ident returns $ty:term source_reading $reading:term
                   from_nodes $slots:ident* with_value $body:term) =>
-              let (reading, withSource) ← bindNamedSource reading family editions commands
+              let (reading, withSource) ← bindNamedSource reading family editions articleWindows commands
               commands := withSource
               let mut value := body
               let mut boundNames : Array Name := #[]
@@ -712,7 +727,7 @@ macro_rules
             staticBinding, existingBase with
           | some model, some instant, some index, some valueType, some reading, some value,
               some reviewIndex, none, none =>
-            let (reading, withSource) ← bindNamedSource reading family editions commands
+            let (reading, withSource) ← bindNamedSource reading family editions articleWindows commands
             commands := withSource
             let mut value := value
             let mut boundNames : Array Name := #[]
