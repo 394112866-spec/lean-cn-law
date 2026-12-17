@@ -130,34 +130,82 @@ abbrev prcOrgId := CnLaw.Semantics.Shared.StateOrganizations.prcOrgId
 
 open CnLaw.TemporalValidity (Day ProvisionWindow)
 
+/-! ### 第1条复用的类型
+
+AI：这里只声明句法模型要使用的数据形状；取值、条文引文和解释仍由下面的同一个条文入口提供。 -/
+
+@[legal_auxiliary "解释与依该解释成立的归类判据；不凭空给出默认选择"]
+abbrev FundamentalSystemReadingChoice := SelectedReading SystemClassification
+
+/-! ### 第1条第1款：同一主体的五项属性 -/
+
+/-- AI：第一款的法律断言；国家及其五项性质在这个结构中一起声明。 -/
+@[legal_auxiliary "整款的可复用数据结构，不另定法律判断"]
+structure Article1StateNatureAssertion (Group : Type) where
+  organization : TemporalOrganization
+  category : OrgType
+  leadership : Group × TemporalAction
+  foundation : FoundationRelation OrgId Group
+  politicalSystem : PoliticalSystem
+  ideology : IdeologyId
+  validity : ProvisionWindow
+
+@[legal_model, legal_non_action] inductive FundamentalSystemSubject where
+  | organization | person deriving DecidableEq
+
+@[legal_model, legal_non_action] structure StateSystemAttribute where
+  state : OrgId
+  role : SystemRole
+  admissibleClass : IdeologicalSystemClass
+  deriving DecidableEq
+
+@[legal_model, legal_non_action] structure SystemProhibitionRule where
+  normState : OrgId
+  action : Action
+  systemKind : IdeologicalSystemClass
+  deriving DecidableEq
+
+
+/-- 行为主体是具体的组织或个人，不是两个类别标签。 -/
+@[legal_model] abbrev SystemProhibitionActor := OrgId ⊕ CnLaw.Objects.PersonId
+
+@[legal_model, legal_non_action] structure ProhibitedSystemAct where
+  actor : SystemProhibitionActor
+  state : OrgId
+  action : Action
+  target : IdeologicalSystemClass
+  deriving DecidableEq
+
+/-- 特征以主义身份为主体，限定与特征值分开。 -/
+@[legal_auxiliary "主义的时变属性；不把主义身份替换成具体制度身份"]
+abbrev IdeologyFeature :=
+  TemporalProperty Day IdeologyId (DegreeAdverbKind × QualifierKind) (OrgId × Action) CnLaw.LawSource.SourceText
+
+@[legal_model, legal_non_action] structure SystemProhibitionCase (Instant : Type) where
+  conduct : ProhibitedSystemAct
+  instant : Instant
+  clock : CnLaw.TemporalValidity.EditionClock Instant
+  history : IdentityHistory Instant CnLaw.LawSource.SourceText
+  sourceValid : CnLaw.LawSource.SourceText → Instant → Bool
+
+@[legal_auxiliary "选择已绑定的候选解释，不表示条文列举了两个制度名称"] inductive Article1ProtectionTarget where
+  | socialistClass | chineseSystemAtDate
+  deriving DecidableEq
+
+/-- AI: Candidate membership and classification use the actual event instant.
+The legal calendar is read only for validity windows that were recorded by day. -/
+@[legal_model, legal_non_action] structure Article1ProtectionTargetCase (Instant : Type) where
+  instant : Instant
+  clock : CnLaw.TemporalValidity.EditionClock Instant
+  target : PoliticalSystemId
+  classification : ClassificationEvidence Instant IdeologyId SystemClassification
+  knownMembersAt : TemporalMemberSet Instant PoliticalSystemId
+  choice : Instant → Option FundamentalSystemReadingChoice
+  chineseChoice : Instant → Option FundamentalSystemReadingChoice
+  systemFacts : Facts Instant OrgId SystemRole PoliticalSystemId
+
 formalized_article article1Formalization
   retained_from .enacted1982 where
-  syntax_context {
-    @[legal_auxiliary "解释与依该解释成立的归类判据；不凭空给出默认选择"]
-    abbrev FundamentalSystemReadingChoice := SelectedReading SystemClassification
-
-    /-! ### 第1条第1款：同一主体的五项属性 -/
-
-    /-- AI：第一款的法律断言；国家及其五项性质在这个结构中一起声明。 -/
-    @[legal_auxiliary "整款的可复用数据结构，不另定法律判断"]
-    structure Article1StateNatureAssertion (Group : Type) where
-      organization : TemporalOrganization
-      category : OrgType
-      leadership : Group × TemporalAction
-      foundation : FoundationRelation OrgId Group
-      politicalSystem : PoliticalSystem
-      ideology : IdeologyId
-      validity : ProvisionWindow
-
-    @[legal_model, legal_non_action] inductive FundamentalSystemSubject where
-      | organization | person deriving DecidableEq
-
-    @[legal_model, legal_non_action] structure StateSystemAttribute where
-      state : OrgId
-      role : SystemRole
-      admissibleClass : IdeologicalSystemClass
-      deriving DecidableEq
-  }
   syntax_tree constitutionalStateNatureComponents : ReviewTypeBinding
     deriving_model stateNatureStatement (Instant : Type) returns
       (Article1StateNatureAssertion (TemporalPersonCollection Instant CollectiveConcept))
@@ -312,54 +360,6 @@ formalized_article article1Formalization
         ("主体", "中华人民共和国；只讨论该国的根本制度属性。"),
         ("制度范围", "按行为或查询时点明示选定社会主义的解释和归类判据，比较该集合与根本制度集合。"),
         ("必要依据", "该时点的概念解释、归类判据与根本制度记录均须有有效法源；缺一不作确定判断。")])
-
-  syntax_context {
-    @[legal_model, legal_non_action] structure SystemProhibitionRule where
-      normState : OrgId
-      action : Action
-      systemKind : IdeologicalSystemClass
-      deriving DecidableEq
-
-
-    /-- 行为主体是具体的组织或个人，不是两个类别标签。 -/
-    @[legal_model] abbrev SystemProhibitionActor := OrgId ⊕ CnLaw.Objects.PersonId
-
-    @[legal_model, legal_non_action] structure ProhibitedSystemAct where
-      actor : SystemProhibitionActor
-      state : OrgId
-      action : Action
-      target : IdeologicalSystemClass
-      deriving DecidableEq
-
-    /-- 特征以主义身份为主体，限定与特征值分开。 -/
-    @[legal_auxiliary "主义的时变属性；不把主义身份替换成具体制度身份"]
-    abbrev IdeologyFeature :=
-      TemporalProperty Day IdeologyId (DegreeAdverbKind × QualifierKind) (OrgId × Action) CnLaw.LawSource.SourceText
-
-    @[legal_model, legal_non_action] structure SystemProhibitionCase (Instant : Type) where
-      conduct : ProhibitedSystemAct
-      instant : Instant
-      clock : CnLaw.TemporalValidity.EditionClock Instant
-      history : IdentityHistory Instant CnLaw.LawSource.SourceText
-      sourceValid : CnLaw.LawSource.SourceText → Instant → Bool
-
-    @[legal_auxiliary "选择已绑定的候选解释，不表示条文列举了两个制度名称"] inductive Article1ProtectionTarget where
-      | socialistClass | chineseSystemAtDate
-      deriving DecidableEq
-
-    /-- AI: Candidate membership and classification use the actual event instant.
-    The legal calendar is read only for validity windows that were recorded by day. -/
-    @[legal_model, legal_non_action] structure Article1ProtectionTargetCase (Instant : Type) where
-      instant : Instant
-      clock : CnLaw.TemporalValidity.EditionClock Instant
-      target : PoliticalSystemId
-      classification : ClassificationEvidence Instant IdeologyId SystemClassification
-      knownMembersAt : TemporalMemberSet Instant PoliticalSystemId
-      choice : Instant → Option FundamentalSystemReadingChoice
-      chineseChoice : Instant → Option FundamentalSystemReadingChoice
-      systemFacts : Facts Instant OrgId SystemRole PoliticalSystemId
-
-  }
 
   syntax_tree partyLeadershipComponents : ReviewTypeBinding
     compose_model partyLeadershipStatement returns IdeologyFeature
