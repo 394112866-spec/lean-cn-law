@@ -930,9 +930,19 @@ syntax "compose_model " ident &" returns " term " source_reading " term:max
   &" from_phrase " ident " : " term " := " term " with_value " term : articleStaticModelSpec
 syntax "compose_model " ident &" returns " term " source_reading " term:max
   " from_nodes " ident+ " with_value " term : articleStaticModelSpec
-syntax "compose_model " ident " source_reading " term:max
-  " from_nodes " ident+ : articleStaticModelSpec
-syntax (name := articleModelWord) "model_word " ident " : " term:max " := " term:max
+declare_syntax_cat articleComposedField
+syntax ident : articleComposedField
+syntax "(" ident " at_time)" : articleComposedField
+syntax "compose_model " ident (" indexed_by " ident)? " source_reading " term:max
+  (" from_nodes " articleComposedField+)? : articleStaticModelSpec
+
+/-- AI: Infer a time-dependent field's type from its already typed node. -/
+abbrev composedFieldAt {Field : Type → Type} (_ : (Instant : Type) → Field Instant)
+    (instant : Type) : Type := Field instant
+declare_syntax_cat articleNodeRole
+syntax "root_field" : articleNodeRole
+syntax "root_time_field" : articleNodeRole
+syntax (name := articleModelWord) "model_word " (articleNodeRole)? ident " : " term:max " := " term:max
   (" at_slot " term:max (" exposes " ident)?)? (" as_value " ident)? " => " term : term
 
 /-- AI: Lift the one typed payload of a named word before elaborating its parent.
@@ -941,7 +951,7 @@ name is rejected rather than guessed from the visible text. -/
 private partial def bindModelWord (slot : Name) (bound : TSyntax `ident) (tree : Syntax) :
     MacroM (Syntax × List (TSyntax `term × TSyntax `term)) := do
   if tree.isOfKind `CnLaw.Syntax.articleModelWord then
-    let `(model_word $name:ident : $ty:term := $value:term $[at_slot $anchor:term $[exposes $field:ident]?]? $[as_value $arg:ident]? => $render:term) :=
+    let `(model_word $[$role:articleNodeRole]? $name:ident : $ty:term := $value:term $[at_slot $anchor:term $[exposes $field:ident]?]? $[as_value $arg:ident]? => $render:term) :=
       (⟨tree⟩ : TSyntax `term) | Macro.throwErrorAt tree "invalid named model word"
     if name.getId == slot then
       let arg := arg.getD name
@@ -961,12 +971,36 @@ private partial def bindModelWord (slot : Name) (bound : TSyntax `ident) (tree :
     return (.node info kind children, declarations)
   | other => return (other, [])
 
+/-- AI: A root field is declared at its own node; only explicitly marked
+nodes enter the generated sentence model. -/
+private partial def rootModelFields (tree : Syntax) :
+    MacroM (Array (TSyntax `articleComposedField)) := do
+  if tree.isOfKind `CnLaw.Syntax.articleModelWord then
+    match (⟨tree⟩ : TSyntax `term) with
+    | `(model_word $[$role:articleNodeRole]? $name:ident : $_ty:term := $_value:term
+        $[at_slot $_anchor:term $[exposes $_field:ident]?]? $[as_value $_arg:ident]? => $_render:term) =>
+      match role with
+      | some marker =>
+        match marker with
+        | `(articleNodeRole| root_field) => return #[← `(articleComposedField| $name:ident)]
+        | `(articleNodeRole| root_time_field) => return #[← `(articleComposedField| ($name:ident at_time))]
+        | _ => return #[]
+      | none => return #[]
+    | _ => return #[]
+  else match tree with
+    | .node _ _ args =>
+      let mut result := #[]
+      for arg in args do
+        result := result ++ (← rootModelFields arg)
+      return result
+    | _ => return #[]
+
 /-- AI: Named words can also feed another node in the same sentence without
 becoming inputs to the sentence's root model. Lower them in source order. -/
 private partial def remainingModelWords (tree : Syntax) : List (TSyntax `ident) :=
   if tree.isOfKind `CnLaw.Syntax.articleModelWord then
     match (⟨tree⟩ : TSyntax `term) with
-    | `(model_word $name:ident : $_ty:term := $_value:term $[at_slot $_anchor:term $[exposes $_field:ident]?]?
+    | `(model_word $[$role:articleNodeRole]? $name:ident : $_ty:term := $_value:term $[at_slot $_anchor:term $[exposes $_field:ident]?]?
         $[as_value $_arg:ident]? => $_render:term) => [name]
     | _ => []
   else match tree with
@@ -978,7 +1012,7 @@ private partial def modelWordFields (tree : Syntax) :
     List (TSyntax `ident × TSyntax `term × TSyntax `ident) :=
   if tree.isOfKind `CnLaw.Syntax.articleModelWord then
     match (⟨tree⟩ : TSyntax `term) with
-    | `(model_word $name:ident : $_ty:term := $_value:term at_slot $anchor:term exposes $field:ident
+    | `(model_word $[$role:articleNodeRole]? $name:ident : $_ty:term := $_value:term at_slot $anchor:term exposes $field:ident
         $[as_value $_arg:ident]? => $_render:term) => [(name, anchor, field)]
     | _ => []
   else match tree with
@@ -1152,6 +1186,7 @@ macro_rules
             let stem := quote history.getId.getString!
             `(CnLaw.Edition.Family.historyAliases $family $editions $stem $suffixes)
         let mut authoredTree := tree
+        let mut indexedRepresentative : Option (TSyntax `term) := none
         let staticBinding ← match staticSpec with
           | none => pure none
           | some spec =>
@@ -1191,14 +1226,29 @@ macro_rules
                 value ← `(let $slot := $bound; $value)
               pure (some (model, ty, reading, value))
             | `(articleStaticModelSpec|
-                compose_model $model:ident source_reading $reading:term from_nodes $slots:ident*) =>
+                compose_model $model:ident $[indexed_by $time:ident]? source_reading $reading:term
+                  $[from_nodes $slots:articleComposedField*]?) =>
+              let marked ← rootModelFields authoredTree.raw
+              let slots ← match slots with
+                | some explicit =>
+                  if !marked.isEmpty then
+                    Macro.throwErrorAt spec "choose either root field markers or from_nodes, not both"
+                  else pure explicit
+                | none =>
+                  if marked.isEmpty then
+                    Macro.throwErrorAt spec "mark the syntax nodes that supply the model's root fields"
+                  else pure marked
               let (reading, withSource) ← bindNamedSource reading family editions articleWindows commands
               commands := withSource
               let shape := mkIdentFrom model (model.getId.str "Shape")
               let mut fields : Array Syntax := #[]
               let mut values : Array (TSyntax `term) := #[]
               let mut boundNames : Array Name := #[]
-              for slot in slots do
+              for input in slots do
+                let (slot, temporal) ← match input with
+                  | `(articleComposedField| $name:ident) => pure (name, false)
+                  | `(articleComposedField| ($name:ident at_time)) => pure (name, true)
+                  | _ => Macro.throwErrorAt input "unsupported composed field"
                 if boundNames.contains slot.getId then
                   Macro.throwErrorAt slot "duplicate model input name"
                 boundNames := boundNames.push slot.getId
@@ -1207,22 +1257,37 @@ macro_rules
                 let [(nodeType, nodeValue)] := found |
                   Macro.throwErrorAt slot "model input must name exactly one word in this syntax tree"
                 authoredTree := ⟨next⟩
+                let (fieldType, fieldValue) ← if temporal then
+                  match time with
+                  | some t => pure (← `(composedFieldAt $bound $t), ← `($bound $t))
+                  | none => Macro.throwErrorAt slot "a time-dependent field requires indexed_by"
+                else pure (nodeType, ← `($bound))
                 let one ← `(structure $shape where
-                  $(slot):ident : $nodeType)
+                  $(slot):ident : $fieldType)
                 let some binder := findGeneratedModelField one.raw |
                   Macro.throwErrorAt slot "internal error: cannot locate generated model field"
                 fields := fields.push binder
-                values := values.push (← `($bound))
+                values := values.push fieldValue
                 commands := commands.push (← `(@[legal_auxiliary "AI: typed value of the named syntax node"]
                   def $bound : $nodeType := $nodeValue))
-              let template ← `(@[legal_auxiliary "AI: fields generated from the typed syntax nodes"]
-                structure $shape where
-                  modelFieldPlaceholder : Unit)
+              let template ← match time with
+                | some t => `(@[legal_auxiliary "AI: fields generated from the typed syntax nodes"]
+                     structure $shape ($t : Type) where modelFieldPlaceholder : Unit)
+                | none => `(@[legal_auxiliary "AI: fields generated from the typed syntax nodes"]
+                     structure $shape where modelFieldPlaceholder : Unit)
               commands := commands.push ⟨replaceGeneratedModelFields fields template.raw⟩
               let ctor := mkIdentFrom model (shape.getId.str "mk")
-              let ty ← `($shape)
-              let value ← `($ctor $values*)
-              pure (some (model, ty, reading, value))
+              match time with
+              | some t =>
+                commands := commands.push (← `(@[legal_model] def $model ($t : Type) :
+                  LegalModel ($shape $t) := ⟨$reading, $ctor $values*⟩))
+                let representative ← `($model CnLaw.TemporalValidity.Day)
+                indexedRepresentative := some representative
+                pure none
+              | none =>
+                let ty ← `($shape)
+                let value ← `($ctor $values*)
+                pure (some (model, ty, reading, value))
             | other => Macro.throwErrorAt other "expected a supported static model form"
         let base ← match model, instant, index, valueType, reading, value,
             staticBinding, existingBase with
@@ -1256,6 +1321,10 @@ macro_rules
               ⟨$reading, $value⟩))
             `($model)
           | none, _, _, _, _, _, none, some chosen => pure chosen
+          | none, _, _, _, _, _, none, none =>
+            let some representative := indexedRepresentative |
+              Macro.throwErrorAt item "use an inline or existing clause model"
+            pure representative
           | _, _, _, _, _, _, _, _ =>
             Macro.throwErrorAt item "use exactly one inline or existing clause model"
         for slot in remainingModelWords authoredTree.raw do
