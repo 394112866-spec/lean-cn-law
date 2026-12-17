@@ -605,7 +605,7 @@ syntax "compose_model " ident &" returns " term " source_reading " term:max
 syntax "compose_model " ident &" returns " term " source_reading " term:max
   " from_nodes " ident+ " with_value " term : articleStaticModelSpec
 syntax (name := articleModelWord) "model_word " ident " : " term:max " := " term:max
-  (" at_slot " term:max (" exposes " ident)?)? " as_value " ident " => " term : term
+  (" at_slot " term:max (" exposes " ident)?)? (" as_value " ident)? " => " term : term
 
 /-- AI: Lift the one typed payload of a named word before elaborating its parent.
 The renderer stays in place and consumes that same payload. A missing or reused
@@ -613,9 +613,10 @@ name is rejected rather than guessed from the visible text. -/
 private partial def bindModelWord (slot : Name) (bound : TSyntax `ident) (tree : Syntax) :
     MacroM (Syntax × List (TSyntax `term × TSyntax `term)) := do
   if tree.isOfKind `CnLaw.Syntax.articleModelWord then
-    let `(model_word $name:ident : $ty:term := $value:term $[at_slot $anchor:term $[exposes $field:ident]?]? as_value $arg:ident => $render:term) :=
+    let `(model_word $name:ident : $ty:term := $value:term $[at_slot $anchor:term $[exposes $field:ident]?]? $[as_value $arg:ident]? => $render:term) :=
       (⟨tree⟩ : TSyntax `term) | Macro.throwErrorAt tree "invalid named model word"
     if name.getId == slot then
+      let arg := arg.getD name
       let lowered ← match anchor, field.join with
         | some anchor, some field => `(ClauseTree.named $anchor (let $arg := $bound; $render) [``$field])
         | some anchor, none => `(ClauseTree.named $anchor (let $arg := $bound; $render))
@@ -638,7 +639,7 @@ private partial def remainingModelWords (tree : Syntax) : List (TSyntax `ident) 
   if tree.isOfKind `CnLaw.Syntax.articleModelWord then
     match (⟨tree⟩ : TSyntax `term) with
     | `(model_word $name:ident : $_ty:term := $_value:term $[at_slot $_anchor:term $[exposes $_field:ident]?]?
-        as_value $_arg:ident => $_render:term) => [name]
+        $[as_value $_arg:ident]? => $_render:term) => [name]
     | _ => []
   else match tree with
     | .node _ _ args => args.toList.flatMap remainingModelWords
@@ -650,7 +651,7 @@ private partial def modelWordFields (tree : Syntax) :
   if tree.isOfKind `CnLaw.Syntax.articleModelWord then
     match (⟨tree⟩ : TSyntax `term) with
     | `(model_word $name:ident : $_ty:term := $_value:term at_slot $anchor:term exposes $field:ident
-        as_value $_arg:ident => $_render:term) => [(name, anchor, field)]
+        $[as_value $_arg:ident]? => $_render:term) => [(name, anchor, field)]
     | _ => []
   else match tree with
     | .node _ _ args => args.toList.flatMap modelWordFields
@@ -760,12 +761,15 @@ macro_rules
       commands := commands.push (← `(def $declared := $retained))
       commands := commands.push (← `(def $window :=
         CnLaw.Edition.Family.retainedWindow $family $evidence $declared))
+      let sourceWindow := mkIdentFrom name (name.getId.str "sourceWindow")
+      commands := commands.push (← `(@[legal_auxiliary "AI: exact delegated windows for the article's source references"]
+        def $sourceWindow := CnLaw.LegalModel.editionWindowFor? $family $evidence))
       let sourceInForceAt := mkIdentFrom name (name.getId.str "sourceInForceAt")
       commands := commands.push (← `(@[legal_auxiliary "AI: retained article evidence at the case's legal day"]
         def $sourceInForceAt {Instant : Type} (clock : CnLaw.TemporalValidity.EditionClock Instant)
-            (instant : Instant) (source : CnLaw.LawSource.SourceText) : Prop :=
-          CnLaw.LegalModel.sourceInForce (CnLaw.LegalModel.editionWindowFor? $family $evidence)
-            (clock.legalDay instant) source = true))
+            (instant : Instant) (source : CnLaw.LawSource.SourceText) : Bool :=
+          CnLaw.LegalModel.sourceInForce $sourceWindow
+            (clock.legalDay instant) source))
     let mut clauseCommands : Array (TSyntax `command) := #[]
     let mut reviewFamily : Option (TSyntax `ident) := none
     let mut views : Array (TSyntax `term) := #[]

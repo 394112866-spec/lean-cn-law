@@ -1,5 +1,6 @@
 import CnLaw.Kernel.LegalModel.Attributes
 import CnLaw.Kernel.Objects
+import CnLaw.Kernel.TemporalOrganization
 
 /-! AI: Sentence-specific typing and review composition, outside the legal kernel.
 The namespaces of previous public declarations are preserved for compatibility. -/
@@ -73,6 +74,21 @@ def BoundSentenceSyntax.coordination {Left Right : Type → Type}
     (right : ∀ {Instant : Type}, Sentence Instant → Right Instant) (Instant : Type) :
     LegalModel (CnLaw.Objects.PropertyCoordination Subject (Left Instant) (Right Instant)) :=
   sentence.derive (fun syntaxModel => syntaxModel.coordinates left right) Instant
+
+/-- AI: The author supplies the attributed field and its evidence, not an
+algorithm for looking up a date or deciding a fact at that date. -/
+def ReviewTypeBinding.organizationCategoryFrom {Sentence : Type → Type}
+    (model : (Instant : Type) → LegalModel (Sentence Instant))
+    (subject : ∀ {Instant : Type}, Sentence Instant → CnLaw.Organization.TemporalOrganization)
+    (field : ∀ {Instant : Type}, ClauseField (Sentence Instant) CnLaw.Organization.OrgType)
+    (category : CnLaw.Organization.OrganizationCategory)
+    (validity : ∀ {Instant : Type}, Sentence Instant → CnLaw.TemporalValidity.ProvisionWindow)
+    (readings : List ConceptReading)
+    (sourceWindow : CnLaw.LawSource.Provision → Option CnLaw.TemporalValidity.ProvisionWindow) :
+    ReviewTypeBinding :=
+  .termAtType fun Instant =>
+    CnLaw.Organization.TemporalOrganization.establishesClauseCategoryAt
+      (Instant := Instant) (model Instant).expected subject field category validity readings sourceWindow
 
 /-- AI: Display a concept with its existing identity and the readings supplied
 at the caller's actual instant. This does not select an authoritative meaning. -/

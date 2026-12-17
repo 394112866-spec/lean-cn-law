@@ -1,5 +1,5 @@
 import CnLaw.Kernel.Organization
-import CnLaw.Kernel.LegalModel
+import CnLaw.Kernel.LegalModel.TemporalQuery
 
 namespace CnLaw.Organization
 open CnLaw.LegalModel
@@ -62,6 +62,26 @@ def TemporalOrganization.recordedCategoryAt (organization : TemporalOrganization
   organization.categoryStatusAt
     (category.readings.map fun reading => ⟨subject, category.id, true, period, .recorded reading.source⟩)
     sourceValid category.id instant
+
+/-- AI: Read the attributed category using the caller's instant and the article's
+registered source windows. Missing or conflicting evidence is never a negative judgment. -/
+def TemporalOrganization.establishesClauseCategoryAt
+    (assertion : Assertion) (subject : Assertion → TemporalOrganization)
+    (field : ClauseField Assertion OrgType) (category : OrganizationCategory)
+    (validity : Assertion → CnLaw.TemporalValidity.ProvisionWindow)
+    (readings : List ConceptReading)
+    (sourceWindow : CnLaw.LawSource.Provision → Option CnLaw.TemporalValidity.ProvisionWindow)
+    (clock : CnLaw.TemporalValidity.EditionClock Instant) (organization : TemporalOrganization)
+    (instant : Instant) : Prop :=
+  let period := fun a =>
+    (⟨fun t => (validity a).statusAtInstant clock t = .inForce⟩ : PropertyPeriod Instant)
+  let current := fun source t => sourceInForce sourceWindow (clock.legalDay t) source
+  let stated := subject assertion
+  organization.id = stated.id ∧
+    (Facts.recordedClausePropertyAt organization.id field instant
+      (fun t => if stated.recordedCategoryAt stated.id category (period assertion) current t = .established
+        then some assertion else none)
+      (fun a => (subject a).id) period readings current).isSome = true
 
 example (org : TemporalOrganization) (category : OrgType) (source : CnLaw.LawSource.SourceText) :
     let clock := fun (_ : CnLaw.LawSource.SourceText) (_ : Nat × Nat) => true
