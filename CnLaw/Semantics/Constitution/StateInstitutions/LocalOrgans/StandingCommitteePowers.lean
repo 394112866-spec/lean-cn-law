@@ -162,10 +162,10 @@ open CnLaw.Semantics.Shared.ActionVocabulary
      methods := [.literal]
      conclusion := "本级人大闭会期间，可以罢免和补选上一级人大的个别代表。"
      scopeNote := "闭会只限定此分句，不扩大到前五项；个别代表及上一级关系另核。" },
-    [(.remove,.upperDeputy),(.electReplacement,.upperDeputy)]⟩
+    [(.remove,.upperDeputy),(.buXuan,.upperDeputy)]⟩
 
 @[legal_model] def upperDeputyMapping : LegalModel.EnumerationMapping upperDeputyPowers :=
-  { entries := [("在本级人民代表大会闭会期间，罢免和补选上一级人民代表大会的个别代表",[(.remove,.upperDeputy),(.electReplacement,.upperDeputy)])] }
+  { entries := [("在本级人民代表大会闭会期间，罢免和补选上一级人民代表大会的个别代表",[(.remove,.upperDeputy),(.buXuan,.upperDeputy)])] }
 
 @[norm_projection] def upperDeputyProjection : LegalModel.EnumerationProjection upperDeputyPowers :=
   { relation := .authority,

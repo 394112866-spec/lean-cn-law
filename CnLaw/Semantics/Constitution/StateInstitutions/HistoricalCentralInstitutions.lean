@@ -204,23 +204,23 @@ def envoyReceiverRules : List (LegalModel (CentralRole)) :=
      methods := [.literal,.historical,.systematic]
      conclusion := "由中华人民共和国主席提名"
      scopeNote := "只核总理人选的提议或提名机关；具体决定及任免程序按该版宪法及外部事实另核。"
-     supporting := [] }, (.organization presidencyOrgId,.nominate)⟩
+     supporting := [] }, (.organization presidencyOrgId,.tiMing)⟩
 
 @[legal_model] def premierInput1975 : LegalModel (OrgRef × Action) :=
   ⟨{ source := constitutionFamily.source .enacted1975 17 "1" "全国人民代表大会的职权是：修改宪法，制定法律，根据中国共产党中央委员会的提议任免国务院总理和国务院的组成人员，批准国民经济计划、国家的预算和决算，以及全国人民代表大会认为应当由它行使的其他职权。"
      methods := [.literal,.historical,.systematic]
-     conclusion := "由中国共产党中央委员会提议；提议由共享提交概念表示"
+     conclusion := "由中国共产党中央委员会提议"
      scopeNote := "只核总理人选的提议或提名机关；具体决定及任免程序按该版宪法及外部事实另核。"
-     supporting := [] }, (.organization partyCentralCommittee,.submit)⟩
+     supporting := [] }, (.organization partyCentralCommittee,.tiYi)⟩
 
 @[legal_versioned_model] def premierInputGroup1978 :=
   LegalModel.Versioned.fromEditions constitutionFamily (fun (value : OrgRef × Action) => value) [
     .retained [.enacted1978,.amended1979,.amended1980] 22 "1.4" "（四）根据中国共产党中央委员会的提议，决定国务院总理的人选；"
       (fun src => { source := src, methods := [.literal,.historical,.systematic]
-                    conclusion := "由中国共产党中央委员会提议；提议由共享提交概念表示"
+                    conclusion := "由中国共产党中央委员会提议"
                     scopeNote := "各版分别核引；只核总理人选的提议或提名机关；具体决定及任免程序按该版宪法及外部事实另核。"
                     supporting := [] })
-      (.organization partyCentralCommittee,.submit)
+      (.organization partyCentralCommittee,.tiYi)
   ] (namedProjections := [(.enacted1978,"premierInput1978"),(.amended1979,"premierInput1979"),(.amended1980,"premierInput1980")])
 
 @[legal_versioned_model] def premierInputGroup1982 :=
@@ -230,7 +230,7 @@ def envoyReceiverRules : List (LegalModel (CentralRole)) :=
                     conclusion := "由中华人民共和国主席提名"
                     scopeNote := "各版分别核引；只核总理人选的提议或提名机关；具体决定及任免程序按该版宪法及外部事实另核。"
                     supporting := [] })
-      (.organization presidencyOrgId,.nominate)
+      (.organization presidencyOrgId,.tiMing)
   ] (namedProjections := [(.enacted1982,"premierInput1982"),(.amended1988,"premierInput1988"),(.amended1993,"premierInput1993"),(.amended1999,"premierInput1999"),(.amended2004,"premierInput2004"),(.amended2018,"premierInput2018")])
 
 @[legal_auxiliary "仅聚合实际版别规则；不同制宪、条号改变不得冒充已登记条文沿革"]
@@ -317,8 +317,8 @@ example : militarySubjectAt? .amended2018 = some .militaryCommission := by decid
 example : envoyReceiverAt? .enacted1975 = some .standingCommittee := by decide
 example : envoyReceiverAt? .enacted1978 = some .standingCommitteeChair := by decide
 example : envoyReceiverAt? .enacted1982 = some .presidentOffice := by decide
-example : premierInputAt? .enacted1975 = some (.organization partyCentralCommittee,.submit) := by decide
-example : premierInputAt? .amended2018 = some (.organization presidencyOrgId,.nominate) := by decide
+example : premierInputAt? .enacted1975 = some (.organization partyCentralCommittee,.tiYi) := by decide
+example : premierInputAt? .amended2018 = some (.organization presidencyOrgId,.tiMing) := by decide
 example : (procuratorialAt? .enacted1975).map (·.holder) = some (.organizationType publicSecurityType) := by decide
 example : (procuratorialAt? .enacted1978).bind (·.upperRelation) = some .supervises := by decide
 example : (procuratorialAt? .amended1979).bind (·.upperRelation) = some .superiorOf := by decide

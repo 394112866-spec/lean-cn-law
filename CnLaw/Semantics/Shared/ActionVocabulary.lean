@@ -18,7 +18,7 @@ zhiDao（指导）、poHuai（破坏）。同一英文旧名不是合并不同�
 inductive Action where
   | examine | approve | change | revoke | decide | prescribe
   | invest | leaseOut | contractOut | distribute
-  | elect | appoint | remove | nominate | submit | file | enact | amend | supplement
+  | elect | appoint | remove | tiMing | tiYi | submit | file | enact | amend | supplement
   | publish | sign | issue | interpret | supervise | implement | lingDao | zhiDao | manage | assign
   | divide | prepare | execute | protect | guarantee | represent | conduct
   | receive | dispatch | recall | announce | mobilize | pardon | succeed | actTemporarily
@@ -29,7 +29,7 @@ inductive Action where
   | forge | fraudulentlyClaim | sell
   | conclude | takeMeasure | pass | request | mediate
   | exerciseAuthority | exerciseDelegatedAuthority | takeOffice
-  | cooperate | constrain | divideResponsibility | exerciseLegislativePower | electReplacement | receiveDefense | translate | useLanguageInProceedings
+  | cooperate | constrain | divideResponsibility | exerciseLegislativePower | buXuan | receiveDefense | translate | useLanguageInProceedings
   | postpone | extend | poHuai
   | suspendPayment | withholdPayment | appropriate | divert
   deriving DecidableEq, Repr
@@ -43,6 +43,14 @@ be disambiguated against the original source. -/
 @[match_pattern, deprecated "Use Action.lingDao for 领导 or Action.zhiDao for 指导, as written in the source."
   (since := "2026-12-17")]
 abbrev Action.lead : Action := .lingDao
+
+/-- AI: Old English name for 提名. -/
+@[match_pattern, deprecated Action.tiMing (since := "2026-12-17")]
+abbrev Action.nominate : Action := .tiMing
+
+/-- AI: Old English name for 补选. -/
+@[match_pattern, deprecated Action.buXuan (since := "2026-12-17")]
+abbrev Action.electReplacement : Action := .buXuan
 
 @[legal_auxiliary "动作身份稳定；各条文绑定的解释可随适用时点变化"]
 abbrev TemporalAction := CnLaw.LegalModel.TemporalConcept Action
