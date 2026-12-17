@@ -51,10 +51,18 @@ DRAFT_CHAT_DEICTICS = re.compile(
     re.I,
 )
 
+# Match a label boundary, not the first character of 一致、一律 or a longer numeral.
+_CN_OPTION_NUMBER = (
+    r"([一二三四])(?=$|\W|[和与或及](?:方案|选项)"
+    r"|为准|即可|改为|采用|保留|对比|比较|是)"
+)
+
 ORPHAN_OPTION_FAMILIES: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("方案[A-D]", re.compile(r"方案\s*([A-D])(?![0-9A-Za-z])")),
+    ("方案[A-D]", re.compile(r"方案\s*([A-Da-d])(?![0-9A-Za-z])")),
+    ("方案[一至四]", re.compile(r"方案\s*" + _CN_OPTION_NUMBER)),
     ("方案[1-4]", re.compile(r"方案\s*([1-4])(?![0-9A-Za-z])")),
-    ("选项[A-D]", re.compile(r"选项\s*([A-D])(?![0-9A-Za-z])")),
+    ("选项[A-D]", re.compile(r"选项\s*([A-Da-d])(?![0-9A-Za-z])")),
+    ("选项[一至四]", re.compile(r"选项\s*" + _CN_OPTION_NUMBER)),
     ("选项[1-4]", re.compile(r"选项\s*([1-4])(?![0-9A-Za-z])")),
     ("Option [A-D]", re.compile(r"\bOption\s+([A-D])\b")),
     ("Option [1-4]", re.compile(r"\bOption\s+([1-4])\b")),
@@ -393,6 +401,26 @@ class HumanReadabilityGuardTests(unittest.TestCase):
 
         pr_tpl = (ROOT / ".github/PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
         self.assertIn("方案 A / 方案 1", pr_tpl)
+
+    def test_draft_numbered_options_and_ordinary_chinese(self) -> None:
+        for draft in (
+            "改用选项一。", "以方案三为准。", "改用选项一即可。", "采用方案二：合并登记。",
+            "选项 a：保留旧入口", "方案 b",
+        ):
+            with self.subTest(draft=draft):
+                self.assertTrue(any("孤立" in issue for issue in find_draft_readability_issues(draft)))
+        for draft in (
+            "选项一：保留旧入口。\n选项二：合并登记。",
+            "方案一与方案二：分别列示两种处理方式。",
+            "方案一改为按月，方案二：改为按周。",
+            "选项一与选项二对比。",
+            "方案 a：保留旧入口。方案 B：合并登记。",
+            "各地方案一致，每个选项一行。方案一律公开，选项一共四个。",
+            "编号为方案十一、选项二十。", "示例：`选项一`。",
+            "```text\n方案一\n```",
+        ):
+            with self.subTest(draft=draft):
+                self.assertEqual(find_draft_readability_issues(draft), [])
 
     def test_draft_readability_linter_catches_chat_context_leaks(self) -> None:
         # Exact regression sample: leaking private chat labels '方案 A' and '方案 1' into a PR body
