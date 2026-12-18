@@ -56,7 +56,7 @@ open CnLaw
 /-! ### 法源绑定 -/
 
 @[legal_source] def cplArt264 : LawSource.SourceText where
-  provision := ⟨.pending "cpl-2023" "中华人民共和国民事诉讼法", "2024-01-01", 264, "1"⟩
+  provision := ⟨.registered "cn_09_003", "2024-01-01", ArticleId.ordinary 264, "1"⟩
   quotation := "被执行人未按判决、裁定和其他法律文书指定的期间履行给付金钱义务的，应当加倍支付迟延履行期间的债务利息。被执行人未按判决、裁定和其他法律文书指定的期间履行其他义务的，应当支付迟延履行金。"
 
 @[legal_source] def interpArt1 : LawSource.SourceText where
@@ -95,43 +95,37 @@ open CnLaw
      externalFacts := ["未清偿且除一般债务利息外的金钱债务额、迟延履行期间天数。"] },
    doubledScaled⟩
 
-@[legal_auxiliary "纯算术：零基数时加倍部分放大值为零"]
 theorem doubledScaled_zero_base (days : Nat) : doubledScaled 0 days = 0 := by
   simp [doubledScaled]
 
-@[legal_auxiliary "纯算术：零期间时加倍部分放大值为零"]
 theorem doubledScaled_zero_days (baseFen : Nat) : doubledScaled baseFen 0 = 0 := by
   simp [doubledScaled]
 
-@[legal_auxiliary "纯算术：加倍部分放大值对基数单调"]
 theorem doubledScaled_mono_base {base base' days : Nat} (h : base ≤ base') :
     doubledScaled base days ≤ doubledScaled base' days := by
   exact Nat.mul_le_mul_right days (Nat.mul_le_mul_left 7 h)
 
-@[legal_auxiliary "纯算术：加倍部分放大值对日数单调"]
 theorem doubledScaled_mono_days {base days days' : Nat} (h : days ≤ days') :
     doubledScaled base days ≤ doubledScaled base days' := by
   exact Nat.mul_le_mul_left (7 * base) h
 
 /-- 把迟延期间拆成两段，按同一基数分别计算后相加，与整段计算一致。 -/
-@[legal_auxiliary "纯算术：按日数拆分的可加性"]
 theorem doubledScaled_add_days (base d₁ d₂ : Nat) :
     doubledScaled base (d₁ + d₂) = doubledScaled base d₁ + doubledScaled base d₂ := by
   simp [doubledScaled, Nat.mul_add]
 
 /-- 分次履行后基数变化：两段不同基数的利息之和等于逐段定义之和。 -/
-@[legal_auxiliary "纯算术：按基数拆分的可加性"]
 theorem doubledScaled_add_base (b₁ b₂ days : Nat) :
     doubledScaled (b₁ + b₂) days = doubledScaled b₁ days + doubledScaled b₂ days := by
   simp [doubledScaled, Nat.mul_add, Nat.add_mul]
 
 /-- 第 1 条：基数须为「除一般债务利息之外的金钱债务」。若把一般债务利息 g 计入基数，
     放大值恰好多出 `doubledScaled g days`；当 g>0 且 days>0 时结果被严格抬高。 -/
-@[legal_auxiliary "纯算术与规范等价的核验定理，判断由已绑定的模型承载"] theorem wrong_base_inflates (base general days : Nat) :
+theorem wrong_base_inflates (base general days : Nat) :
     doubledScaled (base + general) days = doubledScaled base days + doubledScaled general days := by
   exact doubledScaled_add_base base general days
 
-@[legal_auxiliary "纯算术与规范等价的核验定理，判断由已绑定的模型承载"] theorem wrong_base_inflates_strict (base general days : Nat) (hg : 0 < general) (hd : 0 < days) :
+theorem wrong_base_inflates_strict (base general days : Nat) (hg : 0 < general) (hd : 0 < days) :
     doubledScaled base days < doubledScaled (base + general) days := by
   rw [wrong_base_inflates]
   have hpos : 0 < doubledScaled general days := by
@@ -166,10 +160,10 @@ theorem doubledScaled_add_base (b₁ b₂ days : Nat) :
      assumptions := ["一般利息计息基数通常为本金，与加倍部分的基数分别输入，不混同。"] },
    generalScaled⟩
 
-@[legal_auxiliary "纯算术与规范等价的核验定理，判断由已绑定的模型承载"] theorem general_not_ordered_is_zero (principalFen days : Nat) :
+theorem general_not_ordered_is_zero (principalFen days : Nat) :
     generalScaled .notOrdered principalFen days = some 0 := rfl
 
-@[legal_auxiliary "纯算术与规范等价的核验定理，判断由已绑定的模型承载"] theorem general_pending_none (principalFen days : Nat) :
+theorem general_pending_none (principalFen days : Nat) :
     generalScaled .pending principalFen days = none := rfl
 
 /-! ### 第 1 条基数：须核定为「除一般债务利息之外」 -/
@@ -270,7 +264,7 @@ theorem doubledScaled_add_base (b₁ b₂ days : Nat) :
   · simp [counted, e₁] at h₁
 
 /-- 证据缺失（起算在截止之后，或扣除超过名义期间）时返回 `none`，不静默归零。 -/
-@[legal_auxiliary "纯算术与规范等价的核验定理，判断由已绑定的模型承载"] theorem counted_days_none_of_start_after_end {interval : Interval} (h : interval.endDay < interval.startDay) :
+theorem counted_days_none_of_start_after_end {interval : Interval} (h : interval.endDay < interval.startDay) :
     countedDays interval = none := by
   have hn : ¬ interval.startDay ≤ interval.endDay := by omega
   simp [countedDays, hn]
@@ -284,7 +278,7 @@ theorem doubledScaled_add_base (b₁ b₂ days : Nat) :
 @[legal_auxiliary "纯算术与规范等价的核验定理，判断由已绑定的模型承载"] theorem interest_pending_none (interval : Interval) : interestScaled .pending interval = none := by
   simp [interestScaled, baseFen]
 
-@[legal_auxiliary "纯算术与规范等价的核验定理，判断由已绑定的模型承载"] theorem interest_eq_some (base days : Nat) {interval : Interval}
+theorem interest_eq_some (base days : Nat) {interval : Interval}
     (_hb : baseFen (.certified base) = some base) (hd : countedDays interval = some days) :
     interestScaled (.certified base) interval = some (doubledScaled base days) := by
   simp [interestScaled, baseFen, hd]
@@ -296,7 +290,6 @@ theorem doubledScaled_add_base (b₁ b₂ days : Nat) :
   | [] => 0
   | (b, d) :: xs => doubledScaled b d + segmentsScaled xs
 
-@[legal_auxiliary "纯算术：分段求和的首段展开"]
 theorem segmentsScaled_cons (b d : Nat) (xs : List (Nat × Nat)) :
     segmentsScaled ((b, d) :: xs) = doubledScaled b d + segmentsScaled xs := rfl
 
@@ -310,7 +303,6 @@ theorem segmentsScaled_append (xs ys : List (Nat × Nat)) :
       simp [segmentsScaled, ih, Nat.add_assoc]
 
 /-- 同一基数把期间拆成两段，分次计算之和等于整段计算。 -/
-@[legal_auxiliary "纯算术：同一基数的分段与整段一致"]
 theorem segmentsScaled_split (b d₁ d₂ : Nat) :
     segmentsScaled [(b, d₁), (b, d₂)] = doubledScaled b (d₁ + d₂) := by
   simp [segmentsScaled, doubledScaled, Nat.mul_add]
@@ -338,17 +330,17 @@ def scaleFactor : Nat := 25
      assumptions := ["加倍部分放大 40000 倍、一般利息放大 1000000 倍，换算因子恒为 25。"] },
    totalScaled⟩
 
-@[legal_auxiliary "纯算术与规范等价的核验定理，判断由已绑定的模型承载"] theorem total_pending_none (method : GeneralMethod) (principalFen : Nat) (interval : Interval) :
+theorem total_pending_none (method : GeneralMethod) (principalFen : Nat) (interval : Interval) :
     totalScaled method principalFen .pending interval = none := by
   simp [totalScaled, baseFen]
 
-@[legal_auxiliary "纯算术与规范等价的核验定理，判断由已绑定的模型承载"] theorem total_not_ordered_eq_doubled (principalFen base days : Nat) (interval : Interval)
+theorem total_not_ordered_eq_doubled (principalFen base days : Nat) (interval : Interval)
     (hd : countedDays interval = some days) :
     totalScaled .notOrdered principalFen (.certified base) interval = some (scaleFactor * doubledScaled base days) := by
   simp [totalScaled, baseFen, hd, generalScaled]
 
 /-- 直接调用 `totalScaled` 的非零一般利息算例：两项统一量纲后相加。 -/
-@[legal_auxiliary "纯算术与规范等价的核验定理，判断由已绑定的模型承载"] theorem total_with_general_scaled (rate principalFen base days : Nat) (interval : Interval)
+theorem total_with_general_scaled (rate principalFen base days : Nat) (interval : Interval)
     (hd : countedDays interval = some days) :
     totalScaled (.ratePerMillion rate) principalFen (.certified base) interval =
       some (rate * principalFen * days + scaleFactor * doubledScaled base days) := by
@@ -387,10 +379,10 @@ def scaleFactor : Nat := 25
      assumptions := ["可用清偿款额与是否存在约定由外部核定。"] },
    statutoryAllocate⟩
 
-@[legal_auxiliary "纯算术与规范等价的核验定理，判断由已绑定的模型承载"] theorem statutory_agreed_none (money doubled paid : Nat) :
+theorem statutory_agreed_none (money doubled paid : Nat) :
     statutoryAllocate .agreedExternal money doubled paid = none := rfl
 
-@[legal_auxiliary "纯算术与规范等价的核验定理，判断由已绑定的模型承载"] theorem statutory_none_some (money doubled paid : Nat) :
+theorem statutory_none_some (money doubled paid : Nat) :
     statutoryAllocate .none money doubled paid =
       some (moneySatisfied money paid, doubledSatisfied money doubled paid) := rfl
 
@@ -443,11 +435,11 @@ theorem doubledSatisfied_le (money doubled paid : Nat) :
      scopeNote := "不硬编码施行日，不计算旧规具体数值。" },
    regimeAt⟩
 
-@[legal_auxiliary "纯算术与规范等价的核验定理，判断由已绑定的模型承载"] theorem regime_before (effectiveDay day : Nat) (h : day < effectiveDay) :
+theorem regime_before (effectiveDay day : Nat) (h : day < effectiveDay) :
     regimeAt effectiveDay day = .priorRule := by
   simp [regimeAt, h]
 
-@[legal_auxiliary "纯算术与规范等价的核验定理，判断由已绑定的模型承载"] theorem regime_from_effective (effectiveDay day : Nat) (h : effectiveDay ≤ day) :
+theorem regime_from_effective (effectiveDay day : Nat) (h : effectiveDay ≤ day) :
     regimeAt effectiveDay day = .currentInterpretation := by
   have hn : ¬ day < effectiveDay := by omega
   simp [regimeAt, hn]
