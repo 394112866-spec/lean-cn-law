@@ -386,6 +386,42 @@ theorem statutory_none_some (money doubled paid : Nat) :
     statutoryAllocate .none money doubled paid =
       some (moneySatisfied money paid, doubledSatisfied money doubled paid) := rfl
 
+/-- 第 4 条：法定顺序下二元分配结果按 `min` 完全展开，不援引辅助函数名。
+    第一项为 `min(应付金钱债务, 可用款)`，第二项为 `min(加倍额, 可用款 − 第一项)`。
+    此式直接钉死 `statutoryAllocate` 的输出，使「加倍部分获偿恒为零」等错误实现不可满足。 -/
+theorem statutory_none_min_explicit (money doubled paid : Nat) :
+    statutoryAllocate .none money doubled paid =
+      some (min paid money, min (paid - min paid money) doubled) := by
+  rfl
+
+/-- 第 4 条：法定顺序下两项合计等于「可用款与总债务的较小者」。 -/
+theorem statutory_none_total (money doubled paid : Nat) :
+    (statutoryAllocate .none money doubled paid).map (fun r => r.1 + r.2) =
+      some (min paid (money + doubled)) := by
+  simp only [statutoryAllocate, Option.map_some, moneySatisfied, doubledSatisfied]
+  by_cases h : paid ≤ money
+  · simp [Nat.min_eq_left h,
+      Nat.min_eq_left (Nat.le_trans h (Nat.le_add_right money doubled))]
+  · have hm : money ≤ paid := by omega
+    by_cases hd : paid - money ≤ doubled
+    · have htot : paid ≤ money + doubled := by omega
+      simp [Nat.min_eq_right hm, Nat.min_eq_left hd, Nat.min_eq_left htot] <;> omega
+    · have hd' : doubled ≤ paid - money := by omega
+      have htot : money + doubled ≤ paid := by omega
+      simp [Nat.min_eq_right hm, Nat.min_eq_right hd', Nat.min_eq_right htot]
+
+/-- 第 4 条四路反验之一：恰足（可用款 = 金钱债务 + 加倍部分），两项全额清偿。 -/
+example : statutoryAllocate .none 100 20 120 = some (100, 20) := by decide
+
+/-- 第 4 条四路反验之二：部分余款，先全额清偿金钱债务，余额部分清偿加倍部分。 -/
+example : statutoryAllocate .none 100 20 110 = some (100, 10) := by decide
+
+/-- 第 4 条四路反验之三：超付，两项各以应付额为限，不超付。 -/
+example : statutoryAllocate .none 100 20 150 = some (100, 20) := by decide
+
+/-- 第 4 条四路反验之四：另有约定，返回 `none`，不代当事人决定顺序。 -/
+example : statutoryAllocate .agreedExternal 100 20 110 = none := by decide
+
 @[legal_auxiliary "纯算术：金钱债务获偿额不超过其本身"]
 theorem moneySatisfied_le (money paid : Nat) : moneySatisfied money paid ≤ money := by
   exact Nat.min_le_right paid money
