@@ -24,19 +24,19 @@ import CnLaw.Kernel.LegalModel.Attributes
 
 - 金额以**整分**（fen）输入。日万分之一点七五 = 1.75/10000 = **7/40000**。
 - 加倍部分以**放大 40000 倍**的整分表示 `doubledScaled = 7 * baseFen * days`；实际分值为 `doubledScaled / 40000`，整除条件作为定理给出，不擅自进位或舍去。
-- 一般债务利息按生效文书确定的方法，由外部提供为「每百万分率」；文书未确定给付的，按第 1 条记为零；待核的记为 `none`，不静默归零。
+- 一般债务利息按生效文书确定的方法，由外部提供「每百万分率」与文书核定的一般计息天数 `generalDays : Option Nat`；文书未确定给付的，按第 1 条记为零且不要求 `generalDays`；按文书方法计算但未核定一般计息天数或方法待核的记为 `none`，不静默归零，也不擅自套用第 3 条第 3 款扣除后的加倍部分天数。
 - 总额 `totalScaled` 统一到**放大 1000000 倍**的整分：一般利息本就放大 1000000 倍，加倍部分放大 40000 倍，故合计时须乘换算因子 25（= 1000000 / 40000）。**单位不得直接相加**。
-- 基数严格按第 1 条为「除一般债务利息之外的金钱债务」；把一般债务利息计入基数的做法以独立的偏差定理显示其差额，不把它当作正确实现。一般利息计息基数（通常仅本金）与加倍部分基数分别输入，不混同。
-- 起算日、截止日、中止/暂缓期间、旧规时点均由外部核定后输入；本模块不计算日历日期。名义期间取 `endDay - startDay`，即**半开区间** `[startDay, endDay)`：起止同日记 0 日，当日是否计入由外部按核定口径折算后输入，本模块不臆造惯例。
+- 基数严格按第 1 条为「除一般债务利息之外的金钱债务」；把一般债务利息计入基数的做法以独立的偏差定理显示其差额，不把它当作正确实现。一般利息计息基数（通常仅本金）、计息期间与加倍部分基数、扣除后计息区间分别输入，不混同。
+- 起算日、截止日（含履行完毕、划拨提取、拍卖/变卖/以物抵债的成交裁定或抵债裁定生效、其他方式变价完成之日）、法定扣除期间（仅限非因被执行人的申请，对生效法律文书审查而中止或者暂缓执行的期间及再审中止执行的期间）、旧规时点均由外部核定后输入；本模块不计算日历日期。名义期间取 `endDay - startDay`，即**半开区间** `[startDay, endDay)`：起止同日记 0 日，当日是否计入由外部按核定口径折算后输入，本模块不臆造惯例。
 - 与 `CnLaw/Semantics/CivilCommercial/Contracts/Payment.lean` 互补：后者明确「不包括强制执行中的加倍迟延履行利息」，本模块只处理该执行场景，不修改普通给付抵充。
 
 ## 编号核验列表
 
 1. 第 1 条公式：`doubledScaled`，零基数/零期间归零、对基数与日数单调、按基数或期间拆分可加。
 2. 第 1 条「基数不含一般债务利息」：`wrong_base_inflates` 给出把一般债务利息计入基数的精确差额。
-3. 第 1 条两部分结构：`GeneralMethod`、`totalScaled`，未确定给付一般利息时为零，待核时 `none`；合计统一量纲并给出非零一般利息的直接算例。
+3. 第 1 条两部分结构：`GeneralMethod`、`totalScaled`，未确定给付一般利息时为零（不要求 `generalDays`），一般计息天数或方法待核时返回 `none`；文书一般计息天数与第 3 条第 3 款加倍扣除区间分离输入，合计统一量纲并给出非零一般利息与期间分离算例。
 4. 第 2 条三种起算口径：`StartRule` 的三种锚点，`startAnchor` 对待核返回 `none`。
-5. 第 3 条截止与扣除期间：`counted`、`countedDays`、`interestScaled`，扣除越多计息日不增，证据缺失时 `none`。
+5. 第 3 条截止与扣除期间：`counted`、`countedDays`、`interestScaled`，仅扣除「非因被执行人的申请，对生效法律文书审查而中止或者暂缓执行的期间及再审中止执行的期间」，起止有序且扣除不超限时全称保证返回对应差值，扣除越多计息日不增，证据缺失时 `none`。
 6. 第 3 条分次履行：`segmentsScaled` 按每次履行分段求和，分段与合并的一致性定理。
 7. 第 4 条清偿顺序：`statutoryAllocate`，法定顺序下加倍部分获得清偿以金钱债务先获全额清偿为前提；另有约定由外部处理。
 8. 第 7 条时际：`regimeAt` 以外部核定的施行日为界选择旧规/本解释。
@@ -46,7 +46,7 @@ import CnLaw.Kernel.LegalModel.Attributes
 
 - 外币折算（第 5 条）、执行回转（第 6 条）、旧规的具体算法均需外部事实，本模块不建模其数值。
 - 起算日/截止日的具体日历、节假日顺延、当日计数惯例均属外部核定。
-- 本模块不就个案是否构成「非因被执行人申请」的中止、是否存在有效清偿顺序约定作认定。
+- 本模块不就个案是否构成「非因被执行人的申请，对生效法律文书审查而中止或者暂缓执行的期间及再审中止执行的期间」、成交裁定或抵债裁定生效日、生效文书确定的一般利息计息期间、是否存在有效清偿顺序约定作认定。
 - 所有公开引文均为公有领域官方规范文本，未引用任何商业专著或数据库片段。
 -/
 
@@ -217,7 +217,8 @@ theorem general_pending_none (principalFen days : Nat) :
 @[legal_auxiliary "半开区间名义日数的纯算术，具体口径由外部核定"] def grossDays (interval : Interval) : Nat :=
   interval.endDay - interval.startDay
 
-/-- 第 3 条：非因被执行人申请的中止/暂缓执行期间等不计入。扣除数超过名义期间时不作认定。 -/
+/-- 第 3 条第 3 款：仅非因被执行人的申请，对生效法律文书审查而中止或者暂缓执行的期间及再审中止执行的期间，
+    不计算加倍部分债务利息（不能仅凭非本人申请即一律扣除）。扣除数超过名义期间时不作认定。 -/
 @[legal_auxiliary "扣除期间后的计息日数计算，判断由 intervalBinding 承载"] def counted (gross excluded : Nat) : Option Nat :=
   if excluded ≤ gross then some (gross - excluded) else none
 
@@ -229,9 +230,9 @@ theorem general_pending_none (principalFen days : Nat) :
 @[legal_model] def intervalBinding : LegalModel (Interval → Option Nat) :=
   ⟨{ source := interpArt3
      methods := [.literal, .systematic]
-     conclusion := "计息日至履行完毕（或按划拨、成交、变价完成）为止；非因被执行人申请的中止/暂缓期间不计算。"
-     scopeNote := "名义期间按半开区间计，当日是否计入由外部折算后输入；证据不备返回 none。"
-     assumptions := ["起止日、扣除日数由外部核定为整日数。"] },
+     conclusion := "加倍部分债务利息计至履行完毕（或划拨提取、拍卖/变卖/以物抵债的成交裁定或者抵债裁定生效、其他方式变价完成）之日；仅非因被执行人的申请、对生效法律文书审查而中止或者暂缓执行的期间及再审中止执行的期间不计算加倍部分债务利息。"
+     scopeNote := "名义期间按半开区间计，当日是否计入与裁定生效日由外部折算后输入；本扣除仅作用于加倍部分债务利息，证据不备返回 none。"
+     assumptions := ["起止日、法定扣除日数由外部核定为整日数。"] },
    countedDays⟩
 
 @[legal_auxiliary "纯算术与规范等价的核验定理，判断由已绑定的模型承载"] theorem counted_eq_some {gross excluded : Nat} (h : excluded ≤ gross) :
@@ -269,6 +270,23 @@ theorem counted_days_none_of_start_after_end {interval : Interval} (h : interval
   have hn : ¬ interval.startDay ≤ interval.endDay := by omega
   simp [countedDays, hn]
 
+/-- 扣除超过名义期间时入口同样返回 `none`，不静默归零。 -/
+theorem counted_days_none_of_over_excluded {interval : Interval}
+    (h : interval.endDay - interval.startDay < interval.excludedDays) :
+    countedDays interval = none := by
+  by_cases hord : interval.startDay ≤ interval.endDay
+  · have hn : ¬ interval.excludedDays ≤ interval.endDay - interval.startDay := by omega
+    simp [countedDays, counted, grossDays, hord, hn]
+  · simp [countedDays, hord]
+
+/-- 第 3 条入口非空全称定理：起止有序且法定扣除不超过名义期间时，`countedDays` 必返回对应差值，
+    排除正扣除时入口退化返回 `none` 的实现。 -/
+theorem countedDays_eq_some (interval : Interval)
+    (hord : interval.startDay ≤ interval.endDay)
+    (hexc : interval.excludedDays ≤ interval.endDay - interval.startDay) :
+    countedDays interval = some (interval.endDay - interval.startDay - interval.excludedDays) := by
+  simp [countedDays, counted, grossDays, hord, hexc]
+
 /-- 第 1 条与第 3 条合成：给定已核定的基数与计息日，得到加倍部分放大值。 -/
 @[legal_auxiliary "基数与计息日的组合计算，判断由 doubledBinding 承载"] def interestScaled (base : Base) (interval : Interval) : Option Nat := do
   let b ← baseFen base
@@ -282,6 +300,14 @@ theorem interest_eq_some (base days : Nat) {interval : Interval}
     (_hb : baseFen (.certified base) = some base) (hd : countedDays interval = some days) :
     interestScaled (.certified base) interval = some (doubledScaled base days) := by
   simp [interestScaled, baseFen, hd]
+
+/-- 第 1、3 条合成入口非空全称定理：已核定基数配任意合法区间，必返回对应的加倍部分放大值。 -/
+theorem interest_eq_some_of_valid (base : Nat) (interval : Interval)
+    (hord : interval.startDay ≤ interval.endDay)
+    (hexc : interval.excludedDays ≤ interval.endDay - interval.startDay) :
+    interestScaled (.certified base) interval =
+      some (doubledScaled base (interval.endDay - interval.startDay - interval.excludedDays)) := by
+  simp [interestScaled, baseFen, countedDays_eq_some interval hord hexc]
 
 /-! ### 第 3 条：分次履行 -/
 
@@ -316,35 +342,64 @@ theorem segmentsScaled_split (b d₁ d₂ : Nat) :
 @[legal_auxiliary "纯算术：两种放大倍数的换算因子"]
 def scaleFactor : Nat := 25
 
-@[legal_model] def totalScaled (method : GeneralMethod) (principalFen : Nat) (base : Base) (interval : Interval) : Option Nat := do
+/-- 总额计算（单位：整分 × 1000000）：
+    一般债务利息按生效法律文书核定的计息天数 `generalDays : Option Nat` 单独输入，
+    与第 3 条第 3 款仅扣除加倍部分的 `interval` 分离：
+    - `method = .notOrdered` 时一般利息记零且不要求 `generalDays`；
+    - `method = .ratePerMillion rate` 时须核定 `generalDays = some gd`，缺失则返回 `none`；
+    - `method = .pending` 或基数/区间待核时返回 `none`。 -/
+@[legal_model] def totalScaled (method : GeneralMethod) (principalFen : Nat)
+    (generalDays : Option Nat) (base : Base) (interval : Interval) : Option Nat := do
   let b ← baseFen base
   let d ← countedDays interval
-  let g ← generalScaled method principalFen d
+  let g ← match method with
+    | .notOrdered => some 0
+    | .ratePerMillion rate =>
+        match generalDays with
+        | some gd => generalScaled (.ratePerMillion rate) principalFen gd
+        | none => none
+    | .pending => none
   return g + scaleFactor * doubledScaled b d
 
-@[legal_model] def totalBinding : LegalModel (GeneralMethod → Nat → Base → Interval → Option Nat) :=
+@[legal_model] def totalBinding : LegalModel (GeneralMethod → Nat → Option Nat → Base → Interval → Option Nat) :=
   ⟨{ source := interpArt1
      methods := [.literal, .systematic]
-     conclusion := "迟延履行债务利息 = 一般债务利息 + 加倍部分债务利息；合计时统一到整分 × 1000000，加倍部分须乘换算因子 25。"
-     scopeNote := "一般利息计息基数（通常为本金）与加倍部分基数分别输入，不混同。"
-     assumptions := ["加倍部分放大 40000 倍、一般利息放大 1000000 倍，换算因子恒为 25。"] },
+     conclusion := "迟延履行债务利息 = 一般债务利息 + 加倍部分债务利息；一般利息依生效法律文书核定的方法与计息天数 `generalDays` 计算（未判给时记零且不要求 `generalDays`，待核返回 none），加倍部分依第 3 条核定扣除后的 `interval` 计算；合计时统一到整分 × 1000000，加倍部分乘换算因子 25。"
+     scopeNote := "一般利息计息基数、计息天数与加倍部分基数、第 3 条第 3 款扣除区间分别输入，不把仅扣除加倍部分的期间错误套用于一般债务利息。"
+     assumptions := ["加倍部分放大 40000 倍、一般利息放大 1000000 倍，换算因子恒为 25；一般利息计息天数由生效文书外部核定。"] },
    totalScaled⟩
 
-theorem total_pending_none (method : GeneralMethod) (principalFen : Nat) (interval : Interval) :
-    totalScaled method principalFen .pending interval = none := by
+theorem total_pending_none (method : GeneralMethod) (principalFen : Nat)
+    (generalDays : Option Nat) (interval : Interval) :
+    totalScaled method principalFen generalDays .pending interval = none := by
   simp [totalScaled, baseFen]
 
-theorem total_not_ordered_eq_doubled (principalFen base days : Nat) (interval : Interval)
-    (hd : countedDays interval = some days) :
-    totalScaled .notOrdered principalFen (.certified base) interval = some (scaleFactor * doubledScaled base days) := by
-  simp [totalScaled, baseFen, hd, generalScaled]
+/-- 按文书方法计一般利息但未核定一般计息天数时，总额返回 `none`，不套用加倍部分天数。 -/
+theorem total_general_days_pending_none (rate principalFen base : Nat) (interval : Interval) :
+    totalScaled (.ratePerMillion rate) principalFen none (.certified base) interval = none := by
+  unfold totalScaled
+  cases countedDays interval <;> simp [baseFen]
 
-/-- 直接调用 `totalScaled` 的非零一般利息算例：两项统一量纲后相加。 -/
-theorem total_with_general_scaled (rate principalFen base days : Nat) (interval : Interval)
-    (hd : countedDays interval = some days) :
-    totalScaled (.ratePerMillion rate) principalFen (.certified base) interval =
-      some (rate * principalFen * days + scaleFactor * doubledScaled base days) := by
-  simp [totalScaled, baseFen, hd, generalScaled]
+/-- 文书未确定给付一般利息时，不要求 `generalDays`，任意合法区间下总额精确等于加倍部分换算值。 -/
+theorem total_not_ordered_eq_doubled (principalFen base : Nat)
+    (generalDays : Option Nat) (interval : Interval)
+    (hord : interval.startDay ≤ interval.endDay)
+    (hexc : interval.excludedDays ≤ interval.endDay - interval.startDay) :
+    totalScaled .notOrdered principalFen generalDays (.certified base) interval =
+      some (scaleFactor * doubledScaled base
+        (interval.endDay - interval.startDay - interval.excludedDays)) := by
+  simp [totalScaled, baseFen, countedDays_eq_some interval hord hexc]
+
+/-- 总额两项展开全称定理：任意核定的一般计息天数 `generalDays` 与任意合法加倍区间 `interval`
+    （起止有序且扣除不超限）下，两项按各自计息期间独立计算并统一量纲后相加。 -/
+theorem total_with_general_scaled (rate principalFen generalDays base : Nat) (interval : Interval)
+    (hord : interval.startDay ≤ interval.endDay)
+    (hexc : interval.excludedDays ≤ interval.endDay - interval.startDay) :
+    totalScaled (.ratePerMillion rate) principalFen (some generalDays) (.certified base) interval =
+      some (rate * principalFen * generalDays +
+        scaleFactor * doubledScaled base
+          (interval.endDay - interval.startDay - interval.excludedDays)) := by
+  simp [totalScaled, baseFen, countedDays_eq_some interval hord hexc, generalScaled]
 
 /-! ### 第 4 条：清偿顺序 -/
 
@@ -496,10 +551,32 @@ example : (600000000000 : Nat) / 1000000 = 600000 := by decide
 
 /-- 合计（统一整分 × 1000000）：600000000000 + 25 × 14000000000 = 950000000000，
     除以 1000000 得 950000 分 = 9500 元。 -/
-example : totalScaled (.ratePerMillion 300) 10000000 (.certified 10000000)
+example : totalScaled (.ratePerMillion 300) 10000000 (some 200) (.certified 10000000)
     { startDay := 0, endDay := 200, excludedDays := 0 } = some 950000000000 := by decide
 
 example : (600000000000 + scaleFactor * doubledScaled 10000000 200) / 1000000 = 950000 := by decide
+
+/-- 期间分离三行对照（两项基数均为 1,000,000 分，文书核定一般利息按日万分之三计满 10 日，
+    加倍区间起止日 0、10，分别扣除 0 / 2 / 10 日；另附未判给一般利息与缺一般计息天数的对照）：
+    - 扣除 0 日：一般 3000 分 + 加倍 1750 分 = 4750 分（4750000000）；
+    - 扣除 2 日：一般 3000 分 + 加倍 1400 分 = 4400 分（4400000000）；
+    - 扣除 10 日：一般 3000 分 + 加倍 0 分 = 3000 分（3000000000）；
+    - 未判给一般利息且扣除 2 日（不要求 `generalDays`）：仅加倍部分 1400 分（1400000000）；
+    - 按文书方法计一般利息但 `generalDays = none`：返回 `none`。 -/
+example : totalScaled (.ratePerMillion 300) 1000000 (some 10) (.certified 1000000)
+    { startDay := 0, endDay := 10, excludedDays := 0 } = some 4750000000 := by decide
+
+example : totalScaled (.ratePerMillion 300) 1000000 (some 10) (.certified 1000000)
+    { startDay := 0, endDay := 10, excludedDays := 2 } = some 4400000000 := by decide
+
+example : totalScaled (.ratePerMillion 300) 1000000 (some 10) (.certified 1000000)
+    { startDay := 0, endDay := 10, excludedDays := 10 } = some 3000000000 := by decide
+
+example : totalScaled .notOrdered 1000000 none (.certified 1000000)
+    { startDay := 0, endDay := 10, excludedDays := 2 } = some 1400000000 := by decide
+
+example : totalScaled (.ratePerMillion 300) 1000000 none (.certified 1000000)
+    { startDay := 0, endDay := 10, excludedDays := 2 } = none := by decide
 
 /-- 把一般债务利息并入基数会把加倍部分抬高，差额可由定理精确复算。 -/
 example :
